@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+const jsonAssignment = (file, name) => {
+  const text = read(file).split(`window.${name}`)[1];
+  assert(text, `Missing ${name} in ${file}`);
+  return JSON.parse(text.slice(text.indexOf('=') + 1).trim().replace(/;$/, ''));
+};
+const directory = jsonAssignment('assets/directory.js', 'PORTAL_DIRECTORY');
+const ids = new Set(directory.map(org => org.id));
+const context = vm.createContext({ window: {} });
+for (const file of ['assets/themes.js', 'assets/content.js']) {
+  vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
+}
+const themes = context.window.PORTAL_THEMES;
+assert.equal(themes.length, 3, 'Keep the three approved themes');
+assert.deepEqual(Array.from(themes, t => t.id), ['01-navy', '02-plum', '03-burgundy']);
+function green(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
+  if (delta === 0 || hi === 0 || delta / hi <= .12) return false;
+  let h = hi === r ? ((g - b) / delta) % 6 : hi === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  h = (h * 60 + 360) % 360;
+  return h >= 70 && h <= 180;
+}
+for (const theme of themes) {
+  for (const key of ['brand', 'action', 'paper', 'surface', 'ink', 'muted', 'line', 'soft']) {
+    assert.match(theme[key], /^#[0-9a-f]{6}$/i, `${theme.id}.${key}`);
+  }
+  for (const [key, value] of Object.entries(theme)) {
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+      assert(!green(value), `Green/teal theme color: ${theme.id}.${key}`);
+    }
+  }
+}
+const docs = context.window.PORTAL_DOCS;
+assert(docs?.governance && Array.isArray(docs.topics), 'Missing reading content');
+const topicSlugs = new Set();
+for (const topic of docs.topics) {
+  assert(topic.slug && !topicSlugs.has(topic.slug), 'Missing or duplicate topic slug');
+  topicSlugs.add(topic.slug);
+}
+let references = 0;
+function visit(value) {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'orgs') {
+      assert(Array.isArray(item), 'orgs must be an array');
+      for (const id of item) {
+        assert(ids.has(id), `Unknown topic institution ID: ${id}`);
+        references++;
+      }
+    } else if (key === 'org' && typeof item === 'string') {
+      assert(ids.has(item), `Unknown inline institution ID: ${item}`);
+      references++;
+    } else visit(item);
+  }
+}
+visit(docs);
+console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references)`);

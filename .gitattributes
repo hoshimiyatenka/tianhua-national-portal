@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+
+assets/data.js linguist-generated=true
+assets/directory.js linguist-generated=true
+参考Demo/** linguist-vendored=true

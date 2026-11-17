@@ -1,0 +1,576 @@
+/* 天华帝国 · 国家综合门户 —— 全站路由、数据、主题与交互 */
+(() => {
+  'use strict';
+  const D = window.PORTAL_DATA;
+  const T = window.PORTAL_THEMES;
+  const DOCS = window.PORTAL_DOCS;
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const arrow = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg>';
+  const searchIcon = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
+  const arch = '<svg class="architecture" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path opacity=".4" d="m0 405 1100-156 340 123M0 370l1100-156 340 123M88 420l1012-156 340 123M180 0v420m120-420v420M420 0v420M540 0v420M660 0v420M780 0v420M900 0v420M1020 0v420M1140 0v420M1260 0v420"/><path class="solid" d="m613 164 367-58v219l-367 59Z"/><path class="side" d="m980 106 182 81v220l-182-82Z"/><path class="roof" d="m613 164 100 35 449-12-182-81Z"/><path class="solid" d="m613 181 367-58v202l-367 59Z"/><path class="windows" d="m640 182.0v122"/><path class="windows" d="m658 179.3v122"/><path class="windows" d="m676 176.6v122"/><path class="windows" d="m694 173.9v122"/><path class="windows" d="m712 171.2v122"/><path class="windows" d="m730 168.5v122"/><path class="windows" d="m748 165.8v122"/><path class="windows" d="m766 163.1v122"/><path class="windows" d="m784 160.4v122"/><path class="windows" d="m802 157.7v122"/><path class="windows" d="m820 155.0v122"/><path class="windows" d="m838 152.3v122"/><path class="windows" d="m856 149.6v122"/><path class="windows" d="m874 146.9v122"/><path class="windows" d="m892 144.2v122"/><path class="windows" d="m910 141.5v122"/><path class="windows" d="m928 138.8v122"/><path class="windows" d="m946 136.1v122"/><path d="m590 389 393-63 210 89M550 402l433-69 231 94M512 416l471-76 231 94m-601-253 367-58 182 81M613 195l367-58m-367 208 367-58"/></svg>';
+  const BRANCH = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
+  const SECTORS = ['全部领域','中枢','对外','生产','民生','司法','国防'];
+  const SUPREME = ['party','government','parliament'];
+  const PICKED = ['state-council','science','audit','parliament','party-law','procuratorate'];
+  const LEVELS = ['最高机关','直属大机关','司局级','处室级','基层处室','五级内设机构'];
+  const LEVEL_FILTERS = [['all','全部层级'],['top','最高机关'],['major','直属大机关'],['bureau','司局级'],['division','处室级及以下']];
+  const SOURCE_FALLBACK = '《天华帝国党政议机构职责名录》';
+  const PUBLIC_TOPICS = [
+    { label:'教育与学政', sub:'学校、学政、考选', org:'education' },
+    { label:'卫生与防疫', sub:'医政、防疫、药材', org:'health' },
+    { label:'劳动与保障', sub:'劳工、恤养、抚恤', org:'labor' },
+    { label:'交通与邮驿', sub:'道路、驿传、漕运、邮驿', org:'transport' },
+    { label:'住房与建设', sub:'城乡建设、营造、住房', org:'construction' },
+    { label:'商贸与金融', sub:'市易、物价、内贸、金融', org:'commerce' }
+  ];
+
+  /* ---------------- 数据层 ---------------- */
+  D.forEach((d, i) => { d._order = i; });
+  const baseById = new Map(D.map(d => [d.id, d]));
+  let DIR = null;
+  let dirPromise = null;
+  const dirById = new Map();
+  const dirKids = new Map();
+  const treeOpen = new Set(SUPREME);
+  let nameCounts = new Map();
+
+  function org(id){ return dirById.get(id) || baseById.get(id) || null; }
+  function childrenOf(id){
+    if (DIR) {
+      const ids = dirKids.get(id);
+      return ids ? ids.map(k => dirById.get(k)).filter(Boolean) : [];
+    }
+    return D.filter(d => d.parent === id);
+  }
+  const parentName = d => d.parent ? (org(d.parent)?.name || '') : '国家最高机关 · 三者平级';
+  const shortName = d => d.short || d.name;
+  const levelLabel = d => LEVELS[d.depth] || '机构';
+  const sourceOf = d => d.source || SOURCE_FALLBACK;
+  const orgHref = id => '#/institutions/' + encodeURIComponent(id);
+  const topicHref = slug => '#/topics/' + encodeURIComponent(slug);
+  const dirHref = () => '#/institutions';
+  const safeDecode = v => { try { return decodeURIComponent(v); } catch { return v; } };
+
+  function ancestors(d){
+    const chain = []; let cur = d; let guard = 0;
+    while (cur && guard++ < 12) { chain.unshift(cur); cur = cur.parent ? org(cur.parent) : null; }
+    return chain;
+  }
+  function pathOf(d){ return ancestors(d).map(x => x.name).join(' / '); }
+
+  function inLevel(d, level){
+    if (level === 'top') return d.depth === 0;
+    if (level === 'major') return d.depth === 1;
+    if (level === 'bureau') return d.depth === 2;
+    if (level === 'division') return d.depth >= 3;
+    return true;
+  }
+
+  function loadDirectory(){
+    if (DIR) return Promise.resolve(DIR);
+    if (dirPromise) return dirPromise;
+    dirPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/directory.js';
+      script.async = true;
+      script.onload = () => {
+        const data = window.PORTAL_DIRECTORY;
+        if (!Array.isArray(data) || !data.length) { reject(new Error('目录数据为空')); return; }
+        DIR = data;
+        for (const d of data) dirById.set(d.id, d);
+        for (const d of data) {
+          if (!d.parent) continue;
+          if (!dirKids.has(d.parent)) dirKids.set(d.parent, []);
+          dirKids.get(d.parent).push(d.id);
+        }
+        nameCounts = new Map();
+        for (const d of data) nameCounts.set(d.name, (nameCounts.get(d.name) || 0) + 1);
+        for (const [order, d] of data.entries()) {
+          d._order = order;
+          d._path = pathOf(d);
+          d._search = [
+            d.name, d.short, d.alias, d.name_outer, d.name_inner,
+            d.duty, d.type, d.sector, levelLabel(d), d._path, ...(d.tags || [])
+          ].filter(Boolean).join(' ').toLowerCase();
+        }
+        resolve(data);
+      };
+      script.onerror = () => reject(new Error('无法载入 assets/directory.js'));
+      document.head.appendChild(script);
+    });
+    return dirPromise;
+  }
+
+  const state = {
+    view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
+    parent:'', page:1, size:25, theme:''
+  };
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k,v); } catch {} }
+  };
+  const LAST_DIR = 'tiangong.portal.lastDirectory';
+
+  /* ---------------- 主题 ---------------- */
+  function applyTheme(id){
+    const t = T.find(x => x.id === id) || T[0];
+    state.theme = t.id;
+    for (const [k,v] of Object.entries(t))
+      if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))
+        document.documentElement.style.setProperty('--' + k.replaceAll('_','-'), v);
+    $$('[data-theme-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeButton === t.id)));
+    const label = $('#theme-label'); if (label) label.textContent = t.name;
+    store.set('tiangong.portal.theme', t.id);
+  }
+
+  /* ---------------- URL 状态 ---------------- */
+  function buildHash(){
+    if (state.view === 'home') return '#/';
+    if (state.view === 'topics') return '#/topics';
+    if (state.view === 'reading') return state.doc === 'governance' ? '#/governance' : topicHref(state.doc);
+    let path = state.org ? '/institutions/' + encodeURIComponent(state.org) : '/institutions';
+    const p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    if (state.branch !== 'all') p.set('branch', state.branch);
+    if (state.sector !== '全部领域') p.set('sector', state.sector);
+    if (state.level !== 'all') p.set('level', state.level);
+    if (state.parent) p.set('parent', state.parent);
+    if (state.page > 1) p.set('page', String(state.page));
+    if (state.size !== 25) p.set('size', String(state.size));
+    return '#' + path + (p.size ? '?' + p.toString() : '');
+  }
+  function syncUrl(){
+    const h = buildHash();
+    try { history.replaceState(null, '', location.pathname + location.search + h); }
+    catch { /* 本地 file:// 下部分浏览器禁止改写历史，页面功能不受影响 */ }
+    if (state.view === 'directory') store.set(LAST_DIR, h);
+  }
+  function readRoute(){
+    const raw = location.hash.slice(1) || '/';
+    const [path, qs] = raw.split('?');
+    const seg = path.split('/').filter(Boolean);
+    const p = new URLSearchParams(qs || '');
+    const next = { view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25 };
+    if (seg[0] === 'institutions') {
+      next.view = 'directory';
+      next.org = seg[1] ? safeDecode(seg[1]) : '';
+      next.q = p.get('q') || '';
+      next.branch = ['all','party','government','parliament'].includes(p.get('branch')) ? p.get('branch') : 'all';
+      next.sector = SECTORS.includes(p.get('sector')) ? p.get('sector') : '全部领域';
+      next.level = LEVEL_FILTERS.some(([v]) => v === p.get('level')) ? p.get('level') : 'all';
+      next.parent = p.get('parent') || '';
+      next.page = Math.max(1, Number(p.get('page')) || 1);
+      next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
+    } else if (seg[0] === 'governance') {
+      next.view = 'reading'; next.doc = 'governance';
+    } else if (seg[0] === 'topics') {
+      const slug = seg[1] ? safeDecode(seg[1]) : '';
+      if (slug && DOCS.topics.some(t => t.slug === slug)) { next.view = 'reading'; next.doc = slug; }
+      else next.view = 'topics';
+    }
+    Object.assign(state, next);
+  }
+
+  /* ---------------- 查询 ---------------- */
+  function matchScore(d, q){
+    const name = d.name.toLowerCase();
+    const short = (d.short || '').toLowerCase();
+    const alias = (d.alias || '').toLowerCase();
+    if (name === q || short === q || alias === q) return 5;
+    if (short.startsWith(q) || alias.startsWith(q)) return 4.5;
+    if (name.startsWith(q)) return 4;
+    if (name.includes(q)) return 1;
+    return 0;
+  }
+  function matched(){
+    const q = state.q.trim().toLowerCase();
+    const src = DIR || D;
+    const rows = src.filter(d =>
+      (state.branch === 'all' || d.branch === state.branch) &&
+      (state.sector === '全部领域' || d.sector === state.sector) &&
+      inLevel(d, state.level) &&
+      (!state.parent || d.parent === state.parent) &&
+      (!q || (d._search || [d.name, d.short, d.alias, d.duty, d.type, ...(d.tags || [])].filter(Boolean).join(' ').toLowerCase()).includes(q))
+    );
+    rows.sort((a, b) =>
+      (q ? matchScore(b, q) - matchScore(a, q) : 0) ||
+      a.depth - b.depth ||
+      (a._order || 0) - (b._order || 0)
+    );
+    return rows;
+  }
+
+  /* ---------------- 视图：A 首页 ---------------- */
+  function homeHtml(){
+    const supreme = SUPREME.map((id,i) => {
+      const d = org(id);
+      const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
+      return `<a class="branch-card" href="${orgHref(id)}"><span class="number">0${i+1}</span><div><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p><span class="full-name">正式名称：${esc(d.name)}</span></div>${arrow}</a>`;
+    }).join('');
+    const info = [
+      ['国家制度概览','制度说明 / 名实两轨','#/governance'],
+      ['三个平级最高机关','组织原则 / 党、政、议',topicHref('three-bodies')],
+      ['中央政府委员会与国务院','机构关系 / 政府体系',topicHref('administration')]
+    ].map(([t,s,h],i) => `<a class="info-row" href="${h}"><span class="serial">0${i+1}</span><span><h3>${esc(t)}</h3><p>${esc(s)}</p></span>${arrow}</a>`).join('');
+    const services = PUBLIC_TOPICS.map(t => `<a class="topic-item" href="${orgHref(t.org)}">${iconFor(t.org)}<span>${esc(t.label)}<small>${esc(t.sub)}</small><span class="topic-org">主管机关：${esc(org(t.org).name)}</span></span><span class="topic-arrow">↗</span></a>`).join('');
+    const picked = PICKED.map(id => {
+      const d = org(id);
+      return `<a class="picked-item" href="${orgHref(id)}"><h3>${esc(d.name)}</h3><p>${esc(d.duty)}</p><small>${esc(BRANCH[d.branch])}　查看机构 →</small></a>`;
+    }).join('');
+    return `
+<section class="a-hero">${arch}<div class="wrap hero-content">
+  <div class="eyebrow">国家信息 / 公共服务 / 统一入口</div>
+  <h1>国家信息与公共服务</h1>
+  <p>从了解国家机构开始，查阅职责与组织关系，找到公共事务的主管机关。</p>
+  <form class="searchbox" data-search-form="home" role="search">${searchIcon}<input type="search" class="query-input" aria-label="全站机构搜索" placeholder="输入机构名称、简称或职责关键词"><button type="submit" class="primary">搜索机构</button></form>
+  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">国家机构</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
+</div></section>
+<section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
+<section class="a-primary" id="understand"><div class="wrap a-primary-grid">
+  <div><div class="section-head"><div><div class="eyebrow">INSTITUTIONS &amp; GOVERNANCE</div><h2>制度公开</h2></div><a class="text-link" href="#/governance">阅读制度概览 ${arrow}</a></div>
+    <div class="info-list">${info}</div><p class="intro-note">党、政、议为三个平级最高机关，各司其职，共掌国政。</p></div>
+  <div id="services"><div class="section-head"><div><div class="eyebrow">PUBLIC AFFAIRS</div><h2>公共事务</h2></div></div><div class="a-services">${services}</div></div>
+</div></section>
+<section class="a-directory" id="directory"><div class="wrap">
+  <div class="section-head"><div><div class="eyebrow">SELECTED INSTITUTIONS</div><h2>精选机构入口</h2></div><a class="text-link" href="${dirHref()}">进入完整机构名录 ${arrow}</a></div>
+  <div class="picked-list">${picked}</div>
+</div></section>
+<section class="a-bottom"><div class="wrap"><div><div class="eyebrow">AN ORDERED PUBLIC REALM</div><h2>机构有序，信息可达。</h2><p>统一目录，让机关职责与组织层级清楚呈现。</p></div><div class="a-facts"><div><strong>·</strong><span>正式名称与职掌按设定稿展示</span></div><div><strong>·</strong><span>隶属、统协与任职分别表达</span></div><div><strong>·</strong><span>未收录的资料不设入口</span></div></div></div></section>`;
+  }
+  function iconFor(id){
+    const paths = {
+      education:'m2 8 10-5 10 5-10 5-10-5Zm4 3v6q6 5 12 0v-6m4-3v9',
+      health:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+      labor:'M3 7h18v14H3zM8 7V3h8v4M3 12q9 5 18 0',
+      transport:'M5 3h14v16H5zM5 11h14M9 15h.01M15 15h.01',
+      construction:'m2 11 10-8 10 8M5 9v12h14V9M10 21v-7h4v7',
+      commerce:'M4 8h16l1 13H3L4 8Zm4 0V6a4 4 0 0 1 8 0v2'
+    };
+    return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[id] || paths.commerce}"/></svg>`;
+  }
+
+  /* ---------------- 视图：B 机构名录 ---------------- */
+  function treeNodeHtml(d, depth){
+    const kids = childrenOf(d.id);
+    const open = treeOpen.has(d.id);
+    const cls = depth === 0 ? 'tree-root' : 'tree-node';
+    const caret = kids.length
+      ? `<button type="button" class="tree-caret" data-tree-toggle="${d.id}" aria-expanded="${open}" aria-label="${open ? '收起' : '展开'}${esc(d.name)}的直属机构">${open ? '▾' : '▸'}</button>`
+      : '<span class="tree-caret tree-caret-empty" aria-hidden="true">·</span>';
+    const nameAttr = kids.length ? `data-tree-parent="${d.id}"` : `data-org="${d.id}"`;
+    const name = `<button type="button" class="tree-name" ${nameAttr}>${esc(shortName(d))}${kids.length ? `<span class="tree-count">${kids.length}</span>` : ''}</button>`;
+    const body = (kids.length && open) ? `<div class="tree-children">${kids.map(k => treeNodeHtml(k, depth + 1)).join('')}</div>` : '';
+    return `<div class="${cls}${open ? ' is-open' : ''}"><div class="tree-head">${caret}${name}</div>${body}</div>`;
+  }
+  function treeRootsHtml(){ return SUPREME.map(id => { const d = org(id); return d ? treeNodeHtml(d, 0) : ''; }).join(''); }
+  function updateTree(){
+    const box = $('#tree-roots'); if (!box) return;
+    box.innerHTML = treeRootsHtml();
+    $$('#tree-roots [data-tree-parent]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.treeParent === state.parent)));
+    $$('#tree-roots [data-org]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.org === state.org)));
+    const total = $('#tree-count-label'); if (total) total.textContent = (DIR || D).length.toLocaleString('zh-CN');
+  }
+  function revealInTree(id){
+    let cur = org(id);
+    while (cur) {
+      if (cur.parent) treeOpen.add(cur.parent);
+      cur = cur.parent ? org(cur.parent) : null;
+    }
+    if (cur === null && !org(id)) return;
+    treeOpen.add(id);
+    updateTree();
+  }
+
+  function directoryHtml(){
+    const tabs = [['all','全部机构'],['party','党务体系'],['government','政府体系'],['parliament','议会体系']]
+      .map(([v,t]) => `<button type="button" data-branch="${v}" aria-pressed="false">${t}</button>`).join('');
+    const returnHref = store.get(LAST_DIR) || dirHref();
+    return `<div class="b-workspace" id="main">
+<aside class="b-tree" aria-label="组织层级"><details class="tree-panel" id="tree-panel" open>
+  <summary>展开组织树</summary><div class="eyebrow">ORGANIZATION INDEX</div>
+  <button class="tree-all" type="button" data-branch="all"><span>全部国家机构</span><span>按体系浏览</span></button>
+  <button class="tree-locate" type="button" data-locate>定位当前机构</button>
+  <div class="tree-roots" id="tree-roots">${treeRootsHtml()}</div>
+  <p class="tree-note">点击名称查看机构与直属机构；点击箭头逐层展开。全目录共 <span id="tree-count-label">${(DIR || D).length.toLocaleString('zh-CN')}</span> 个机构。</p>
+</details></aside>
+<section class="b-main" id="directory">
+  <nav class="b-breadcrumb" aria-label="面包屑"><a href="#/">国家综合门户</a>　/　国家机构　/　机构名录</nav>
+  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>国家机构目录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自最高机关至内设处室逐一收录。</p></div></div>
+  <div class="b-search"><form class="searchbox" data-search-form="directory" role="search">${searchIcon}<input class="query-input" type="search" aria-label="搜索机构名录" placeholder="搜索机构名称、简称、职责或所属路径"><button type="submit" class="primary">搜索</button></form>
+    <div class="b-active-scope" id="active-scope" aria-live="polite"></div></div>
+  <details class="filter-panel" id="filter-panel" open><summary>展开筛选条件</summary>
+    <div class="filterbar"><div class="tabs" role="group" aria-label="所属体系">${tabs}</div></div>
+    <div class="sector-chips" role="group" aria-label="职能领域"></div>
+    <div class="sector-chips level-chips" role="group" aria-label="机构层级"></div>
+  </details>
+  <div class="result-line"><span><span id="scope-title"></span>　/　<span id="result-count" role="status" aria-live="polite"></span></span><label>显示 <select id="page-size" aria-label="每页机构数"><option value="25">25 条 / 页</option><option value="50">50 条 / 页</option><option value="100">100 条 / 页</option></select></label></div>
+  <div class="org-list" id="org-list"></div>
+  <div class="pagination"><span id="page-summary"></span><div class="page-buttons" id="page-buttons" aria-label="机构分页"></div></div>
+  <p class="intro-note" style="margin-top:22px">公共事务可按职能标签检索主管机关。未收录的地区、领导与联系资料不设栏目。</p>
+</section>
+<aside class="b-inspector" id="inspector" aria-label="机构详情"><div class="inspector-sticky">
+  <div class="inspector-kicker"><span>机构信息 / DETAIL</span>${arrow}</div>
+  <div class="detail-body" id="detail-content" aria-live="polite"></div>
+  <a class="reading-back" href="${esc(returnHref)}">返回机构名录 ${arrow}</a>
+</div></aside></div>`;
+  }
+  function relatedDocs(d){
+    const list = [];
+    const all = [{ slug:'governance', title:'国家制度', kind:'国家制度', chapters:DOCS.governance.chapters }, ...DOCS.topics];
+    for (const doc of all) {
+      let hit = doc.chapters.some(ch => (ch.orgs || []).includes(d.id));
+      if (!hit) hit = doc.chapters.some(ch => (ch.groups || []).some(g => g.items.some(i => i.org === d.id || (i.children || []).some(c => c.org === d.id))));
+      if (hit) list.push(doc);
+    }
+    return list.slice(0, 4);
+  }
+  function detailHtml(d){
+    if (!d) return `<div class="empty"><h3>请选择机构</h3><p>更换搜索条件后，在结果中选择机构查阅详情。</p></div>`;
+    const kids = childrenOf(d.id);
+    const relations = d.relations || [];
+    const docs = relatedDocs(d);
+    const chain = ancestors(d);
+    const crumb = chain.length > 1
+      ? `<nav class="detail-path" aria-label="机构路径">${chain.map((x,i) => i === chain.length - 1
+          ? `<span aria-current="page">${esc(x.name)}</span>`
+          : `<button type="button" data-org="${x.id}">${esc(shortName(x))}</button><i>/</i>`).join('')}</nav>`
+      : '';
+    const meta = [`所属体系　${esc(BRANCH[d.branch])}`, `机构层级　${esc(levelLabel(d))}`, `直接上级　${esc(parentName(d))}`];
+    if (d.alias) meta.push(`对外称呼　${esc(d.alias)}`);
+    const fields = [['机构类型', d.type], ['职能标签', (d.tags || [d.sector, d.type]).filter(Boolean).join(' / ') || '未标注'], ['直属机构', kids.length ? `${kids.length} 个` : '无']];
+    return `<div class="eyebrow">INSTITUTION PROFILE / 机构概况</div>
+${crumb}
+<h2 id="detail-title">${esc(d.name)}</h2>
+<div class="detail-meta">${meta.join('<br>')}</div>
+<dl class="detail-fields">${fields.map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
+  <div><dt>地区 / 领导 / 联系</dt><dd class="quiet">设定稿未列出，暂不展示</dd></div></dl>
+<h3>主要职责</h3><p>${esc(d.duty)}</p>
+${d.parent ? `<button type="button" class="parent-link" data-org="${d.parent}">查看直接上级：${esc(org(d.parent)?.name || '')} →</button>` : ''}
+<h3>直属机构</h3>${kids.length ? kids.map(c => `<button type="button" class="detail-child" data-org="${c.id}">${esc(c.name)}<small>${esc(levelLabel(c))}</small> →</button>`).join('') : '<p class="detail-empty">现有设定稿未列出下属机构。</p>'}
+<h3>关联关系</h3>${relations.length ? `<div class="detail-relations">${relations.map(r => {
+  const target = org(r.target);
+  return `<button type="button" class="relation-row" data-org="${r.target}">${esc(r.type)} · ${esc(target ? target.name : r.target)} →<small>${esc(r.note)}</small></button>`;
+}).join('')}</div>` : '<p class="detail-empty">设定稿未记载单独的关联关系；上下级以组织层级为准。</p>'}
+<h3>制度与专题</h3>${docs.length ? docs.map(doc => `<a class="detail-child" href="${doc.slug === 'governance' ? '#/governance' : topicHref(doc.slug)}">${esc(doc.title)}　<small>${esc(doc.kind)}</small> →</a>`).join('') : '<p class="detail-empty">暂无关联阅读内容。</p>'}
+<p class="detail-source">内容来源：${esc(sourceOf(d))}。正式名称与职掌按原稿展示；人员兼任不改变机关隶属。</p>`;
+  }
+  function updateDetail(){
+    const box = $('#detail-content'); if (!box) return;
+    box.innerHTML = detailHtml(org(state.org));
+    $$('#org-list .org-row').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.org === state.org)));
+  }
+  function updateDirectory(keepOrg = true){
+    const rows = matched();
+    const pages = Math.max(1, Math.ceil(rows.length / state.size));
+    state.page = Math.min(state.page, pages);
+    if (!state.org) state.org = rows[0]?.id || '';
+    else if (!keepOrg && !rows.some(d => d.id === state.org)) state.org = rows[0]?.id || '';
+    const scope = state.parent ? `${org(state.parent)?.name || ''} · 直属机构` : state.branch === 'all' ? '全部体系' : BRANCH[state.branch];
+    const count = $('#result-count'); if (count) count.innerHTML = `共 <strong>${rows.length.toLocaleString('zh-CN')}</strong> 个机构`;
+    const title = $('#scope-title'); if (title) title.textContent = scope;
+    $$('[data-branch]').forEach(b => { if (b.dataset.branch) b.setAttribute('aria-pressed', String(b.dataset.branch === state.branch)); });
+    $$('.sector-chips:not(.level-chips)').forEach(box => box.innerHTML = SECTORS.map(k => `<button type="button" data-sector="${k}" aria-pressed="${k===state.sector}">${k}</button>`).join(''));
+    $$('.level-chips').forEach(box => box.innerHTML = LEVEL_FILTERS.map(([v,t]) => `<button type="button" data-level="${v}" aria-pressed="${v===state.level}">${t}</button>`).join(''));
+    const active = $('#active-scope');
+    if (active) {
+      const tags = [`<span>当前范围</span><span class="tag">${esc(scope)}</span>`];
+      if (state.q) tags.push(`<span class="tag">关键词：${esc(state.q)}</span>`);
+      if (state.sector !== '全部领域') tags.push(`<span class="tag">${esc(state.sector)}</span>`);
+      if (state.level !== 'all') tags.push(`<span class="tag">${esc(LEVEL_FILTERS.find(([v]) => v === state.level)[1])}</span>`);
+      const dirty = state.q || state.parent || state.branch !== 'all' || state.sector !== '全部领域' || state.level !== 'all';
+      if (dirty) tags.push('<button type="button" data-reset>清除条件 ×</button>');
+      active.innerHTML = tags.join('');
+    }
+    const list = $('#org-list');
+    if (list) list.innerHTML = rows.slice((state.page-1)*state.size, state.page*state.size).map(d => {
+      const kids = childrenOf(d.id);
+      const context = nameCounts.get(d.name) > 1 ? `<p class="org-context">${esc(d._path || pathOf(d))}</p>` : '';
+      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(d.duty)}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '国家最高机关 · 平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
+    }).join('') || `<div class="empty"><h3>没有找到匹配机构</h3><p>请更换关键词，或清除条件后重新查找。</p><button type="button" data-reset>清除筛选</button></div>`;
+    const start = Math.max(1, Math.min(state.page-2, pages-4));
+    const nums = Array.from({ length:Math.min(5,pages) }, (_,i) => start+i);
+    const summary = $('#page-summary'); if (summary) summary.textContent = `第 ${state.page} / ${pages} 页 · 每页 ${state.size} 条`;
+    const buttons = $('#page-buttons');
+    if (buttons) buttons.innerHTML = `<button type="button" data-page="${state.page-1}" ${state.page===1?'disabled':''} aria-label="上一页">←</button>` + nums.map(n => `<button type="button" data-page="${n}" class="${n===state.page?'current':''}" ${n===state.page?'aria-current="page"':''}>${n}</button>`).join('') + `<button type="button" data-page="${state.page+1}" ${state.page===pages?'disabled':''} aria-label="下一页">→</button>`;
+    const size = $('#page-size'); if (size) size.value = String(state.size);
+    $$('.query-input').forEach(i => { if (i.value !== state.q) i.value = state.q; });
+    updateTree();
+    updateDetail();
+    syncUrl();
+  }
+
+  /* ---------------- 视图：C 制度 / 专题 ---------------- */
+  function chapterHtml(ch){
+    const hasGroups = ch.groups && ch.groups.length;
+    const groups = hasGroups ? `<div class="doc-groups">${ch.groups.map(g => `<div class="doc-group"><h3>${esc(g.name)}</h3>${g.items.map(i => `<div class="doc-item"><a class="doc-name" href="${orgHref(i.org)}">${esc(i.name)} →</a><p>${esc(i.duty)}</p>${(i.children || []).map(c => `<div class="doc-item doc-child"><a class="doc-name" href="${orgHref(c.org)}">${esc(c.name)} →</a><p>${esc(c.duty)}</p></div>`).join('')}</div>`).join('')}</div>`).join('')}</div>` : '';
+    const bullets = ch.bullets ? `<ul>${ch.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
+    const tail = (ch.tail || []).map(p => `<p>${esc(p)}</p>`).join('');
+    const related = (ch.orgs || []).map(id => org(id)).filter(Boolean);
+    return `<section class="chapter-block" id="ch-${ch.anchor}"><div class="chapter-rail"><span class="chapter-number">${ch.no}</span><h2>${esc(ch.title)}</h2><div class="eyebrow">${esc(ch.kind || 'GOVERNANCE NOTES')}</div></div>
+<div class="chapter-body">${(ch.paras || []).map(p => `<p>${esc(p)}</p>`).join('')}${bullets}${tail}${groups}
+  ${related.length ? `<div class="related-orgs"><span>关联机构</span>${related.map(d => `<a href="${orgHref(d.id)}">${esc(d.name)} →</a>`).join('')}</div>` : ''}
+</div></section>`;
+  }
+  function readingHtml(doc){
+    const toc = doc.chapters.map(ch => `<li><a href="#" data-anchor="ch-${ch.anchor}"><span class="toc-no">${ch.no}</span>${esc(ch.title)}</a></li>`).join('');
+    const back = store.get(LAST_DIR) || dirHref();
+    const docs = DOCS.topics.filter(t => t.slug !== doc.slug).slice(0,3);
+    return `<div class="wrap" id="main"><div class="reading-lead">
+  <div class="c-feature">${arch}<div class="eyebrow">${esc(doc.kicker || doc.kind)}</div><h1>${esc(doc.title)}</h1><p class="lead-text">${esc(doc.subtitle)}<br>${esc(doc.lead)}</p></div>
+  <div class="c-overview"><div class="reading-toc"><h2>页内目录</h2><ol>${toc}</ol>
+    <div class="toc-side">本页依据${esc(doc.source)}编排，章节正文按原稿展示。<br><a href="${esc(back)}">返回机构名录 →</a></div></div></div>
+</div>
+${doc.chapters.map(chapterHtml).join('')}
+<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>延伸阅读</h2></div><div class="chapter-body">
+  ${docs.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)}　<small>${esc(t.subtitle)}</small> →</a>`).join('')}
+  <a class="reading-back" href="${esc(back)}">返回机构名录 ${arrow}</a>
+  <p class="reading-source">内容来源：${esc(doc.source)}。未收录的公报、统计与地方资料不设栏目。</p>
+</div></section></div>`;
+  }
+  function topicsHtml(){
+    const cards = DOCS.topics.map(t => `<a class="topic-card" href="${topicHref(t.slug)}"><span class="topic-no">${t.no}</span><h3>${esc(t.title)}</h3><p>${esc(t.subtitle)}</p><span class="topic-more">阅读专题 →</span></a>`).join('');
+    const back = store.get(LAST_DIR) || dirHref();
+    return `<div class="wrap" id="main"><div class="reading-lead">
+  <div class="c-feature">${arch}<div class="eyebrow">专题公开 / TOPICS</div><h1>专题公开</h1><p class="lead-text">按主题阅读国家机构设定，从每一处机关回到它在制度中的位置。</p></div>
+  <div class="c-overview"><div class="reading-toc"><h2>阅读说明</h2><div class="toc-side" style="border:0;padding-top:0">专题正文摘自${esc(DOCS.source)}，章节末尾列出关联机构，可直接进入机构名录查看职责与上下级。<br><a href="#/governance">阅读国家制度概览 →</a><br><a href="${esc(back)}">返回机构名录 →</a></div></div></div>
+</div>
+<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>专题目录</h2><p>制度介绍与专题内容使用同一阅读模板。</p></div>
+<div><div class="topic-grid">${cards}</div></div></section></div>`;
+  }
+
+  /* ---------------- 渲染入口 ---------------- */
+  function renderLoading(){
+    const view = $('#view');
+    document.body.className = 'layout-b';
+    $$('[data-nav]').forEach(a => {
+      if (a.dataset.nav === 'institutions') a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    });
+    view.innerHTML = `<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>国家机构目录</h1><p>正在载入党政议三系机构名录……</p></div>`;
+    document.title = '国家机构目录 — 天华帝国 · 国家综合门户';
+  }
+  function renderLoadError(err){
+    const view = $('#view');
+    document.body.className = 'layout-b';
+    view.innerHTML = `<div class="wrap view-loading" id="main"><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>目录载入失败</h1><p>${esc(err.message)}</p><p>请确认 <code>assets/directory.js</code> 存在，或运行 <code>python tools/build_directory.py</code> 重新生成。</p><button type="button" class="primary" data-retry-directory>重新载入</button></div>`;
+    document.title = '国家机构目录 — 天华帝国 · 国家综合门户';
+  }
+  function render(){
+    const view = $('#view');
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c' };
+    document.body.className = layouts[state.view];
+    const navKey = { home:'home', directory:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    $$('[data-nav]').forEach(a => {
+      if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    });
+    if (state.view === 'home') { view.innerHTML = homeHtml(); document.title = '天华帝国 · 国家综合门户'; }
+    else if (state.view === 'directory') {
+      if (!DIR) {
+        renderLoading();
+        loadDirectory()
+          .then(() => { if (state.view !== 'directory') return; if (state.org && !org(state.org)) state.org = ''; render(); })
+          .catch(err => { if (state.view === 'directory') renderLoadError(err); });
+        return;
+      }
+      if (state.org && !org(state.org)) state.org = '';
+      if (state.parent && !org(state.parent)) state.parent = '';
+      view.innerHTML = directoryHtml(); document.title = '国家机构目录 — 天华帝国 · 国家综合门户';
+      const mobile = matchMedia('(max-width:720px)').matches;
+      const tree = $('#tree-panel'), filter = $('#filter-panel');
+      if (tree) tree.open = !mobile;
+      if (filter) filter.open = !mobile;
+      updateDirectory();
+      if (state.parent) revealInTree(state.parent);
+      if (state.org) revealInTree(state.org);
+    } else if (state.view === 'reading') {
+      const doc = state.doc === 'governance' ? DOCS.governance : DOCS.topics.find(t => t.slug === state.doc);
+      view.innerHTML = readingHtml(doc); document.title = `${doc.title} — 天华帝国 · 国家综合门户`;
+    } else {
+      view.innerHTML = topicsHtml(); document.title = '专题公开 — 天华帝国 · 国家综合门户';
+    }
+    window.scrollTo({ top:0, behavior:'auto' });
+  }
+  function applyRoute(){ readRoute(); render(); }
+
+  /* ---------------- 交互 ---------------- */
+  function selectOrg(id, scroll){
+    if (!org(id)) return;
+    state.org = id;
+    if (state.view === 'directory') revealInTree(id);
+    updateDetail();
+    syncUrl();
+    if (scroll && matchMedia('(max-width:960px)').matches) {
+      const ins = $('#inspector'); if (ins) ins.scrollIntoView({ behavior:'smooth', block:'start' });
+    }
+  }
+  function reset(){
+    Object.assign(state, { branch:'all', sector:'全部领域', level:'all', q:'', page:1, parent:'' });
+    $$('.query-input').forEach(i => i.value = '');
+    updateDirectory(false);
+  }
+  document.addEventListener('click', e => {
+    const themeBtn = e.target.closest('[data-theme-button]');
+    if (themeBtn) { applyTheme(themeBtn.dataset.themeButton); return; }
+    const anchorBtn = e.target.closest('[data-anchor]');
+    if (anchorBtn) { e.preventDefault(); document.getElementById(anchorBtn.dataset.anchor)?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+    const retry = e.target.closest('[data-retry-directory]');
+    if (retry) { dirPromise = null; render(); return; }
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.treeToggle) {
+      const id = btn.dataset.treeToggle;
+      if (treeOpen.has(id)) treeOpen.delete(id); else treeOpen.add(id);
+      updateTree();
+      return;
+    }
+    if (btn.hasAttribute('data-locate')) { if (state.org) revealInTree(state.org); return; }
+    if (btn.dataset.org) { selectOrg(btn.dataset.org, true); return; }
+    if (btn.dataset.branch) { state.branch = btn.dataset.branch; state.parent=''; state.sector='全部领域'; state.level='all'; state.page=1; updateDirectory(false); return; }
+    if (btn.dataset.treeParent) {
+      const d = org(btn.dataset.treeParent);
+      if (d) {
+        state.parent = d.id; state.branch = d.branch; state.q = ''; state.sector = '全部领域'; state.level = 'all'; state.page = 1;
+        $$('.query-input').forEach(i => i.value = '');
+        treeOpen.add(d.id);
+        updateDirectory(true);
+        selectOrg(d.id, false);
+      }
+      return;
+    }
+    if (btn.dataset.sector) { state.sector = btn.dataset.sector; state.page=1; updateDirectory(false); return; }
+    if (btn.dataset.level) { state.level = btn.dataset.level; state.page=1; updateDirectory(false); return; }
+    if (btn.dataset.page && !btn.disabled) { state.page = Number(btn.dataset.page); updateDirectory(true); $('#directory')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+    if (btn.hasAttribute('data-reset')) { reset(); return; }
+  });
+  document.addEventListener('submit', e => {
+    const form = e.target.closest('[data-search-form]'); if (!form) return;
+    e.preventDefault();
+    const value = form.querySelector('input').value;
+    if (form.dataset.searchForm === 'home') {
+      location.hash = '#/institutions?q=' + encodeURIComponent(value);
+    } else {
+      state.q = value; state.page = 1; updateDirectory(false);
+    }
+  });
+  document.addEventListener('input', e => {
+    if (!e.target.matches('.query-input')) return;
+    if (state.view !== 'directory') return;
+    state.q = e.target.value; state.page = 1; updateDirectory(false);
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'page-size') { state.size = Number(e.target.value); state.page = 1; updateDirectory(true); }
+  });
+  const mq = matchMedia('(max-width:720px)');
+  mq.addEventListener('change', ev => {
+    if (state.view !== 'directory') return;
+    const tree = $('#tree-panel'), filter = $('#filter-panel');
+    if (tree) tree.open = !ev.matches;
+    if (filter) filter.open = !ev.matches;
+  });
+  window.addEventListener('hashchange', applyRoute);
+  $$('[data-theme-button]').forEach(b => b.addEventListener('keydown', ev => { /* 原生 button 已支持键盘 */ void ev; }));
+
+  applyTheme(store.get('tiangong.portal.theme') || T[0].id);
+  applyRoute();
+})();

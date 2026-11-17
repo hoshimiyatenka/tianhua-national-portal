@@ -1,0 +1,25 @@
+name: 机构数据变更
+description: 有来源的机构名称、职责、隶属或关联修订
+title: "[Data] "
+body:
+  - type: textarea
+    id: source
+    attributes:
+      label: 来源与修改位置
+      description: 写出两份源文档中的机关、位置及变更依据。
+    validations:
+      required: true
+  - type: textarea
+    id: changes
+    attributes:
+      label: 旧新内容与影响
+      description: 机构 ID、名称、上级、职责、数量、后代及相关专题的变化。
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: 旧链接与 ID 兼容处理
+      description: 无兼容影响时请明确写明。
+    validations:
+      required: true

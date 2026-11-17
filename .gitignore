@@ -1,0 +1,44 @@
+# Local credentials and machine configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc.local
+
+# Dependencies, virtual environments and caches
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+
+# Build, reports and local preview output
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+tmp/
+temp/
+*.log
+*.pid
+
+# Editor and OS state
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+.workbuddy/
+.codex/
+
+# Office lock files and ad-hoc bundles; source DOCX files remain tracked
+~$*
+*.tmp
+*.bak
+*.zip

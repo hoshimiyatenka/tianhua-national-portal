@@ -1,0 +1,18 @@
+name: 功能建议
+description: 提出页面能力或浏览体验改进
+title: "[Feature] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 具体使用场景
+      description: 说明谁在什么情况下需要完成什么事情。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议行为与验收方式
+      description: 描述结果、范围、兼容影响及可验证标准。
+    validations:
+      required: true
