@@ -277,6 +277,29 @@ button,a { min-height:0; }
 .notice { border-left:3px solid var(--accent); background:var(--soft); padding:12px 16px; font-size:12px; margin:20px 0 0; }
 .notice a { color:var(--action); margin-left:10px; }
 
+/* ---------- 收藏与最近浏览 ---------- */
+.detail-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:12px 0 0; }
+.fav-toggle { display:inline-flex; align-items:center; gap:7px; font:inherit; font-size:12px; color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:999px; padding:6px 14px; cursor:pointer; }
+.fav-toggle:hover { border-color:var(--action); color:var(--action); }
+.fav-toggle[aria-pressed="true"] { color:var(--action); border-color:var(--action); background:var(--soft); }
+.fav-toggle .star { width:15px; height:15px; flex:none; }
+.fav-toggle:focus-visible, .fav-remove:focus-visible, .fav-clear:focus-visible { outline:2px solid var(--action); outline-offset:2px; }
+.fav-list { list-style:none; margin:8px 0 0; padding:0; }
+.fav-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--line); }
+.fav-row:first-child { border-top:1px solid var(--line); }
+.fav-main { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.fav-main a { color:var(--ink); font-size:14px; }
+.fav-main a:hover { color:var(--action); text-decoration:underline; }
+.fav-main strong { font-size:14px; font-weight:600; }
+.fav-main small { font-size:12px; color:var(--muted); }
+.fav-row time { font-size:12px; color:var(--muted); white-space:nowrap; }
+.fav-row.is-missing strong { color:var(--accent); }
+.fav-remove, .fav-clear { font:inherit; font-size:12px; color:var(--muted); background:none; border:1px solid var(--line); border-radius:999px; padding:5px 12px; cursor:pointer; white-space:nowrap; }
+.fav-remove:hover, .fav-clear:hover { color:var(--action); border-color:var(--action); }
+.fav-actions { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin:18px 0 0; }
+.fav-actions .intro-note { margin:0; }
+.fav-empty { padding:22px 0 6px; }
+
 /* ---------- 响应式 ---------- */
 @media(max-width:1150px){
   .masthead .wrap { gap:22px; }
@@ -345,6 +368,8 @@ button,a { min-height:0; }
   .chapter-rail h2 { font-size:22px; }
   .chapter-body p { font-size:15px; }
   .doc-groups { grid-template-columns:1fr; }
+  .fav-row { flex-wrap:wrap; align-items:flex-start; gap:10px; }
+  .fav-remove { align-self:flex-start; }
   .topic-grid { grid-template-columns:1fr; }
   .footer-top { flex-direction:column; align-items:flex-start; gap:18px; }
   /* 窄屏防溢出：长名称、控件与分页均收缩在视口内 */

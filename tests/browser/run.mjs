@@ -444,6 +444,96 @@ const cases = [
       assert(Math.abs(after - before) <= 32, `返回后滚动位置偏差 ${Math.abs(after - before)}px（前 ${before}，后 ${after}）`);
     },
   },
+  {
+    name: 'favorites/save-and-remove',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.evaluate(`try { localStorage.removeItem('tiangong.portal.favorites'); localStorage.removeItem('tiangong.portal.recent'); } catch {}`);
+      await cdp.open_('#/institutions/education');
+      const button = `#detail-content [data-fav]`;
+      assertEqual(await cdp.evaluate(`document.querySelector('${button}').getAttribute('aria-pressed')`), 'false', '新机构默认未收藏');
+      await cdp.click(button);
+      assertEqual(await cdp.evaluate(`document.querySelector('${button}').getAttribute('aria-pressed')`), 'true', '点击后应为已收藏');
+      assertIncludes(await cdp.evaluate(`document.querySelector('${button}').textContent`), '已收藏', '按钮文字应随之变化');
+      await cdp.open_('#/favorites');
+      const names = await cdp.evaluate(`[...document.querySelectorAll('[data-fav-section="saved"] .fav-main a')].map(a => a.textContent)`);
+      assert(names.includes('教育部'), `收藏页应列出教育部（实际 ${JSON.stringify(names)}）`);
+      await cdp.click('[data-fav-section="saved"] [data-unfav]');
+      assert(await cdp.evaluate(`!!document.querySelector('[data-fav-section="saved"] .fav-empty')`), '取消收藏后应回到空状态');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-fav-section="saved"] .fav-row').length`), 0, '收藏区不应残留条目');
+    },
+  },
+  {
+    name: 'favorites/persist-after-reload',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.evaluate(`try { localStorage.removeItem('tiangong.portal.favorites'); } catch {}`);
+      await cdp.open_('#/institutions/finance');
+      await cdp.click('#detail-content [data-fav]');
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#detail-content [data-fav]')`), { label: 'reload detail' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#detail-content [data-fav]').getAttribute('aria-pressed')`), 'true', '刷新后收藏状态应保留');
+      await cdp.open_('#/favorites');
+      const names = await cdp.evaluate(`[...document.querySelectorAll('[data-fav-section="saved"] .fav-main a')].map(a => a.textContent)`);
+      assert(names.includes('财政部'), '刷新后收藏页应仍有财政部');
+      await cdp.click('[data-fav-section="saved"] [data-unfav]');
+    },
+  },
+  {
+    name: 'recent/order-and-clear',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.evaluate(`try { localStorage.removeItem('tiangong.portal.recent'); } catch {}`);
+      await cdp.open_('#/institutions/education');
+      await cdp.open_('#/institutions/finance');
+      await cdp.open_('#/favorites');
+      const flat = await cdp.evaluate(`[...document.querySelectorAll('[data-fav-section="recent"] .fav-main a')].map(a => a.textContent)`);
+      assert(flat.indexOf('财政部') >= 0 && flat.indexOf('教育部') >= 0, `最近查看应含两个机构（实际 ${JSON.stringify(flat)}）`);
+      assertEqual(flat.indexOf('财政部') < flat.indexOf('教育部'), true, '最近查看应按访问顺序，后看的在前');
+      await cdp.click('[data-clear-recent]');
+      assert(await cdp.evaluate(`!!document.querySelector('.fav-empty')`), '清空后应显示空状态');
+    },
+  },
+  {
+    name: 'favorites/unknown-institution',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.evaluate(`try { localStorage.setItem('tiangong.portal.favorites', JSON.stringify(['no-such-org'])); } catch {}`);
+      await cdp.open_('#/institutions');
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#view') && !document.querySelector('.view-loading')`), { label: 'reload with stored id' });
+      await cdp.evaluate(`location.hash = '#/favorites'`);
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-fav-section="saved"]')`), { label: 'favorites view' });
+      const row = await cdp.evaluate(`document.querySelector('.fav-row.is-missing') ? document.querySelector('.fav-row.is-missing').textContent : ''`);
+      assertIncludes(row, '机构已不可用', '失效机构应明确标为不可用');
+      assertIncludes(row, '不自动换成同名机构', '不得把失效机构自动替换成同名机构');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-fav-section="saved"] .fav-main a').length`), 0, '失效条目不应带可点链接');
+      await cdp.click('[data-fav-section="saved"] [data-unfav]');
+      assert(await cdp.evaluate(`!!document.querySelector('[data-fav-section="saved"] .fav-empty')`), '移除后应回到空状态');
+    },
+  },
+  {
+    name: 'favorites/storage-blocked',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const { identifier } = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage disabled'); } });`,
+      });
+      try {
+        await cdp.send('Page.navigate', { url: `${BASE}/?blocked=1#/institutions/education` });
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('#detail-content [data-fav]')`), { label: 'blocked detail' });
+        await cdp.click('#detail-content [data-fav]');
+        assertEqual(await cdp.evaluate(`document.querySelector('#detail-content [data-fav]').getAttribute('aria-pressed')`), 'true', '禁止存储时仍应在本次会话内收藏');
+        await cdp.evaluate(`location.hash = '#/favorites'`);
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-fav-section="saved"]')`), { label: 'favorites under blocked storage' });
+        assertIncludes(await cdp.evaluate(`document.querySelector('.notice') ? document.querySelector('.notice').textContent : ''`), '本地存储', '应提示存储不可用');
+        const names = await cdp.evaluate(`[...document.querySelectorAll('[data-fav-section="saved"] .fav-main a')].map(a => a.textContent)`);
+        assert(names.includes('教育部'), '本次会话内仍应列出收藏');
+      } finally {
+        await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      }
+    },
+  },
 ];
 
 async function main() {
