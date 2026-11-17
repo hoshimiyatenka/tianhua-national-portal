@@ -146,6 +146,8 @@ def check_links():
 def reproduce():
     relative_sources = [
         "tools/build_directory.py",
+        "tools/build_presentation.py",
+        "data/presentation.json",
         "assets/data.js",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",
@@ -157,7 +159,8 @@ def reproduce():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)
         run([sys.executable, str(temporary / "tools/build_directory.py")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js"):
+        run([sys.executable, str(temporary / "tools/build_presentation.py")], cwd=temporary)
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")

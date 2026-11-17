@@ -13,6 +13,8 @@ const jsonAssignment = (file, name) => {
 };
 const directory = jsonAssignment('assets/directory.js', 'PORTAL_DIRECTORY');
 const overview = jsonAssignment('assets/overview.js', 'PORTAL_OVERVIEW');
+const curated = jsonAssignment('assets/data.js', 'PORTAL_DATA');
+const presentation = jsonAssignment('assets/presentation.js', 'PORTAL_PRESENTATION');
 const ids = new Set(directory.map(org => org.id));
 assert.equal(overview.total, directory.length, 'Overview total must match the directory');
 const branchCount = key => directory.filter(org => org.branch === key).length;
@@ -21,6 +23,19 @@ assert.equal(overview.branches.reduce((sum, item) => sum + item.count, 0), overv
 assert.equal(overview.depths.reduce((sum, item) => sum + item.count, 0), overview.total, 'Overview depths must sum to the total');
 assert.equal(overview.direct.length, directory.filter(org => org.depth === 1).length, 'Overview direct-organ count mismatch');
 assert.equal(overview.government_sectors.reduce((sum, item) => sum + item.count, 0), branchCount('government'), 'Overview government sectors must cover the government branch');
+
+const firstBatch = new Set([...curated.map(item => item.id), ...directory.filter(org => org.depth === 1).map(org => org.id)]);
+const presented = Object.entries(presentation.items);
+assert.equal(presented.length, firstBatch.size, `Presentation must cover the first batch: ${presented.length} / ${firstBatch.size}`);
+for (const [id, item] of presented) {
+  assert(ids.has(id), `Presentation references an unknown institution: ${id}`);
+  assert(firstBatch.has(id), `Presentation includes an institution outside the first batch: ${id}`);
+  assert(typeof item.summary === 'string' && item.summary.trim(), `Missing summary: ${id}`);
+  assert(item.summary.length >= 16 && item.summary.length <= 120, `Summary length out of range: ${id} (${item.summary.length})`);
+  assert(!/尚未|待定|未定|待明确/.test(item.summary), `Summary leaks pending wording: ${id}`);
+  assert(['editorial', 'excerpt'].includes(item.source), `Invalid summary source: ${id}`);
+  for (const note of item.notes || []) assert(note.text && note.status, `Invalid editorial note: ${id}`);
+}
 const context = vm.createContext({ window: {} });
 for (const file of ['assets/themes.js', 'assets/content.js']) {
   vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
@@ -70,4 +85,4 @@ function visit(value) {
   }
 }
 visit(docs);
-console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references, overview ${overview.total} records)`);
+console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references, overview ${overview.total} records, ${presented.length} summaries)`);

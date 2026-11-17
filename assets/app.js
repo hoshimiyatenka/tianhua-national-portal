@@ -4,6 +4,7 @@
   const D = window.PORTAL_DATA;
   const T = window.PORTAL_THEMES;
   const DOCS = window.PORTAL_DOCS;
+  const PRESENTATION = window.PORTAL_PRESENTATION || { items:{} };
   const $ = s => document.querySelector(s);
   const $$ = s => [...document.querySelectorAll(s)];
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -50,6 +51,22 @@
   const shortName = d => d.short || d.name;
   const levelLabel = d => LEVELS[d.depth] || '机构';
   const sourceOf = d => d.source || SOURCE_FALLBACK;
+  const presentationOf = d => PRESENTATION.items[d.id] || null;
+  const notesOf = d => presentationOf(d)?.notes || [];
+  function excerptOf(duty){
+    const text = String(duty || '').replace(/\s+/g, ' ').trim();
+    if (text.length <= 90) return text;
+    const head = text.slice(0, 90);
+    for (const mark of ['。', '；', '，']) {
+      const at = head.lastIndexOf(mark);
+      if (at >= 40) return head.slice(0, at + 1);
+    }
+    return head.replace(/[，、；：]$/, '') + '…';
+  }
+  function briefOf(d){
+    const item = presentationOf(d);
+    return item && item.summary ? item.summary : excerptOf(d.duty);
+  }
   const orgHref = id => '#/institutions/' + encodeURIComponent(id);
   const topicHref = slug => '#/topics/' + encodeURIComponent(slug);
   const dirHref = () => '#/institutions';
@@ -320,7 +337,7 @@
     }).join('');
     const picked = PICKED.map(id => {
       const d = org(id);
-      return `<a class="picked-item" href="${orgHref(id)}"><h3>${esc(d.name)}</h3><p>${esc(d.duty)}</p><small>${esc(BRANCH[d.branch])}　查看机构 →</small></a>`;
+      return `<a class="picked-item" href="${orgHref(id)}"><h3>${esc(d.name)}</h3><p>${esc(briefOf(d))}</p><small>${esc(BRANCH[d.branch])}　查看机构 →</small></a>`;
     }).join('');
     return `
 <section class="a-hero">${arch}<div class="wrap hero-content">
@@ -447,21 +464,30 @@
     const meta = [`所属体系　${esc(BRANCH[d.branch])}`, `机构层级　${esc(levelLabel(d))}`, `直接上级　${esc(parentName(d))}`];
     if (d.alias) meta.push(`对外称呼　${esc(d.alias)}`);
     const fields = [['机构类型', d.type], ['职能标签', (d.tags || [d.sector, d.type]).filter(Boolean).join(' / ') || '未标注'], ['直属机构', kids.length ? `${kids.length} 个` : '无']];
+    const notes = notesOf(d);
+    const presented = presentationOf(d);
+    const sourceLabel = presented ? (presented.source === 'editorial' ? '摘要为本站摘要，职责以下列原文为准' : '摘要为职责原文摘录') : '职责摘要为原文摘录';
     return `<div class="eyebrow">INSTITUTION PROFILE / 机构概况</div>
 ${crumb}
 <h2>${esc(d.name)}</h2>
 <div class="detail-meta">${meta.join('<br>')}</div>
 <dl class="detail-fields">${fields.map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
   <div><dt>地区 / 领导 / 联系</dt><dd class="quiet">设定稿未列出，暂不展示</dd></div></dl>
-<h3>主要职责</h3><p>${esc(d.duty)}</p>
+<h3>职责摘要</h3><p class="duty-summary">${esc(briefOf(d))}</p>
+<p class="duty-hint">${esc(sourceLabel)}。</p>
+<details class="duty-raw">
+  <summary>原始职责与资料说明</summary>
+  <p class="duty-text">${esc(d.duty)}</p>
+  ${notes.length ? `<div class="editorial-notes"><span>资料待明确</span><ul>${notes.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>` : ''}
+  <p class="detail-source">内容来源：${esc(sourceOf(d))}。正式名称与职掌按原稿展示；人员兼任不改变机关隶属。</p>
+</details>
 ${d.parent ? `<button type="button" class="parent-link" data-org="${d.parent}">查看直接上级：${esc(org(d.parent)?.name || '')} →</button>` : ''}
 <h3>直属机构</h3>${kids.length ? kids.map(c => `<button type="button" class="detail-child" data-org="${c.id}">${esc(c.name)}<small>${esc(levelLabel(c))}</small> →</button>`).join('') : '<p class="detail-empty">现有设定稿未列出下属机构。</p>'}
 <h3>关联关系</h3>${relations.length ? `<div class="detail-relations">${relations.map(r => {
   const target = org(r.target);
   return `<button type="button" class="relation-row" data-org="${r.target}">${esc(r.type)} · ${esc(target ? target.name : r.target)} →<small>${esc(r.note)}</small></button>`;
 }).join('')}</div>` : '<p class="detail-empty">设定稿未记载单独的关联关系；上下级以组织层级为准。</p>'}
-<h3>制度与专题</h3>${docs.length ? docs.map(doc => `<a class="detail-child" href="${doc.slug === 'governance' ? '#/governance' : topicHref(doc.slug)}">${esc(doc.title)}　<small>${esc(doc.kind)}</small> →</a>`).join('') : '<p class="detail-empty">暂无关联阅读内容。</p>'}
-<p class="detail-source">内容来源：${esc(sourceOf(d))}。正式名称与职掌按原稿展示；人员兼任不改变机关隶属。</p>`;
+<h3>制度与专题</h3>${docs.length ? docs.map(doc => `<a class="detail-child" href="${doc.slug === 'governance' ? '#/governance' : topicHref(doc.slug)}">${esc(doc.title)}　<small>${esc(doc.kind)}</small> →</a>`).join('') : '<p class="detail-empty">暂无关联阅读内容。</p>'}`;
   }
   function updateDetail(){
     const html = detailHtml(org(state.org));
@@ -506,7 +532,7 @@ ${d.parent ? `<button type="button" class="parent-link" data-org="${d.parent}">�
     if (list) list.innerHTML = rows.slice((state.page-1)*state.size, state.page*state.size).map(d => {
       const kids = childrenOf(d.id);
       const context = nameCounts.get(d.name) > 1 ? `<p class="org-context">${esc(d._path || pathOf(d))}</p>` : '';
-      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(d.duty)}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '国家最高机关 · 平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
+      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '国家最高机关 · 平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
     }).join('') || `<div class="empty"><h3>没有找到匹配机构</h3><p>请更换关键词，或清除条件后重新查找。</p><button type="button" data-reset>清除筛选</button></div>`;
     const start = Math.max(1, Math.min(state.page-2, pages-4));
     const nums = Array.from({ length:Math.min(5,pages) }, (_,i) => start+i);
@@ -609,8 +635,8 @@ ${doc.chapters.map(chapterHtml).join('')}
     const orgHits = orgs.shown.map(({ d, scope: where }) => `<a class="search-hit" href="${orgHref(d.id)}">
   <span class="hit-kind">机构</span>
   <h3>${mark(d.name, toks)}</h3>
-  <p>${mark(snippet(d.duty, toks), toks)}</p>
-  <small>${esc(BRANCH[d.branch])} · ${esc(levelLabel(d))} · ${mark(d._path || pathOf(d), toks)}<span class="hit-scope">匹配于${esc(where.join('、') || '检索字段')}</span></small>
+  <p>${mark(snippet(briefOf(d), toks), toks)}</p>
+  <small>${esc(BRANCH[d.branch])} · ${esc(levelLabel(d))} · ${mark(d._path || pathOf(d), toks)}<span class="hit-scope">匹配于${esc(where.join('、') || '检索字段')}</span>${hitAll(briefOf(d).toLowerCase(), toks) ? '' : '<span class="hit-scope">摘要未含该词，命中原始职责</span>'}</small>
 </a>`).join('');
     const docHits = docs.map(({ doc, where }) => `<a class="search-hit search-hit-doc" href="${doc.href}">
   <span class="hit-kind">${esc(doc.kind)}</span>
