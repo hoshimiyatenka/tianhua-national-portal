@@ -2,6 +2,8 @@
 
 仓库：<https://github.com/hoshimiyatenka/tianhua-national-portal>。
 
+初始化核验结果见[仓库状态](仓库状态.md)：仓库私有、CI 已成功；服务端分支保护当前受账户套餐限制，尚未启用。
+
 ## 管理目标
 
 - 私有仓库，默认分支 `main`；保留 Issues，关闭暂未使用的 Wiki 与 Projects。
