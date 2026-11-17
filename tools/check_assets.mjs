@@ -70,10 +70,33 @@ assert(docs?.governance && Array.isArray(docs.topics), 'Missing reading content'
 const topicSlugs = new Set();
 for (const topic of docs.topics) {
   assert(topic.slug && !topicSlugs.has(topic.slug), 'Missing or duplicate topic slug');
+  assert(/^\d{2}$/.test(topic.no || ''), `Missing topic number: ${topic.slug}`);
   topicSlugs.add(topic.slug);
 }
+assert.deepEqual(Array.from(docs.topics, topic => topic.slug), [
+  'three-bodies', 'leader', 'party-system', 'parliament-system', 'administration', 'agencies',
+  'military', 'judiciary', 'fiscal', 'finance-trade', 'rites', 'statistics', 'livelihood'
+], 'Topic addresses must stay stable');
+assert.deepEqual(Array.from(docs.governance.chapters, chapter => chapter.anchor), [
+  'general', 'leader', 'party', 'parliament', 'administration', 'direct', 'military'
+], 'Governance chapter anchors must stay stable');
+
+const byId = new Map(directory.map(org => [org.id, org]));
+const bare = text => text.replace(/[\s\u3000。]/g, '');
 let references = 0;
-function visit(value) {
+const referenced = new Set();
+function visitItem(item, where) {
+  const record = byId.get(item.org);
+  assert(record, `Unknown inline institution ID: ${item.org} (${where})`);
+  assert(['dutyRef', 'author'].includes(item.source), `Invalid duty source: ${item.org} (${where})`);
+  assert(item.name && item.duty, `Incomplete entry: ${item.org} (${where})`);
+  if (item.source === 'dutyRef') {
+    assert(bare(record.duty).includes(bare(item.duty)), `Duty text drifts from the source record: ${item.org} (${where})`);
+  }
+  assert(record.name.endsWith(item.name), `Entry name contradicts the record: ${item.org} (${where})`);
+  for (const child of item.children || []) visitItem(child, `${where}.children`);
+}
+function visit(value, where) {
   if (!value || typeof value !== 'object') return;
   for (const [key, item] of Object.entries(value)) {
     if (key === 'orgs') {
@@ -81,12 +104,22 @@ function visit(value) {
       for (const id of item) {
         assert(ids.has(id), `Unknown topic institution ID: ${id}`);
         references++;
+        referenced.add(id);
       }
     } else if (key === 'org' && typeof item === 'string') {
       assert(ids.has(item), `Unknown inline institution ID: ${item}`);
       references++;
-    } else visit(item);
+      referenced.add(item);
+    } else if (key === 'items' && Array.isArray(item)) {
+      for (const entry of item) visitItem(entry, where);
+      visit(item, where);
+    } else visit(item, `${where}.${key}`);
   }
 }
-visit(docs);
-console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references, overview ${overview.total} records, ${presented.length} summaries)`);
+visit(docs, 'docs');
+assert(references >= 225, `Institution references dropped below the first-round baseline: ${references}`);
+assert(referenced.size >= 79, `Distinct referenced institutions dropped below the baseline: ${referenced.size}`);
+for (const org of directory.filter(item => item.depth === 1)) {
+  assert(referenced.has(org.id), `Direct-level institution lost its reading entry: ${org.name} (${org.id})`);
+}
+console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);
