@@ -45,7 +45,7 @@ python tools/install_hooks.py
 
 ## 地址
 
-`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文。
+`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/overview`：机构概览；`#/search?q=<关键词>`：全站检索；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文。
 
 正式站点继续使用现有 hash 路由，不因引入 GitHub 管理而改写地址。详细功能见[使用说明](使用说明.md)。
 
