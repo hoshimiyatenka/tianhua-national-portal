@@ -149,6 +149,7 @@ def reproduce():
         "tools/build_presentation.py",
         "data/presentation.json",
         "data/import-profiles.json",
+        "data/curated.json",
         "assets/data.js",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",

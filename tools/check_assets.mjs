@@ -24,6 +24,10 @@ assert.equal(overview.depths.reduce((sum, item) => sum + item.count, 0), overvie
 assert.equal(overview.direct.length, directory.filter(org => org.depth === 1).length, 'Overview direct-organ count mismatch');
 assert.equal(overview.government_sectors.reduce((sum, item) => sum + item.count, 0), branchCount('government'), 'Overview government sectors must cover the government branch');
 
+const curatedConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/curated.json'), 'utf8'));
+assert.equal(curatedConfig.items.length, curated.length, 'data.js must match the curated configuration');
+assert.deepEqual(curated.map(item => item.id), curatedConfig.items.map(item => item.id), 'Curated order must follow data/curated.json');
+
 const firstBatch = new Set([...curated.map(item => item.id), ...directory.filter(org => org.depth === 1).map(org => org.id)]);
 const presented = Object.entries(presentation.items);
 assert.equal(presented.length, firstBatch.size, `Presentation must cover the first batch: ${presented.length} / ${firstBatch.size}`);

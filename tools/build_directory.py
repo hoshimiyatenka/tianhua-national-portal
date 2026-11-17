@@ -29,6 +29,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "设计稿" / "源文件"
 PROFILE_JSON = ROOT / "data" / "import-profiles.json"
+CURATED_JSON = ROOT / "data" / "curated.json"
 DUTY_DOC = SRC_DIR / "天华帝国党政议机构职责名录.docx"
 NAME_DOC = SRC_DIR / "天华帝国党政议机构名录.docx"
 DATA_JS = ROOT / "assets" / "data.js"
@@ -184,17 +185,26 @@ def validate_pair(duty_records, name_records):
             )
 
 
-def load_old_data():
-    text = DATA_JS.read_text(encoding="utf-8")
-    start = text.index("[")
-    end = text.rindex("]")
-    old = json.loads(text[start:end + 1])
+def load_curated():
+    """精选元数据来自独立配置，生成物不再充当输入。"""
+    if not CURATED_JSON.exists():
+        raise SystemExit(f"找不到精选配置：{CURATED_JSON}")
+    config = json.loads(CURATED_JSON.read_text(encoding="utf-8"))
+    items = config.get("items") or []
+    if not items:
+        raise SystemExit(f"精选配置没有条目：{CURATED_JSON}")
+    seen_ids = set()
     by_name = {}
-    for rec in old:
-        if rec["name"] in by_name:
-            raise SystemExit(f"现有数据存在重名机构：{rec['name']}")
-        by_name[rec["name"]] = rec
-    return old, by_name
+    for record in items:
+        if not record.get("id") or not record.get("name"):
+            raise SystemExit(f"精选条目缺少 id 或 name：{record}")
+        if record["id"] in seen_ids:
+            raise SystemExit(f"精选 ID 重复：{record['id']}")
+        if record["name"] in by_name:
+            raise SystemExit(f"精选条目重名：{record['name']}")
+        seen_ids.add(record["id"])
+        by_name[record["name"]] = record
+    return items, by_name
 
 
 def make_id(branch, parent_id, name):
@@ -287,13 +297,13 @@ def main():
     report_anomalies("机构名录", name_doc, name_anomalies)
     validate_pair(duty_records, name_records)
 
-    old, old_by_name = load_old_data()
+    curated_meta, curated_by_name = load_curated()
     records = []
     used_ids = set()
     old_matched = 0
 
     for index, raw in enumerate(duty_records):
-        old_rec = old_by_name.get(raw["name"])
+        old_rec = curated_by_name.get(raw["name"])
         parent = records[raw["parent_index"]] if raw["parent_index"] is not None else None
         parent_id = parent["id"] if parent else None
 
@@ -371,11 +381,11 @@ def main():
                 "note": "统协关系，不改变机关隶属。",
             })
 
-    curated_ids = {r["id"] for r in old}
+    curated_ids = {r["id"] for r in curated_meta}
     curated = [r for r in records if r["id"] in curated_ids]
-    curated.sort(key=lambda r: next(i for i, o in enumerate(old) if o["id"] == r["id"]))
+    curated.sort(key=lambda r: next(i for i, o in enumerate(curated_meta) if o["id"] == r["id"]))
 
-    validate(records, old, curated, old_matched)
+    validate(records, curated_meta, curated, old_matched)
 
     def slim(record):
         """Keep the generated file small; the app derives path/level/tags/source."""
@@ -422,14 +432,17 @@ def main():
     print(f"已写入 {OVERVIEW_JS.relative_to(ROOT)}（{overview['total']} 条统计）")
 
 
-def validate(records, old, curated, old_matched):
+def validate(records, curated_meta, curated, old_matched):
     by_id = {r["id"]: r for r in records}
     if len(by_id) != len(records):
         raise SystemExit("生成数据存在重复 ID")
-    if len(curated) != len(old):
-        raise SystemExit(f"精选数据不完整：{len(curated)} / {len(old)}")
-    if old_matched != len(old):
-        raise SystemExit(f"现有 45 条中有 {len(old) - old_matched} 条未匹配")
+    if len(curated) != len(curated_meta):
+        raise SystemExit(f"精选数据不完整：{len(curated)} / {len(curated_meta)}")
+    if old_matched != len(curated_meta):
+        raise SystemExit(
+            f"data/curated.json 中有 {len(curated_meta) - old_matched} 条未在源文档中找到同名机构，"
+            "请核对改名或删除记录，并为受影响条目给出迁移说明。"
+        )
     missing_duty = [r["name"] for r in records if not r["duty"]]
     if missing_duty:
         raise SystemExit(f"{len(missing_duty)} 条记录缺少职责：{missing_duty[:5]}")
@@ -449,7 +462,7 @@ def validate(records, old, curated, old_matched):
     print("体系分布：", dict(Counter(r["branch"] for r in records)))
     print("层级分布：", dict(sorted(Counter(r["depth"] for r in records).items())))
     print("最高机关：", "、".join(r["name"] for r in roots))
-    print("现有精选匹配：", f"{old_matched}/{len(old)}")
+    print("精选匹配：", f"{old_matched}/{len(curated_meta)}")
 
 
 if __name__ == "__main__":
