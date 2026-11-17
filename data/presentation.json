@@ -1,6 +1,21 @@
 {
   "version": "2026-11-17",
-  "review": "pending-owner",
+  "review": "signed",
+  "reviewed": {
+    "date": "2026-11-17",
+    "by": "repository-owner",
+    "scope": "人工摘要 8 条",
+    "fingerprints": {
+      "party": "a5f7f4191ef9",
+      "government": "1a5b35844467",
+      "parliament": "69e8d4e5a175",
+      "party-standing": "fd46606ece12",
+      "party-military": "68911fc254a9",
+      "audit": "d58e443ae5b4",
+      "government-military": "d40c4b67e26c",
+      "state-council": "0d0beef32ff6"
+    }
+  },
   "note": "公开摘要为人工编写，只概括源文档已明确的职掌与归属；短职责不另写摘要，由构建器原样摘录。待补事项单独记录，不进入摘要。",
   "items": {
     "party": {

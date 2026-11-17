@@ -28,9 +28,21 @@ const curatedConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/curated.j
 assert.equal(curatedConfig.items.length, curated.length, 'data.js must match the curated configuration');
 assert.deepEqual(curated.map(item => item.id), curatedConfig.items.map(item => item.id), 'Curated order must follow data/curated.json');
 
+const presentationConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/presentation.json'), 'utf8'));
+assert(['pending-owner', 'signed'].includes(presentation.review), `Invalid review state: ${presentation.review}`);
+assert.equal(presentation.review, presentationConfig.review, 'Review state must match data/presentation.json');
+if (presentation.review === 'signed') {
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(presentation.reviewed?.date || ''), 'A signed review needs a date');
+  assert(presentation.reviewed?.by, 'A signed review needs an author');
+}
 const firstBatch = new Set([...curated.map(item => item.id), ...directory.filter(org => org.depth === 1).map(org => org.id)]);
 const presented = Object.entries(presentation.items);
 assert.equal(presented.length, firstBatch.size, `Presentation must cover the first batch: ${presented.length} / ${firstBatch.size}`);
+assert.equal(
+  presented.filter(([, item]) => item.source === 'editorial').length,
+  Object.keys(presentationConfig.items).length,
+  'Editorial summaries must match data/presentation.json'
+);
 for (const [id, item] of presented) {
   assert(ids.has(id), `Presentation references an unknown institution: ${id}`);
   assert(firstBatch.has(id), `Presentation includes an institution outside the first batch: ${id}`);
