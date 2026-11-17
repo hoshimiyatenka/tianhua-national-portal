@@ -1,0 +1,247 @@
+{
+  "audit_date": "2026-11-17",
+  "baseline_commit": "4e6dedcffb7d4716afaf50a9cba0ec000eb2cf43",
+  "scope": "本地工程与本地 HTTP 浏览器预览；不代表外部生产站点验证",
+  "source_files": [
+    {
+      "path": "设计稿/源文件/天华帝国党政议机构职责名录.docx",
+      "sha256": "d722c98fe411fba82d290b0274cf89e13aaec20a265f4f475b5afb95e573dd13"
+    },
+    {
+      "path": "设计稿/源文件/天华帝国党政议机构名录.docx",
+      "sha256": "19f1148d76600da0a92a18bd899d5a110277c2572cb19210488be681b66d0138"
+    }
+  ],
+  "metrics": {
+    "total": 4137,
+    "curated": 45,
+    "branches": {
+      "party": 482,
+      "government": 3384,
+      "parliament": 271
+    },
+    "depths": {
+      "0": 3,
+      "1": 30,
+      "2": 138,
+      "3": 966,
+      "4": 2984,
+      "5": 16
+    },
+    "sectors": {
+      "中枢": 1611,
+      "对外": 298,
+      "司法": 558,
+      "国防": 158,
+      "生产": 785,
+      "民生": 727
+    },
+    "directory_bytes": 895969,
+    "topic_count": 9,
+    "governance_chapters": 7,
+    "unique_reading_institution_refs": 39,
+    "depth1_count": 30,
+    "depth1_without_reading": [
+      {
+        "id": "foreign-affairs",
+        "name": "帝国党中央外事委员会"
+      },
+      {
+        "id": "reform",
+        "name": "帝国党中央改革委员会"
+      },
+      {
+        "id": "p-80b5197ec3e8",
+        "name": "帝国党中央天礼事务委员会"
+      },
+      {
+        "id": "p-d1195bd67758",
+        "name": "帝国党中央纪律检查委员会"
+      },
+      {
+        "id": "g-6e2947e483bf",
+        "name": "天华帝国中央天礼委员会"
+      },
+      {
+        "id": "g-dfd078ad49cd",
+        "name": "天华帝国中央银行"
+      },
+      {
+        "id": "g-adf7e62fde2e",
+        "name": "天华帝国中央历史文化事务委员会"
+      },
+      {
+        "id": "p-5fe6f52ac6fe",
+        "name": "天华帝国最高人民议会司法委员会"
+      },
+      {
+        "id": "p-7663ea836625",
+        "name": "天华帝国最高人民议会预算委员会"
+      },
+      {
+        "id": "p-f07e30595781",
+        "name": "天华帝国最高人民议会人事委员会"
+      },
+      {
+        "id": "p-4755d6e9baae",
+        "name": "天华帝国最高人民议会外交委员会"
+      },
+      {
+        "id": "p-a47f07e43d87",
+        "name": "天华帝国最高人民议会军事事务参谋委员会"
+      },
+      {
+        "id": "p-dc9254802b4c",
+        "name": "天华帝国最高人民议会法制委员会"
+      },
+      {
+        "id": "p-4d25f6e2773a",
+        "name": "天华帝国最高人民议会内务与治安委员会"
+      },
+      {
+        "id": "p-6975d32f0693",
+        "name": "天华帝国最高人民议会社会事务委员会"
+      },
+      {
+        "id": "p-e0dcae250c01",
+        "name": "天华帝国最高人民议会经济委员会"
+      },
+      {
+        "id": "p-ad7d2d9598f5",
+        "name": "天华帝国最高人民议会工业委员会"
+      },
+      {
+        "id": "p-cc0e46e81b71",
+        "name": "天华帝国最高人民议会教育委员会"
+      },
+      {
+        "id": "p-3221c9818f9a",
+        "name": "天华帝国最高人民议会科学技术委员会"
+      },
+      {
+        "id": "p-3227c29d3a0e",
+        "name": "天华帝国最高人民议会文化委员会"
+      },
+      {
+        "id": "p-b5a74e433f00",
+        "name": "天华帝国最高人民议会卫生委员会"
+      },
+      {
+        "id": "p-3624b01dded6",
+        "name": "天华帝国最高人民议会农业与水利委员会"
+      },
+      {
+        "id": "p-995ca5b79106",
+        "name": "天华帝国最高人民议会环境与资源保护委员会"
+      },
+      {
+        "id": "p-143081664f11",
+        "name": "天华帝国最高人民议会建设与交通委员会"
+      }
+    ],
+    "records_with_repeated_names": 1515,
+    "most_repeated_name": {
+      "name": "综合处",
+      "count": 554
+    },
+    "relation_records": 6,
+    "relation_edges": 10
+  },
+  "current_duties": [
+    {
+      "id": "statistics",
+      "name": "国家统计局",
+      "duty": "组织统计调查与国民经济核算；管理统计标准、数据资源与统计执法；发布统计数据，开展统计分析与监测。"
+    },
+    {
+      "id": "procuratorate",
+      "name": "帝国中央检察院",
+      "duty": "国家最高检察机关；领导地方各级检察院与专门检察院工作；行使公诉、侦查监督、公益诉讼与法律监督职权。"
+    },
+    {
+      "id": "commerce",
+      "name": "商务部",
+      "duty": "拟订国内外贸易与市场流通政策；管理市场秩序、市场建设与流通业发展；监管电子商务与反垄断，保护消费者权益。"
+    }
+  ],
+  "browser_cases": [
+    {
+      "id": "content-statistics",
+      "observed_reading_text": "国家统计局——掌标准与计量。",
+      "observed_detail_id": "statistics",
+      "status": "口径差异已复现"
+    },
+    {
+      "id": "content-procuratorate",
+      "observed_reading_text": "帝国中央检察院——掌监察，纠劾百官。",
+      "observed_detail_id": "procuratorate",
+      "status": "旧专题正文已复现，新职责见 current_duties"
+    },
+    {
+      "id": "multiword-query",
+      "queries": [
+        {
+          "q": "科学 技术",
+          "result_count": 0
+        },
+        {
+          "q": "科学技术",
+          "result_count": 130
+        }
+      ],
+      "status": "已复现"
+    },
+    {
+      "id": "mobile-direct-institution",
+      "route": "#/institutions/education",
+      "requested_viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "measured_layout_width": 375,
+      "measured_document_width": 375,
+      "measured_viewport_height": 844,
+      "detail_title": "教育部",
+      "detail_top_relative_to_viewport": 5735,
+      "rendered_results": 25,
+      "tree_open": false,
+      "filters_open": false,
+      "nav_display": {
+        "首页": "flex",
+        "国家机构": "flex",
+        "国家制度": "none",
+        "专题公开": "none"
+      },
+      "screenshot": "移动端机构直达.jpg",
+      "screenshot_sha256": "c3ca9a35ef1c01b3f53730fb9daaaad0408ad06410d540561fd20b1010288c41"
+    },
+    {
+      "id": "institution-history",
+      "steps": [
+        "#/topics/supervision",
+        "#/institutions/procuratorate",
+        "选择公诉厅",
+        "浏览器后退"
+      ],
+      "observed_return": "#/topics/supervision",
+      "note": "机构选择覆盖当前历史项，不代表所有跨页返回失效"
+    },
+    {
+      "id": "theme-switch",
+      "verified_labels": [
+        "墨紫 · 银白",
+        "绛红 · 暖白",
+        "玄蓝 · 瓷白"
+      ],
+      "status": "已验证切换；未穷尽每个页面与设备组合"
+    }
+  ],
+  "checks": {
+    "repository": "passed",
+    "source_reproducibility": "passed",
+    "browser_console_errors_seen": 0,
+    "production_deployment": "not tested",
+    "cross_browser_matrix": "not tested",
+    "network_performance_benchmark": "not measured"
+  }
+}
