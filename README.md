@@ -23,6 +23,9 @@ python tools/check_repository.py
 # 两份机构源文档变更后，重新生成正式数据
 python tools/build_directory.py
 
+# 浏览器回归；需要本机 Edge 或 Chrome，可用 PORTAL_BROWSER 指定路径
+node tests/browser/run.mjs
+
 # 可选：为当前仓库安装本地提交、推送检查
 python tools/install_hooks.py
 ```
@@ -34,6 +37,8 @@ python tools/install_hooks.py
 | `index.html` | 正式网站外壳、导航和页面入口 |
 | `assets/` | 页面逻辑、主题、正文、精选及全量机构数据 |
 | `tools/` | 数据生成、仓库检查和提交格式检查 |
+| `data/` | 公开摘要与待补说明等人写配置，不随生成物覆盖 |
+| `tests/browser/` | 浏览器回归用例，零第三方依赖，失败时截图 |
 | `设计稿/源文件/` | 正式机构名录与职责名录 DOCX |
 | `设计稿/` | 国家设定、设计依据和历史方案 |
 | `参考Demo/` | 布局与配色的历史参考，不是正式站点入口 |

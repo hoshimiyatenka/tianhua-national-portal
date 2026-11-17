@@ -1,0 +1,489 @@
+#!/usr/bin/env node
+/**
+ * 浏览器回归验证（零第三方依赖）。
+ *
+ * 用法：
+ *   node tests/browser/run.mjs              运行全部用例
+ *   node tests/browser/run.mjs search       只跑名称匹配的用例
+ *
+ * 浏览器：优先读 PORTAL_BROWSER，其次在常见路径中查找 Edge / Chrome。
+ * 输出：控制台逐条结果；失败时截图与状态写入 tests/browser/artifacts/。
+ *
+ * 用例只验证已实现的行为。新增功能时同步补用例，不改动被测页面。
+ */
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../..');
+const ARTIFACTS = path.join(HERE, 'artifacts');
+const HTTP_PORT = Number(process.env.PORTAL_TEST_PORT || 8140 + Math.floor(Math.random() * 40));
+const DEBUG_PORT = HTTP_PORT + 100;
+const BASE = `http://127.0.0.1:${HTTP_PORT}`;
+const FILTER = process.argv[2] || '';
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function findBrowser() {
+  if (process.env.PORTAL_BROWSER) return process.env.PORTAL_BROWSER;
+  const candidates = [
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium-browser',
+    '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ];
+  const found = candidates.find(candidate => existsSync(candidate));
+  if (!found) throw new Error('找不到浏览器，请设置 PORTAL_BROWSER');
+  return found;
+}
+
+async function waitFor(check, { timeout = 10000, interval = 80, label = 'condition' } = {}) {
+  const start = Date.now();
+  let last;
+  while (Date.now() - start < timeout) {
+    try {
+      last = await check();
+      if (last) return last;
+    } catch (error) {
+      last = error.message;
+    }
+    await sleep(interval);
+  }
+  throw new Error(`等待超时：${label}（最后结果：${JSON.stringify(last)}）`);
+}
+
+class Cdp {
+  constructor(url) {
+    this.ws = new WebSocket(url);
+    this.nextId = 0;
+    this.pending = new Map();
+    this.errors = [];
+    this.sessionId = null;
+  }
+
+  async open() {
+    await new Promise((resolve, reject) => {
+      this.ws.addEventListener('open', resolve, { once: true });
+      this.ws.addEventListener('error', reject, { once: true });
+    });
+    this.ws.addEventListener('message', event => this.onMessage(event.data));
+  }
+
+  onMessage(raw) {
+    const message = JSON.parse(raw);
+    if (message.id && this.pending.has(message.id)) {
+      const { resolve, reject } = this.pending.get(message.id);
+      this.pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+      return;
+    }
+    if (message.method === 'Runtime.exceptionThrown') {
+      const detail = message.params.exceptionDetails;
+      this.errors.push(detail.exception?.description || detail.text || 'script error');
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      this.errors.push(message.params.args.map(arg => arg.value ?? arg.description).join(' '));
+    }
+  }
+
+  send(method, params = {}, sessionId = this.sessionId) {
+    const id = ++this.nextId;
+    const payload = { id, method, params };
+    if (sessionId) payload.sessionId = sessionId;
+    const promise = new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    this.ws.send(JSON.stringify(payload));
+    return promise;
+  }
+
+  async attach() {
+    const { targetId } = await this.send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await this.send('Target.attachToTarget', { targetId, flatten: true });
+    this.sessionId = sessionId;
+    await this.send('Page.enable');
+    await this.send('Runtime.enable');
+    return targetId;
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (result.exceptionDetails) {
+      throw new Error(`页面脚本错误：${result.exceptionDetails.exception?.description || result.exceptionDetails.text}`);
+    }
+    return result.result.value;
+  }
+
+  async viewport(width, height) {
+    await this.send('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: 1, mobile: width < 720,
+    });
+  }
+
+  async open_(hash, { ready = '#view' } = {}) {
+    this.errors.length = 0;
+    await this.send('Page.navigate', { url: `${BASE}/${hash}` });
+    await waitFor(() => this.evaluate(`(() => {
+      const want = ${JSON.stringify(hash)};
+      const now = location.hash;
+      return now === want || now.startsWith(want + '/') || now.startsWith(want + '?');
+    })()`), { label: `hash ${hash}` });
+    await waitFor(() => this.evaluate(`(() => {
+      const view = document.querySelector(${JSON.stringify(ready)});
+      if (!view || !view.textContent.trim()) return false;
+      if (document.querySelector('.view-loading')) return false;
+      if (location.hash.indexOf('institutions') >= 0 && !document.querySelector('#org-list')) return false;
+      return true;
+    })()`), { label: `render ${hash}` });
+    await sleep(120);
+  }
+
+  async rect(selector) {
+    return this.evaluate(`(() => {
+      const el = document.querySelector(${JSON.stringify(selector)});
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height, top: r.top, bottom: r.bottom };
+    })()`);
+  }
+
+  async click(selector) {
+    const box = await this.rect(selector);
+    if (!box) throw new Error(`找不到可点击元素：${selector}`);
+    const x = box.x + box.width / 2;
+    const y = box.y + Math.min(box.height / 2, 20);
+    await this.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+    await sleep(180);
+  }
+
+  async wheel(deltaY, selector = 'body') {
+    const box = await this.rect(selector);
+    const x = box ? box.x + Math.min(box.width / 2, 200) : 200;
+    const y = box ? box.y + 100 : 120;
+    await this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY });
+    await sleep(240);
+  }
+
+  async scrollTo(y) {
+    await this.evaluate(`window.scrollTo(0, ${y})`);
+    await sleep(160);
+  }
+
+  async screenshot(name) {
+    const result = await this.send('Page.captureScreenshot', { format: 'png' });
+    mkdirSync(ARTIFACTS, { recursive: true });
+    writeFileSync(path.join(ARTIFACTS, `${name}.png`), Buffer.from(result.data, 'base64'));
+  }
+}
+
+async function startServer() {
+  const server = spawn(process.env.PYTHON || 'python', ['-m', 'http.server', String(HTTP_PORT), '--bind', '127.0.0.1'], {
+    cwd: ROOT, stdio: 'ignore', windowsHide: true,
+  });
+  await waitFor(async () => {
+    try {
+      const response = await fetch(`${BASE}/index.html`);
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }, { label: 'local http server', timeout: 15000 });
+  return server;
+}
+
+async function startBrowser() {
+  const profile = mkdtempSync(path.join(tmpdir(), 'portal-browser-'));
+  const process_ = spawn(findBrowser(), [
+    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    `--user-data-dir=${profile}`, `--remote-debugging-port=${DEBUG_PORT}`, 'about:blank',
+  ], { stdio: 'ignore', windowsHide: true });
+  const version = await waitFor(async () => {
+    try {
+      const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
+      return response.ok ? response.json() : false;
+    } catch {
+      return false;
+    }
+  }, { label: 'browser devtools', timeout: 20000 });
+  const client = new Cdp(version.webSocketDebuggerUrl);
+  await client.open();
+  await client.attach();
+  return { client, process: process_ };
+}
+
+const results = [];
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) throw new Error(`${message}（实际 ${JSON.stringify(actual)}，期望 ${JSON.stringify(expected)}）`);
+}
+function assertIncludes(text, needle, message) {
+  if (!String(text).includes(needle)) throw new Error(`${message}（实际：${String(text).slice(0, 160)}）`);
+}
+function assertExcludes(text, needle, message) {
+  if (String(text).includes(needle)) throw new Error(`${message}（实际：${String(text).slice(0, 160)}）`);
+}
+
+const cases = [
+  {
+    name: 'content/statistics-summary',
+    async run(cdp) {
+      await cdp.open_('#/institutions/statistics');
+      const summary = await cdp.evaluate(`document.querySelector('#detail-content .duty-summary').textContent`);
+      assertIncludes(summary, '统计调查', '统计局摘要应写统计调查');
+      assertExcludes(summary, '标准与计量', '统计局摘要不应保留旧口径');
+      const raw = await cdp.evaluate(`document.querySelector('#detail-content .duty-text').textContent`);
+      assertIncludes(raw, '统计执法', '原始职责应可访问');
+    },
+  },
+  {
+    name: 'content/procuratorate-scope',
+    async run(cdp) {
+      await cdp.open_('#/institutions/procuratorate');
+      const summary = await cdp.evaluate(`document.querySelector('#detail-content .duty-summary').textContent`);
+      assertIncludes(summary, '法律监督', '检察院摘要应写法律监督');
+      assertExcludes(summary, '纠劾百官', '检察院摘要不应保留监察表述');
+    },
+  },
+  {
+    name: 'content/pending-notes',
+    async run(cdp) {
+      await cdp.open_('#/institutions/state-council');
+      const summary = await cdp.evaluate(`document.querySelector('#detail-content .duty-summary').textContent`);
+      assertExcludes(summary, '尚未', '国务院摘要不得含待定表述');
+      assertEqual(await cdp.evaluate(`document.querySelector('#detail-content .duty-raw').open`), false, '待补说明默认折叠');
+      await cdp.click('#detail-content .duty-raw > summary');
+      const notes = await cdp.evaluate(`document.querySelector('#detail-content .editorial-notes').textContent`);
+      assertIncludes(notes, '尚未定名', '待补说明应保留原文');
+      assertIncludes(notes, '资料待明确', '待补说明应有标识');
+    },
+  },
+  {
+    name: 'mobile/nav-complete',
+    async run(cdp) {
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions');
+      const links = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].filter(a => a.offsetParent !== null).map(a => a.textContent)`);
+      assertEqual(links.length, 4, '窄屏主导航应保留四项');
+      assert(links.includes('国家制度') && links.includes('专题公开'), '窄屏主导航缺少制度或专题');
+    },
+  },
+  {
+    name: 'mobile/deep-link-first-screen',
+    async run(cdp) {
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions/education');
+      const info = await cdp.evaluate(`(() => {
+        const box = document.querySelector('#inline-detail');
+        const title = box && box.querySelector('h2');
+        const rect = box && box.getBoundingClientRect();
+        return { hidden: box ? box.hidden : null, title: title ? title.textContent : '', top: rect ? rect.top : -1 };
+      })()`);
+      assertEqual(info.hidden, false, '深链接应显示内联详情');
+      assertEqual(info.title, '教育部', '内联详情应是被链接机构');
+      assert(info.top < 844, '详情不应落在首屏之外');
+    },
+  },
+  {
+    name: 'mobile/list-does-not-auto-open',
+    async run(cdp) {
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions');
+      const hidden = await cdp.evaluate(`document.querySelector('#inline-detail').hidden`);
+      assertEqual(hidden, true, '直接进入名录不应自动展开详情');
+    },
+  },
+  {
+    name: 'search/multi-word-and',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/search?q=%E8%B4%A2%E6%94%BF%20%E9%A2%84%E7%AE%97');
+      const summary = await cdp.evaluate(`document.querySelector('#search-results .result-line').textContent`);
+      const numbers = summary.match(/(\d[\d,]*)/g).map(value => Number(value.replace(/,/g, '')));
+      const [total, orgs, docs] = numbers;
+      assertEqual(orgs + docs, total, '机构与文档数应等于总数');
+      assert(total > 0, '多词检索应有结果');
+      const hits = await cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length`);
+      assert(hits > 0, '结果区应有条目');
+    },
+  },
+  {
+    name: 'search/empty-state',
+    async run(cdp) {
+      await cdp.open_('#/search?q=zzzz-not-exist');
+      const text = await cdp.evaluate(`document.querySelector('#search-results').textContent`);
+      assertIncludes(text, '没有找到', '空结果应有说明');
+      assertIncludes(text, '清除关键词', '空结果应提供恢复入口');
+    },
+  },
+  {
+    name: 'search/escapes-markup',
+    async run(cdp) {
+      await cdp.open_('#/search?q=%3Cimg%20src%3Dx%3E');
+      const injected = await cdp.evaluate(`document.querySelectorAll('#search-results img').length`);
+      assertEqual(injected, 0, '检索关键词不得注入标签');
+    },
+  },
+  {
+    name: 'overview/counts-and-drilldown',
+    async run(cdp) {
+      await cdp.open_('#/overview');
+      const total = await cdp.evaluate(`document.querySelector('.ov-total span').textContent`);
+      assertEqual(total.replace(/,/g, ''), '4137', '概览总数应与目录一致');
+      await cdp.click('.ov-card[href$="branch=party"]');
+      await waitFor(() => cdp.evaluate(`location.hash.includes('branch=party')`), { label: 'branch=party' });
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#result-count')`), { label: 'directory count' });
+      const count = await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`);
+      assertEqual(count, '482', '党务体系筛选应为 482 条');
+    },
+  },
+  {
+    name: 'error/invalid-institution',
+    async run(cdp) {
+      await cdp.open_('#/institutions/not-a-real-id');
+      const text = await cdp.evaluate(`document.querySelector('#detail-content').textContent`);
+      assertIncludes(text, '未找到该机构', '无效机构应有明确状态');
+      assertIncludes(text, '返回机构名录', '无效机构应提供恢复入口');
+    },
+  },
+  {
+    name: 'error/unknown-topic',
+    async run(cdp) {
+      await cdp.open_('#/topics/not-a-topic');
+      const notice = await cdp.evaluate(`document.querySelector('.notice') ? document.querySelector('.notice').textContent : ''`);
+      assertIncludes(notice, '未找到该专题', '未知专题应有提示');
+    },
+  },
+  {
+    name: 'history/reading-anchor',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/governance');
+      await cdp.scrollTo(1500);
+      const chapter = await cdp.evaluate(`(() => {
+        const nodes = [...document.querySelectorAll('.chapter-block[id]')];
+        const el = nodes.find(node => node.getBoundingClientRect().bottom > 72);
+        return { id: el.id, top: Math.round(el.getBoundingClientRect().top) };
+      })()`);
+      await cdp.click(`#${chapter.id} .related-orgs a`);
+      await waitFor(() => cdp.evaluate(`location.hash.startsWith('#/institutions/')`), { label: 'org from chapter' });
+      await cdp.evaluate(`history.back()`);
+      await waitFor(() => cdp.evaluate(`location.hash === '#/governance'`), { label: 'back to governance' });
+      await sleep(450);
+      const top = await cdp.evaluate(`Math.round(document.getElementById('${chapter.id}').getBoundingClientRect().top)`);
+      assert(Math.abs(top - chapter.top) <= 32, `章节位置偏差 ${Math.abs(top - chapter.top)}px（前 ${chapter.top}，后 ${top}）`);
+    },
+  },
+  {
+    name: 'history/repeat-visit',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions');
+      const rowId = index => cdp.evaluate(`document.querySelectorAll('#org-list .org-row')[${index}].dataset.org`);
+      for (const [scrollTop, index] of [[300, 2], [1200, 6]]) {
+        await cdp.scrollTo(scrollTop);
+        const id = await rowId(index);
+        await cdp.click(`#org-list .org-row[data-org="${id}"]`);
+        await waitFor(() => cdp.evaluate(`location.hash.endsWith('${id}')`), { label: 'org selected' });
+        await cdp.evaluate(`history.back()`);
+        await waitFor(() => cdp.evaluate(`!location.hash.endsWith('${id}')`), { label: 'back to list' });
+        await sleep(400);
+        const after = await cdp.evaluate(`window.scrollY`);
+        assert(Math.abs(after - scrollTop) <= 32, `第 ${scrollTop}px 处返回偏差 ${Math.abs(after - scrollTop)}px`);
+      }
+    },
+  },
+  {
+    name: 'mobile/back-to-list-keeps-query',
+    async run(cdp) {
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions?q=%E8%B4%A2%E6%94%BF');
+      const firstId = await cdp.evaluate(`document.querySelector('#org-list .org-row').dataset.org`);
+      await cdp.click(`#org-list .org-row[data-org="${firstId}"]`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#inline-detail').hidden`), { label: 'inline detail' });
+      await cdp.click('#inline-detail [data-clear-org]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('#inline-detail').hidden`), { label: 'detail closed' });
+      const query = await cdp.evaluate(`document.querySelector('.query-input').value`);
+      assertEqual(query, '财政', '返回列表应保留关键词');
+      const rows = await cdp.evaluate(`document.querySelectorAll('#org-list .org-row').length`);
+      assert(rows > 0, '返回列表后应仍有结果');
+    },
+  },
+  {
+    name: 'history/back-restores-position',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions');
+      await cdp.scrollTo(600);
+      const before = await cdp.evaluate(`window.scrollY`);
+      const target = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('#org-list .org-row')];
+        const row = rows[6];
+        return { id: row.dataset.org, name: row.querySelector('h3').textContent };
+      })()`);
+      await cdp.click(`#org-list .org-row[data-org="${target.id}"]`);
+      await waitFor(() => cdp.evaluate(`location.hash.endsWith('${target.id}')`), { label: 'selected org in url' });
+      await cdp.evaluate(`history.back()`);
+      await waitFor(() => cdp.evaluate(`!location.hash.endsWith('${target.id}')`), { label: 'back to list' });
+      await sleep(400);
+      const after = await cdp.evaluate(`window.scrollY`);
+      assert(Math.abs(after - before) <= 32, `返回后滚动位置偏差 ${Math.abs(after - before)}px（前 ${before}，后 ${after}）`);
+    },
+  },
+];
+
+async function main() {
+  const selected = cases.filter(item => !FILTER || item.name.includes(FILTER));
+  if (!selected.length) throw new Error(`没有匹配「${FILTER}」的用例`);
+
+  const server = await startServer();
+  const browser = await startBrowser();
+  const { client } = browser;
+
+  try {
+    for (const testCase of selected) {
+      const started = Date.now();
+      try {
+        await testCase.run(client);
+        const scriptErrors = client.errors.filter(Boolean);
+        assert(scriptErrors.length === 0, `页面存在未处理脚本错误：${scriptErrors[0]}`);
+        results.push({ name: testCase.name, ok: true, ms: Date.now() - started });
+        console.log(`PASS  ${testCase.name}`);
+      } catch (error) {
+        results.push({ name: testCase.name, ok: false, error: error.message });
+        console.log(`FAIL  ${testCase.name}\n      ${error.message}`);
+        try { await client.screenshot(testCase.name.replaceAll('/', '-')); } catch { /* 截图失败不影响结果 */ }
+      }
+      client.errors.length = 0;
+    }
+  } finally {
+    try { browser.process.kill(); } catch { /* ignore */ }
+    try { server.kill(); } catch { /* ignore */ }
+  }
+
+  const failed = results.filter(item => !item.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} 用例通过`);
+  if (failed.length) {
+    console.log('失败用例：' + failed.map(item => item.name).join('、'));
+    process.exitCode = 1;
+  }
+}
+
+main().catch(error => {
+  console.error(`浏览器验证无法启动：${error.message}`);
+  process.exitCode = 1;
+});

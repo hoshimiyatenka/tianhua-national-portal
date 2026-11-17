@@ -38,3 +38,5 @@ jobs:
         run: python tools/check_commit.py --event "$GITHUB_EVENT_PATH"
       - name: Validate repository, sources and generated data
         run: python tools/check_repository.py
+      - name: Browser regression
+        run: node tests/browser/run.mjs
