@@ -28,13 +28,13 @@ import xml.etree.ElementTree as ET
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "设计稿" / "源文件"
+PROFILE_JSON = ROOT / "data" / "import-profiles.json"
 DUTY_DOC = SRC_DIR / "天华帝国党政议机构职责名录.docx"
 NAME_DOC = SRC_DIR / "天华帝国党政议机构名录.docx"
 DATA_JS = ROOT / "assets" / "data.js"
 DIRECTORY_JS = ROOT / "assets" / "directory.js"
 OVERVIEW_JS = ROOT / "assets" / "overview.js"
 
-SECTIONS = {"一、党": "party", "二、政": "government", "三、议": "parliament"}
 SOURCE = "《天华帝国党政议机构职责名录》"
 BRANCH_FALLBACK_SECTOR = {"party": "中枢", "parliament": "中枢", "government": ""}
 LEVEL_LABELS = {
@@ -86,25 +86,49 @@ def split_name_duty(text: str):
     return clean_text(text), ""
 
 
-def parse_doc(path: Path, duty_levels, org_levels):
-    """Return flat records in document order. Parent is an index, not an id."""
+def load_profiles():
+    """Read the import rules. Unknown indents are errors, never rounded to a neighbour."""
+    if not PROFILE_JSON.exists():
+        raise SystemExit(f"找不到导入规则：{PROFILE_JSON}")
+    config = json.loads(PROFILE_JSON.read_text(encoding="utf-8"))
+    sections = config.get("sections") or {}
+    profiles = config.get("profiles") or {}
+    if not sections or not profiles:
+        raise SystemExit(f"导入规则缺少 sections 或 profiles：{PROFILE_JSON}")
+    for name, profile in profiles.items():
+        if not profile.get("file") or not profile.get("levels"):
+            raise SystemExit(f"导入规则 profile「{name}」缺少 file 或 levels")
+    return sections, profiles
+
+
+def parse_paragraphs(stream, profile, sections, source="<内存>"):
+    """Parse (indent, text) pairs into a flat tree.
+
+    Returns (records, anomalies). Anomalies record paragraphs whose indent is not
+    registered in the profile, so a Word re-save cannot silently drop nodes.
+    """
+    duty_indents = set(int(value) for value in profile.get("dutyIndents", []))
+    levels = {int(key): int(value) for key, value in profile["levels"].items()}
     branch = None
     stack = {}
     records = []
+    anomalies = []
     pending = None
-    for left, text in paragraphs(path):
-        if text in SECTIONS:
-            branch = SECTIONS[text]
+
+    for index, (left, text) in enumerate(stream):
+        if text in sections:
+            branch = sections[text]
             stack = {}
             pending = None
             continue
         if branch is None:
             continue
-        if left in duty_levels:
+        if left in duty_indents:
             if pending is not None:
                 pending["duty"] = (pending["duty"] + " " + clean_text(text)).strip()
             continue
-        if left not in org_levels:
+        if left not in levels:
+            anomalies.append({"index": index, "indent": left, "text": text[:40]})
             continue
         name, duty = split_name_duty(text)
         if not name:
@@ -112,8 +136,13 @@ def parse_doc(path: Path, duty_levels, org_levels):
         if left == 0:
             depth = 0 if not any(r["branch"] == branch and r["depth"] == 0 for r in records) else 1
         else:
-            depth = org_levels[left]
+            depth = levels[left]
         parent = stack.get(depth - 1)
+        if depth and parent is None:
+            raise SystemExit(
+                f"{source}：第 {index} 个段落「{name[:24]}」缩进 {left} 判为第 {depth} 层，"
+                f"但缺少第 {depth - 1} 层上级。请检查缩进规则或文档层级，不要插入未经登记的缩进。"
+            )
         records.append({
             "name": name,
             "duty": duty,
@@ -127,7 +156,19 @@ def parse_doc(path: Path, duty_levels, org_levels):
             if key > depth:
                 del stack[key]
         pending = records[-1]
-    return records
+
+    if branch is None:
+        raise SystemExit(f"{source}：未识别到任何章节标记（{'、'.join(sections)}），请检查文档标题格式。")
+    if not records:
+        detail = "；".join(
+            f"第 {item['index']} 段「{item['text']}」缩进 {item['indent']}" for item in anomalies[:3]
+        )
+        raise SystemExit(f"{source}：没有解析到机构节点。未登记的缩进：{detail or '无'}")
+    return records, anomalies
+
+
+def parse_doc(path: Path, profile, sections):
+    return parse_paragraphs(paragraphs(path), profile, sections, source=str(path))
 
 
 def validate_pair(duty_records, name_records):
@@ -136,8 +177,10 @@ def validate_pair(duty_records, name_records):
     for i, (a, b) in enumerate(zip(duty_records, name_records)):
         if (a["name"], a["depth"], a["branch"]) != (b["name"], b["depth"], b["branch"]):
             raise SystemExit(
-                f"第 {i} 个节点不一致：职责={a['name']}/{a['depth']}/{a['branch']}，"
-                f"名录={b['name']}/{b['depth']}/{b['branch']}"
+                f"第 {i} 个节点（职责名录第 {a['order'] + 1} 个机构）不一致："
+                f"职责={a['name']}/{a['depth']}/{a['branch']}，"
+                f"名录={b['name']}/{b['depth']}/{b['branch']}。"
+                "两份文档的名称、顺序与层级必须逐节点一致。"
             )
 
 
@@ -173,7 +216,7 @@ def classify_type(depth, name):
     return LEVEL_LABELS[depth]
 
 
-def build_overview(records):
+def build_overview(records, duty_path, name_path):
     """Counts for the overview page. Every number is derived from the records."""
     children = Counter(r["parent"] for r in records if r["parent"])
     by_branch = Counter(r["branch"] for r in records)
@@ -211,21 +254,37 @@ def build_overview(records):
             if r["depth"] == 1
         ],
         "source": {
-            "duty": DUTY_DOC.name,
-            "duty_digest": hashlib.sha256(DUTY_DOC.read_bytes()).hexdigest()[:12],
-            "names": NAME_DOC.name,
-            "names_digest": hashlib.sha256(NAME_DOC.read_bytes()).hexdigest()[:12],
+            "duty": duty_path.name,
+            "duty_digest": hashlib.sha256(duty_path.read_bytes()).hexdigest()[:12],
+            "names": name_path.name,
+            "names_digest": hashlib.sha256(name_path.read_bytes()).hexdigest()[:12],
             "branch_label": SOURCE,
         },
     }
 
 
-def main():
-    if not DUTY_DOC.exists() or not NAME_DOC.exists():
-        raise SystemExit(f"找不到源文件，请确认：\n{DUTY_DOC}\n{NAME_DOC}")
+def report_anomalies(label, path, anomalies):
+    """未登记缩进不参与建树，但必须留下可追踪的记录。"""
+    if not anomalies:
+        return
+    print(f"注意：{label}有 {len(anomalies)} 个段落的缩进未登记，已跳过：", file=sys.stderr)
+    for item in anomalies[:5]:
+        print(f"  - 第 {item['index']} 段「{item['text']}」缩进 {item['indent']}", file=sys.stderr)
+    print(f"  文件：{path}", file=sys.stderr)
+    print("  若这些段落应为机构，请在 data/import-profiles.json 登记缩进后重跑。", file=sys.stderr)
 
-    duty_records = parse_doc(DUTY_DOC, {283, 340}, {0: 0, 397: 2, 737: 3, 1077: 4, 1417: 5})
-    name_records = parse_doc(NAME_DOC, {227}, {0: 0, 340: 2, 680: 3, 1020: 4, 1361: 5})
+
+def main():
+    sections, profiles = load_profiles()
+    duty_doc = ROOT / profiles["duty"]["file"]
+    name_doc = ROOT / profiles["names"]["file"]
+    if not duty_doc.exists() or not name_doc.exists():
+        raise SystemExit(f"找不到源文件，请确认导入规则中的路径：\n{duty_doc}\n{name_doc}")
+
+    duty_records, duty_anomalies = parse_doc(duty_doc, profiles["duty"], sections)
+    name_records, name_anomalies = parse_doc(name_doc, profiles["names"], sections)
+    report_anomalies("职责名录", duty_doc, duty_anomalies)
+    report_anomalies("机构名录", name_doc, name_anomalies)
     validate_pair(duty_records, name_records)
 
     old, old_by_name = load_old_data()
@@ -352,7 +411,7 @@ def main():
         "window.PORTAL_DIRECTORY=" + json.dumps([slim(r) for r in records], ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    overview = build_overview(records)
+    overview = build_overview(records, duty_doc, name_doc)
     OVERVIEW_JS.write_text(
         "/* 由 tools/build_directory.py 生成；计数取自正式目录，不手工编辑。 */\n"
         "window.PORTAL_OVERVIEW=" + json.dumps(overview, ensure_ascii=False, separators=(",", ":")) + ";\n",

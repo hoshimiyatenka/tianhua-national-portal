@@ -148,6 +148,7 @@ def reproduce():
         "tools/build_directory.py",
         "tools/build_presentation.py",
         "data/presentation.json",
+        "data/import-profiles.json",
         "assets/data.js",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",
@@ -193,6 +194,8 @@ def main():
             json.loads(text)
     print(f"Text / credential-pattern / Python / JavaScript syntax: passed ({scripts} JavaScript files)")
     check_links()
+    run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"])
+    print("Import rules: passed (unittest discover)")
     check_records(assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY"), assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
     print(run([node, str(ROOT / "tools/check_assets.mjs")]).strip())
     reproduce()
