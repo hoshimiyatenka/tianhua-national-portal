@@ -157,7 +157,7 @@ def reproduce():
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)
         run([sys.executable, str(temporary / "tools/build_directory.py")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js"):
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")

@@ -11,6 +11,7 @@ Sources:
 Outputs:
     assets/data.js        45 curated records used by the homepage and reading pages
     assets/directory.js   4,137 records, loaded only by the institution directory
+    assets/overview.js    counts for the overview page, derived from the same records
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ DUTY_DOC = SRC_DIR / "天华帝国党政议机构职责名录.docx"
 NAME_DOC = SRC_DIR / "天华帝国党政议机构名录.docx"
 DATA_JS = ROOT / "assets" / "data.js"
 DIRECTORY_JS = ROOT / "assets" / "directory.js"
+OVERVIEW_JS = ROOT / "assets" / "overview.js"
 
 SECTIONS = {"一、党": "party", "二、政": "government", "三、议": "parliament"}
 SOURCE = "《天华帝国党政议机构职责名录》"
@@ -171,6 +173,53 @@ def classify_type(depth, name):
     return LEVEL_LABELS[depth]
 
 
+def build_overview(records):
+    """Counts for the overview page. Every number is derived from the records."""
+    children = Counter(r["parent"] for r in records if r["parent"])
+    by_branch = Counter(r["branch"] for r in records)
+    by_depth = Counter(r["depth"] for r in records)
+    gov_sectors = Counter(r["sector"] for r in records if r["branch"] == "government")
+    roots = [r for r in records if not r["parent"]]
+    return {
+        "total": len(records),
+        "branches": [
+            {"key": "party", "name": "党务体系", "count": by_branch["party"]},
+            {"key": "government", "name": "政府体系", "count": by_branch["government"]},
+            {"key": "parliament", "name": "议会体系", "count": by_branch["parliament"]},
+        ],
+        "depths": [
+            {"depth": d, "label": LEVEL_LABELS[d], "count": by_depth[d]}
+            for d in sorted(by_depth)
+        ],
+        "government_sectors": [
+            {"name": name, "count": gov_sectors[name]}
+            for name in ("中枢", "对外", "生产", "民生", "司法", "国防")
+            if gov_sectors[name]
+        ],
+        "supreme": [
+            {"id": r["id"], "name": r["name"], "branch": r["branch"]} for r in roots
+        ],
+        "direct": [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "branch": r["branch"],
+                "type": r["type"],
+                "children": children[r["id"]],
+            }
+            for r in records
+            if r["depth"] == 1
+        ],
+        "source": {
+            "duty": DUTY_DOC.name,
+            "duty_digest": hashlib.sha256(DUTY_DOC.read_bytes()).hexdigest()[:12],
+            "names": NAME_DOC.name,
+            "names_digest": hashlib.sha256(NAME_DOC.read_bytes()).hexdigest()[:12],
+            "branch_label": SOURCE,
+        },
+    }
+
+
 def main():
     if not DUTY_DOC.exists() or not NAME_DOC.exists():
         raise SystemExit(f"找不到源文件，请确认：\n{DUTY_DOC}\n{NAME_DOC}")
@@ -303,8 +352,15 @@ def main():
         "window.PORTAL_DIRECTORY=" + json.dumps([slim(r) for r in records], ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
+    overview = build_overview(records)
+    OVERVIEW_JS.write_text(
+        "/* 由 tools/build_directory.py 生成；计数取自正式目录，不手工编辑。 */\n"
+        "window.PORTAL_OVERVIEW=" + json.dumps(overview, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
     print(f"已写入 {DATA_JS.relative_to(ROOT)}（{len(curated)} 条）")
     print(f"已写入 {DIRECTORY_JS.relative_to(ROOT)}（{len(records)} 条）")
+    print(f"已写入 {OVERVIEW_JS.relative_to(ROOT)}（{overview['total']} 条统计）")
 
 
 def validate(records, old, curated, old_matched):

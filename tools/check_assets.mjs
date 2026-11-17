@@ -12,7 +12,15 @@ const jsonAssignment = (file, name) => {
   return JSON.parse(text.slice(text.indexOf('=') + 1).trim().replace(/;$/, ''));
 };
 const directory = jsonAssignment('assets/directory.js', 'PORTAL_DIRECTORY');
+const overview = jsonAssignment('assets/overview.js', 'PORTAL_OVERVIEW');
 const ids = new Set(directory.map(org => org.id));
+assert.equal(overview.total, directory.length, 'Overview total must match the directory');
+const branchCount = key => directory.filter(org => org.branch === key).length;
+for (const item of overview.branches) assert.equal(item.count, branchCount(item.key), `Overview branch count: ${item.key}`);
+assert.equal(overview.branches.reduce((sum, item) => sum + item.count, 0), overview.total, 'Overview branches must sum to the total');
+assert.equal(overview.depths.reduce((sum, item) => sum + item.count, 0), overview.total, 'Overview depths must sum to the total');
+assert.equal(overview.direct.length, directory.filter(org => org.depth === 1).length, 'Overview direct-organ count mismatch');
+assert.equal(overview.government_sectors.reduce((sum, item) => sum + item.count, 0), branchCount('government'), 'Overview government sectors must cover the government branch');
 const context = vm.createContext({ window: {} });
 for (const file of ['assets/themes.js', 'assets/content.js']) {
   vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
@@ -62,4 +70,4 @@ function visit(value) {
   }
 }
 visit(docs);
-console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references)`);
+console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references, overview ${overview.total} records)`);
