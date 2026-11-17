@@ -132,9 +132,47 @@
   };
   const LAST_DIR = 'tiangong.portal.lastDirectory';
   const scrollMemo = new Map();
+  let restoring = false;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   let OV = null;
   let ovPromise = null;
+
+
+  function positionOf(){
+    const nodes = [...document.querySelectorAll('#org-list .org-row[data-org], .chapter-block[id]')];
+    for (const el of nodes) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom <= 72) continue;
+      return {
+        scroll: window.scrollY,
+        anchor: el.dataset.org ? 'org:' + el.dataset.org : 'sec:' + el.id,
+        offset: Math.round(rect.top),
+      };
+    }
+    return { scroll: window.scrollY, anchor: '', offset: 0 };
+  }
+  function restorePosition(pos){
+    if (!pos) return 0;
+    const key = pos.anchor || '';
+    const target = key.startsWith('org:')
+      ? document.querySelector(`#org-list .org-row[data-org="${key.slice(4)}"]`)
+      : key.startsWith('sec:') ? document.getElementById(key.slice(4)) : null;
+    if (target) {
+      const offset = pos.offset || 0;
+      let y = Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset);
+      window.scrollTo({ top:y, behavior:'auto' });
+      for (let pass = 0; pass < 3; pass++) {
+        const delta = target.getBoundingClientRect().top - offset;
+        if (Math.abs(delta) <= 1) break;
+        y = Math.max(0, window.scrollY + delta);
+        window.scrollTo({ top:y, behavior:'auto' });
+      }
+      return window.scrollY;
+    }
+    const y = typeof pos.scroll === 'number' ? pos.scroll : 0;
+    window.scrollTo({ top:y, behavior:'auto' });
+    return y;
+  }
 
   function loadOverview(){
     if (OV) return Promise.resolve(OV);
@@ -191,15 +229,17 @@
     return '#' + path + (p.size ? '?' + p.toString() : '');
   }
   function syncUrl(push){
+    if (restoring) return;
     const h = buildHash();
     const url = location.pathname + location.search + h;
     try {
       if (push) {
-        const from = scrollMemo.get(location.hash);
-        history.replaceState({ scroll: typeof from === 'number' ? from : window.scrollY }, '', location.href);
-        history.pushState({ scroll: 0 }, '', url);
+        const from = scrollMemo.get(location.hash) || positionOf();
+        history.replaceState({ scroll: from.scroll, anchor: from.anchor, offset: from.offset }, '', location.href);
+        history.pushState({ scroll: 0, anchor: '', offset: 0 }, '', url);
       } else {
-        history.replaceState({ scroll: window.scrollY }, '', url);
+        const here = scrollMemo.get(location.hash) || positionOf();
+        history.replaceState({ scroll: window.scrollY, anchor: here.anchor, offset: here.offset }, '', url);
       }
     } catch { /* 本地 file:// 下部分浏览器禁止改写历史，页面功能不受影响 */ }
     if (state.view === 'directory') store.set(LAST_DIR, h);
@@ -782,22 +822,30 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     }
   }
   function applyRoute(navState){
-    const saved = navState || history.state;
-    const remembered = scrollMemo.get(location.hash || '#/');
-    const y = saved && typeof saved.scroll === 'number'
-      ? saved.scroll
-      : (typeof remembered === 'number' ? remembered : 0);
+    const fromState = navState || history.state || null;
+    const fromMemo = scrollMemo.get(location.hash || '#/') || null;
+    const saved = fromState && fromState.anchor
+      ? fromState
+      : (fromMemo && fromMemo.anchor ? fromMemo : (fromState || fromMemo));
     const html = document.documentElement;
     const anchor = html.style.overflowAnchor;
+    const behavior = html.style.scrollBehavior;
     html.style.overflowAnchor = 'none';
+    html.style.scrollBehavior = 'auto';
+    restoring = true;
     readRoute();
     render();
-    window.scrollTo({ top:y, behavior:'auto' });
+    window.scrollTo({ top:0, behavior:'auto' });
     requestAnimationFrame(() => {
-      window.scrollTo({ top:y, behavior:'auto' });
-      html.style.overflowAnchor = anchor;
+      requestAnimationFrame(() => {
+        const y = restorePosition(saved);
+        window.scrollTo({ top:y, behavior:'auto' });
+        html.style.overflowAnchor = anchor;
+        html.style.scrollBehavior = behavior;
+        restoring = false;
+        try { history.replaceState({ scroll:y, anchor: saved?.anchor || '', offset: saved?.offset || 0 }, '', location.href); } catch {}
+      });
     });
-    try { history.replaceState({ scroll:y }, '', location.href); } catch {}
   }
 
   /* ---------------- 交互 ---------------- */
@@ -822,7 +870,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   document.addEventListener('click', e => {
     const confirmed = e.target.closest('[data-org],[data-branch],[data-sector],[data-level],[data-page],[data-tree-parent],[data-clear-org],[data-search-type]');
-    if (confirmed) scrollMemo.set(location.hash, window.scrollY);
+    const link = e.target.closest('a[href^="#/"]');
+    if (confirmed || link) scrollMemo.set(location.hash, positionOf());
     const themeBtn = e.target.closest('[data-theme-button]');
     if (themeBtn) { applyTheme(themeBtn.dataset.themeButton); return; }
     const anchorBtn = e.target.closest('[data-anchor]');
@@ -905,9 +954,25 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       applyRoute(pending);
     });
   }
-  window.addEventListener('hashchange', () => onRouteChange(null));
-  window.addEventListener('popstate', e => onRouteChange(e.state));
-  window.addEventListener('scroll', () => { scrollMemo.set(location.hash || '#/', window.scrollY); }, { passive:true });
+  let popstateAt = 0;
+  window.addEventListener('popstate', e => {
+    popstateAt = Date.now();
+    onRouteChange(e.state);
+  });
+  window.addEventListener('hashchange', () => {
+    if (Date.now() - popstateAt < 250) return;
+    onRouteChange(null);
+  });
+  let scrollTick = 0;
+  window.addEventListener('scroll', () => {
+    if (restoring) return;
+    if (scrollTick) return;
+    scrollTick = requestAnimationFrame(() => {
+      scrollTick = 0;
+      const known = scrollMemo.get(location.hash || '#/');
+      scrollMemo.set(location.hash || '#/', { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
+    });
+  }, { passive:true });
   $$('[data-theme-button]').forEach(b => b.addEventListener('keydown', ev => { /* 原生 button 已支持键盘 */ void ev; }));
 
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
