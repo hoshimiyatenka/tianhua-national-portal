@@ -11,6 +11,7 @@ Sources:
 Outputs:
     assets/data.js        45 curated records used by the homepage and reading pages
     assets/directory.js   4,137 records, loaded only by the institution directory
+    assets/overview.js    counts for the overview page, derived from the same records
 """
 
 from __future__ import annotations
@@ -27,12 +28,14 @@ import xml.etree.ElementTree as ET
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ROOT = Path(__file__).resolve().parents[1]
 SRC_DIR = ROOT / "设计稿" / "源文件"
+PROFILE_JSON = ROOT / "data" / "import-profiles.json"
+CURATED_JSON = ROOT / "data" / "curated.json"
 DUTY_DOC = SRC_DIR / "天华帝国党政议机构职责名录.docx"
 NAME_DOC = SRC_DIR / "天华帝国党政议机构名录.docx"
 DATA_JS = ROOT / "assets" / "data.js"
 DIRECTORY_JS = ROOT / "assets" / "directory.js"
+OVERVIEW_JS = ROOT / "assets" / "overview.js"
 
-SECTIONS = {"一、党": "party", "二、政": "government", "三、议": "parliament"}
 SOURCE = "《天华帝国党政议机构职责名录》"
 BRANCH_FALLBACK_SECTOR = {"party": "中枢", "parliament": "中枢", "government": ""}
 LEVEL_LABELS = {
@@ -84,25 +87,49 @@ def split_name_duty(text: str):
     return clean_text(text), ""
 
 
-def parse_doc(path: Path, duty_levels, org_levels):
-    """Return flat records in document order. Parent is an index, not an id."""
+def load_profiles():
+    """Read the import rules. Unknown indents are errors, never rounded to a neighbour."""
+    if not PROFILE_JSON.exists():
+        raise SystemExit(f"找不到导入规则：{PROFILE_JSON}")
+    config = json.loads(PROFILE_JSON.read_text(encoding="utf-8"))
+    sections = config.get("sections") or {}
+    profiles = config.get("profiles") or {}
+    if not sections or not profiles:
+        raise SystemExit(f"导入规则缺少 sections 或 profiles：{PROFILE_JSON}")
+    for name, profile in profiles.items():
+        if not profile.get("file") or not profile.get("levels"):
+            raise SystemExit(f"导入规则 profile「{name}」缺少 file 或 levels")
+    return sections, profiles
+
+
+def parse_paragraphs(stream, profile, sections, source="<内存>"):
+    """Parse (indent, text) pairs into a flat tree.
+
+    Returns (records, anomalies). Anomalies record paragraphs whose indent is not
+    registered in the profile, so a Word re-save cannot silently drop nodes.
+    """
+    duty_indents = set(int(value) for value in profile.get("dutyIndents", []))
+    levels = {int(key): int(value) for key, value in profile["levels"].items()}
     branch = None
     stack = {}
     records = []
+    anomalies = []
     pending = None
-    for left, text in paragraphs(path):
-        if text in SECTIONS:
-            branch = SECTIONS[text]
+
+    for index, (left, text) in enumerate(stream):
+        if text in sections:
+            branch = sections[text]
             stack = {}
             pending = None
             continue
         if branch is None:
             continue
-        if left in duty_levels:
+        if left in duty_indents:
             if pending is not None:
                 pending["duty"] = (pending["duty"] + " " + clean_text(text)).strip()
             continue
-        if left not in org_levels:
+        if left not in levels:
+            anomalies.append({"index": index, "indent": left, "text": text[:40]})
             continue
         name, duty = split_name_duty(text)
         if not name:
@@ -110,8 +137,13 @@ def parse_doc(path: Path, duty_levels, org_levels):
         if left == 0:
             depth = 0 if not any(r["branch"] == branch and r["depth"] == 0 for r in records) else 1
         else:
-            depth = org_levels[left]
+            depth = levels[left]
         parent = stack.get(depth - 1)
+        if depth and parent is None:
+            raise SystemExit(
+                f"{source}：第 {index} 个段落「{name[:24]}」缩进 {left} 判为第 {depth} 层，"
+                f"但缺少第 {depth - 1} 层上级。请检查缩进规则或文档层级，不要插入未经登记的缩进。"
+            )
         records.append({
             "name": name,
             "duty": duty,
@@ -125,7 +157,19 @@ def parse_doc(path: Path, duty_levels, org_levels):
             if key > depth:
                 del stack[key]
         pending = records[-1]
-    return records
+
+    if branch is None:
+        raise SystemExit(f"{source}：未识别到任何章节标记（{'、'.join(sections)}），请检查文档标题格式。")
+    if not records:
+        detail = "；".join(
+            f"第 {item['index']} 段「{item['text']}」缩进 {item['indent']}" for item in anomalies[:3]
+        )
+        raise SystemExit(f"{source}：没有解析到机构节点。未登记的缩进：{detail or '无'}")
+    return records, anomalies
+
+
+def parse_doc(path: Path, profile, sections):
+    return parse_paragraphs(paragraphs(path), profile, sections, source=str(path))
 
 
 def validate_pair(duty_records, name_records):
@@ -134,22 +178,33 @@ def validate_pair(duty_records, name_records):
     for i, (a, b) in enumerate(zip(duty_records, name_records)):
         if (a["name"], a["depth"], a["branch"]) != (b["name"], b["depth"], b["branch"]):
             raise SystemExit(
-                f"第 {i} 个节点不一致：职责={a['name']}/{a['depth']}/{a['branch']}，"
-                f"名录={b['name']}/{b['depth']}/{b['branch']}"
+                f"第 {i} 个节点（职责名录第 {a['order'] + 1} 个机构）不一致："
+                f"职责={a['name']}/{a['depth']}/{a['branch']}，"
+                f"名录={b['name']}/{b['depth']}/{b['branch']}。"
+                "两份文档的名称、顺序与层级必须逐节点一致。"
             )
 
 
-def load_old_data():
-    text = DATA_JS.read_text(encoding="utf-8")
-    start = text.index("[")
-    end = text.rindex("]")
-    old = json.loads(text[start:end + 1])
+def load_curated():
+    """精选元数据来自独立配置，生成物不再充当输入。"""
+    if not CURATED_JSON.exists():
+        raise SystemExit(f"找不到精选配置：{CURATED_JSON}")
+    config = json.loads(CURATED_JSON.read_text(encoding="utf-8"))
+    items = config.get("items") or []
+    if not items:
+        raise SystemExit(f"精选配置没有条目：{CURATED_JSON}")
+    seen_ids = set()
     by_name = {}
-    for rec in old:
-        if rec["name"] in by_name:
-            raise SystemExit(f"现有数据存在重名机构：{rec['name']}")
-        by_name[rec["name"]] = rec
-    return old, by_name
+    for record in items:
+        if not record.get("id") or not record.get("name"):
+            raise SystemExit(f"精选条目缺少 id 或 name：{record}")
+        if record["id"] in seen_ids:
+            raise SystemExit(f"精选 ID 重复：{record['id']}")
+        if record["name"] in by_name:
+            raise SystemExit(f"精选条目重名：{record['name']}")
+        seen_ids.add(record["id"])
+        by_name[record["name"]] = record
+    return items, by_name
 
 
 def make_id(branch, parent_id, name):
@@ -171,28 +226,92 @@ def classify_type(depth, name):
     return LEVEL_LABELS[depth]
 
 
-def main():
-    if not DUTY_DOC.exists() or not NAME_DOC.exists():
-        raise SystemExit(f"找不到源文件，请确认：\n{DUTY_DOC}\n{NAME_DOC}")
+def build_overview(records, duty_path, name_path):
+    """Counts for the overview page. Every number is derived from the records."""
+    children = Counter(r["parent"] for r in records if r["parent"])
+    by_branch = Counter(r["branch"] for r in records)
+    by_depth = Counter(r["depth"] for r in records)
+    gov_sectors = Counter(r["sector"] for r in records if r["branch"] == "government")
+    roots = [r for r in records if not r["parent"]]
+    return {
+        "total": len(records),
+        "branches": [
+            {"key": "party", "name": "党务体系", "count": by_branch["party"]},
+            {"key": "government", "name": "政府体系", "count": by_branch["government"]},
+            {"key": "parliament", "name": "议会体系", "count": by_branch["parliament"]},
+        ],
+        "depths": [
+            {"depth": d, "label": LEVEL_LABELS[d], "count": by_depth[d]}
+            for d in sorted(by_depth)
+        ],
+        "government_sectors": [
+            {"name": name, "count": gov_sectors[name]}
+            for name in ("中枢", "对外", "生产", "民生", "司法", "国防")
+            if gov_sectors[name]
+        ],
+        "supreme": [
+            {"id": r["id"], "name": r["name"], "branch": r["branch"]} for r in roots
+        ],
+        "direct": [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "branch": r["branch"],
+                "type": r["type"],
+                "children": children[r["id"]],
+            }
+            for r in records
+            if r["depth"] == 1
+        ],
+        "source": {
+            "duty": duty_path.name,
+            "duty_digest": hashlib.sha256(duty_path.read_bytes()).hexdigest()[:12],
+            "names": name_path.name,
+            "names_digest": hashlib.sha256(name_path.read_bytes()).hexdigest()[:12],
+            "branch_label": SOURCE,
+        },
+    }
 
-    duty_records = parse_doc(DUTY_DOC, {283, 340}, {0: 0, 397: 2, 737: 3, 1077: 4, 1417: 5})
-    name_records = parse_doc(NAME_DOC, {227}, {0: 0, 340: 2, 680: 3, 1020: 4, 1361: 5})
+
+def report_anomalies(label, path, anomalies):
+    """未登记缩进不参与建树，但必须留下可追踪的记录。"""
+    if not anomalies:
+        return
+    print(f"注意：{label}有 {len(anomalies)} 个段落的缩进未登记，已跳过：", file=sys.stderr)
+    for item in anomalies[:5]:
+        print(f"  - 第 {item['index']} 段「{item['text']}」缩进 {item['indent']}", file=sys.stderr)
+    print(f"  文件：{path}", file=sys.stderr)
+    print("  若这些段落应为机构，请在 data/import-profiles.json 登记缩进后重跑。", file=sys.stderr)
+
+
+def main():
+    sections, profiles = load_profiles()
+    duty_doc = ROOT / profiles["duty"]["file"]
+    name_doc = ROOT / profiles["names"]["file"]
+    if not duty_doc.exists() or not name_doc.exists():
+        raise SystemExit(f"找不到源文件，请确认导入规则中的路径：\n{duty_doc}\n{name_doc}")
+
+    duty_records, duty_anomalies = parse_doc(duty_doc, profiles["duty"], sections)
+    name_records, name_anomalies = parse_doc(name_doc, profiles["names"], sections)
+    report_anomalies("职责名录", duty_doc, duty_anomalies)
+    report_anomalies("机构名录", name_doc, name_anomalies)
     validate_pair(duty_records, name_records)
 
-    old, old_by_name = load_old_data()
+    curated_meta, curated_by_name = load_curated()
     records = []
     used_ids = set()
     old_matched = 0
 
     for index, raw in enumerate(duty_records):
-        old_rec = old_by_name.get(raw["name"])
+        old_rec = curated_by_name.get(raw["name"])
         parent = records[raw["parent_index"]] if raw["parent_index"] is not None else None
         parent_id = parent["id"] if parent else None
 
         if old_rec:
             rec_id = old_rec["id"]
             old_matched += 1
-            if old_rec.get("parent") != parent_id:
+            # 精选元数据不再记录上级；只有明确记过上级的条目才提示改隶
+            if "parent" in old_rec and old_rec["parent"] != parent_id:
                 print(
                     f"警告：{raw['name']} 的上级由 {old_rec.get('parent')} 变为 {parent_id}",
                     file=sys.stderr,
@@ -263,11 +382,11 @@ def main():
                 "note": "统协关系，不改变机关隶属。",
             })
 
-    curated_ids = {r["id"] for r in old}
+    curated_ids = {r["id"] for r in curated_meta}
     curated = [r for r in records if r["id"] in curated_ids]
-    curated.sort(key=lambda r: next(i for i, o in enumerate(old) if o["id"] == r["id"]))
+    curated.sort(key=lambda r: next(i for i, o in enumerate(curated_meta) if o["id"] == r["id"]))
 
-    validate(records, old, curated, old_matched)
+    validate(records, curated_meta, curated, old_matched)
 
     def slim(record):
         """Keep the generated file small; the app derives path/level/tags/source."""
@@ -303,18 +422,28 @@ def main():
         "window.PORTAL_DIRECTORY=" + json.dumps([slim(r) for r in records], ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
+    overview = build_overview(records, duty_doc, name_doc)
+    OVERVIEW_JS.write_text(
+        "/* 由 tools/build_directory.py 生成；计数取自正式目录，不手工编辑。 */\n"
+        "window.PORTAL_OVERVIEW=" + json.dumps(overview, ensure_ascii=False, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
     print(f"已写入 {DATA_JS.relative_to(ROOT)}（{len(curated)} 条）")
     print(f"已写入 {DIRECTORY_JS.relative_to(ROOT)}（{len(records)} 条）")
+    print(f"已写入 {OVERVIEW_JS.relative_to(ROOT)}（{overview['total']} 条统计）")
 
 
-def validate(records, old, curated, old_matched):
+def validate(records, curated_meta, curated, old_matched):
     by_id = {r["id"]: r for r in records}
     if len(by_id) != len(records):
         raise SystemExit("生成数据存在重复 ID")
-    if len(curated) != len(old):
-        raise SystemExit(f"精选数据不完整：{len(curated)} / {len(old)}")
-    if old_matched != len(old):
-        raise SystemExit(f"现有 45 条中有 {len(old) - old_matched} 条未匹配")
+    if len(curated) != len(curated_meta):
+        raise SystemExit(f"精选数据不完整：{len(curated)} / {len(curated_meta)}")
+    if old_matched != len(curated_meta):
+        raise SystemExit(
+            f"data/curated.json 中有 {len(curated_meta) - old_matched} 条未在源文档中找到同名机构，"
+            "请核对改名或删除记录，并为受影响条目给出迁移说明。"
+        )
     missing_duty = [r["name"] for r in records if not r["duty"]]
     if missing_duty:
         raise SystemExit(f"{len(missing_duty)} 条记录缺少职责：{missing_duty[:5]}")
@@ -334,7 +463,7 @@ def validate(records, old, curated, old_matched):
     print("体系分布：", dict(Counter(r["branch"] for r in records)))
     print("层级分布：", dict(sorted(Counter(r["depth"] for r in records).items())))
     print("最高机关：", "、".join(r["name"] for r in roots))
-    print("现有精选匹配：", f"{old_matched}/{len(old)}")
+    print("精选匹配：", f"{old_matched}/{len(curated_meta)}")
 
 
 if __name__ == "__main__":

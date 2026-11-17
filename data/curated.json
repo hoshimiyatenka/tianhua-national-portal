@@ -1,0 +1,495 @@
+{
+  "version": "2026-11-17",
+  "note": "精选机构的稳定 ID 与展示元数据。机构名称、职责、上级与层级仍由两份源 DOCX 决定，此处不得覆盖。",
+  "items": [
+    {
+      "id": "party",
+      "name": "天华帝国帝国党中央委员会",
+      "short": "党中央委员会",
+      "type": "最高机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ],
+      "relations": [
+        {
+          "type": "平级关系",
+          "target": "government",
+          "note": "党中央委员会、中央政府委员会、最高人民议会三者平级，互不统属。"
+        }
+      ]
+    },
+    {
+      "id": "government",
+      "name": "天华帝国中央政府委员会",
+      "short": "中央政府委员会",
+      "type": "最高机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ],
+      "relations": [
+        {
+          "type": "平级关系",
+          "target": "parliament",
+          "note": "党中央委员会、中央政府委员会、最高人民议会三者平级，互不统属。"
+        }
+      ]
+    },
+    {
+      "id": "parliament",
+      "name": "天华帝国最高人民议会",
+      "short": "最高人民议会",
+      "alias": "帝国议会",
+      "name_outer": "帝国议会",
+      "type": "最高机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ],
+      "relations": [
+        {
+          "type": "平级关系",
+          "target": "party",
+          "note": "党中央委员会、中央政府委员会、最高人民议会三者平级，互不统属。"
+        }
+      ]
+    },
+    {
+      "id": "party-standing",
+      "name": "帝国党中央常务委员会",
+      "short": "党中央常委会",
+      "type": "常设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "party-secret",
+      "name": "帝国党中央机要处",
+      "type": "常委会下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "party-org",
+      "name": "帝国党中央组织部",
+      "short": "组织部",
+      "type": "常委会下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "party-publicity",
+      "name": "帝国党中央宣传部",
+      "short": "宣传部",
+      "type": "常委会下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "party-contact",
+      "name": "帝国党中央对外联络部",
+      "short": "对外联络部",
+      "type": "常委会下设机关",
+      "sector": "对外",
+      "tags": [
+        "对外"
+      ]
+    },
+    {
+      "id": "party-law",
+      "name": "帝国党中央政法委员会",
+      "short": "政法委",
+      "type": "常委会下设机关",
+      "sector": "司法",
+      "tags": [
+        "司法"
+      ],
+      "relations": [
+        {
+          "type": "统协关系",
+          "target": "public-safety",
+          "note": "统协公共安全、国家安全、司法、检察诸机关；相关政府机关仍按原有隶属关系展示。"
+        },
+        {
+          "type": "统协关系",
+          "target": "national-security",
+          "note": "统协关系，不改变机关隶属。"
+        },
+        {
+          "type": "统协关系",
+          "target": "justice",
+          "note": "统协关系，不改变机关隶属。"
+        },
+        {
+          "type": "统协关系",
+          "target": "procuratorate",
+          "note": "统协关系，不改变机关隶属。"
+        },
+        {
+          "type": "统协关系",
+          "target": "g-2023cd747eea",
+          "note": "统协关系，不改变机关隶属。"
+        }
+      ]
+    },
+    {
+      "id": "party-military",
+      "name": "帝国党中央军事委员会",
+      "short": "党军委",
+      "type": "党中央委员会下设委员会",
+      "sector": "国防",
+      "tags": [
+        "国防"
+      ],
+      "relations": [
+        {
+          "type": "互不统属",
+          "target": "government-military",
+          "note": "两处军委一属党、一属政，互不统属；主席由最高领袖兼任属于人员任职，不改变机关隶属。"
+        }
+      ]
+    },
+    {
+      "id": "party-economic",
+      "name": "帝国党中央经济事务委员会",
+      "short": "经济事务委员会",
+      "type": "党中央委员会下设委员会",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "帝国国家审计署",
+      "short": "审计署",
+      "type": "委员会下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "assets",
+      "name": "帝国国家资产委员会",
+      "short": "国家资产委员会",
+      "type": "委员会下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "foreign-affairs",
+      "name": "帝国党中央外事委员会",
+      "short": "外事委员会",
+      "type": "党中央委员会下设委员会",
+      "sector": "对外",
+      "tags": [
+        "对外"
+      ]
+    },
+    {
+      "id": "reform",
+      "name": "帝国党中央改革委员会",
+      "short": "改革委员会",
+      "type": "党中央委员会下设委员会",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "parliament-standing",
+      "name": "天华帝国最高人民议会常务委员会",
+      "short": "议会常委会",
+      "type": "常设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "government-military",
+      "name": "天华帝国中央军事委员会",
+      "short": "政府军委",
+      "type": "政府军事机关",
+      "sector": "国防",
+      "tags": [
+        "国防"
+      ],
+      "relations": [
+        {
+          "type": "互不统属",
+          "target": "party-military",
+          "note": "两处军委一属党、一属政，互不统属；主席由最高领袖兼任属于人员任职，不改变机关隶属。"
+        }
+      ]
+    },
+    {
+      "id": "state-council",
+      "name": "帝国国务院",
+      "short": "国务院",
+      "type": "最高行政机关下设机关",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "council-office",
+      "name": "国务院办公厅",
+      "short": "办公厅",
+      "type": "国务院办事机构",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "planning",
+      "name": "国家计划委员会",
+      "type": "国务院下设机构",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "财政部",
+      "type": "国务院下设机构",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "interior",
+      "name": "内务部",
+      "type": "国务院下设机构",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "statistics",
+      "name": "国家统计局",
+      "type": "国务院下设机构",
+      "sector": "中枢",
+      "tags": [
+        "中枢"
+      ]
+    },
+    {
+      "id": "diplomacy",
+      "name": "外交部",
+      "type": "国务院下设机构",
+      "sector": "对外",
+      "tags": [
+        "对外"
+      ]
+    },
+    {
+      "id": "foreign-trade",
+      "name": "对外经济贸易部",
+      "type": "国务院下设机构",
+      "sector": "对外",
+      "tags": [
+        "对外"
+      ]
+    },
+    {
+      "id": "resources",
+      "name": "自然资源与生态环境部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "agriculture",
+      "name": "农业部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "industry",
+      "name": "工业与信息化部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "science",
+      "name": "科学技术部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "water",
+      "name": "水利部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "construction",
+      "name": "国家建设总局",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "commerce",
+      "name": "商务部",
+      "type": "国务院下设机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "labor",
+      "name": "劳动部",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "health",
+      "name": "帝国卫生总局",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "emergency",
+      "name": "应急管理部",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "education",
+      "name": "教育部",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "culture",
+      "name": "文化部",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "transport",
+      "name": "交通部",
+      "type": "国务院下设机构",
+      "sector": "民生",
+      "tags": [
+        "民生"
+      ]
+    },
+    {
+      "id": "justice",
+      "name": "司法部",
+      "type": "国务院下设机构",
+      "sector": "司法",
+      "tags": [
+        "司法"
+      ]
+    },
+    {
+      "id": "public-safety",
+      "name": "公共安全部",
+      "type": "国务院下设机构",
+      "sector": "司法",
+      "tags": [
+        "司法"
+      ]
+    },
+    {
+      "id": "national-security",
+      "name": "国家安全部",
+      "type": "国务院下设机构",
+      "sector": "司法",
+      "tags": [
+        "司法"
+      ]
+    },
+    {
+      "id": "procuratorate",
+      "name": "帝国中央检察院",
+      "type": "国务院下设机构",
+      "sector": "司法",
+      "tags": [
+        "司法"
+      ]
+    },
+    {
+      "id": "defense",
+      "name": "国防部",
+      "type": "国务院下设机构",
+      "sector": "国防",
+      "tags": [
+        "国防"
+      ]
+    },
+    {
+      "id": "academy-science",
+      "name": "帝国科学院",
+      "short": "科学院",
+      "type": "部属机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    },
+    {
+      "id": "academy-engineering",
+      "name": "帝国工程院",
+      "short": "工程院",
+      "type": "部属机构",
+      "sector": "生产",
+      "tags": [
+        "生产"
+      ]
+    }
+  ]
+}

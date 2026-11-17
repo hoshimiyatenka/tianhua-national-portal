@@ -17,6 +17,9 @@ __pycache__/
 .ruff_cache/
 .cache/
 
+# Browser regression artifacts
+tests/browser/artifacts/
+
 # Build, reports and local preview output
 dist/
 build/

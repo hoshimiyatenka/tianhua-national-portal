@@ -12,7 +12,34 @@ const jsonAssignment = (file, name) => {
   return JSON.parse(text.slice(text.indexOf('=') + 1).trim().replace(/;$/, ''));
 };
 const directory = jsonAssignment('assets/directory.js', 'PORTAL_DIRECTORY');
+const overview = jsonAssignment('assets/overview.js', 'PORTAL_OVERVIEW');
+const curated = jsonAssignment('assets/data.js', 'PORTAL_DATA');
+const presentation = jsonAssignment('assets/presentation.js', 'PORTAL_PRESENTATION');
 const ids = new Set(directory.map(org => org.id));
+assert.equal(overview.total, directory.length, 'Overview total must match the directory');
+const branchCount = key => directory.filter(org => org.branch === key).length;
+for (const item of overview.branches) assert.equal(item.count, branchCount(item.key), `Overview branch count: ${item.key}`);
+assert.equal(overview.branches.reduce((sum, item) => sum + item.count, 0), overview.total, 'Overview branches must sum to the total');
+assert.equal(overview.depths.reduce((sum, item) => sum + item.count, 0), overview.total, 'Overview depths must sum to the total');
+assert.equal(overview.direct.length, directory.filter(org => org.depth === 1).length, 'Overview direct-organ count mismatch');
+assert.equal(overview.government_sectors.reduce((sum, item) => sum + item.count, 0), branchCount('government'), 'Overview government sectors must cover the government branch');
+
+const curatedConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/curated.json'), 'utf8'));
+assert.equal(curatedConfig.items.length, curated.length, 'data.js must match the curated configuration');
+assert.deepEqual(curated.map(item => item.id), curatedConfig.items.map(item => item.id), 'Curated order must follow data/curated.json');
+
+const firstBatch = new Set([...curated.map(item => item.id), ...directory.filter(org => org.depth === 1).map(org => org.id)]);
+const presented = Object.entries(presentation.items);
+assert.equal(presented.length, firstBatch.size, `Presentation must cover the first batch: ${presented.length} / ${firstBatch.size}`);
+for (const [id, item] of presented) {
+  assert(ids.has(id), `Presentation references an unknown institution: ${id}`);
+  assert(firstBatch.has(id), `Presentation includes an institution outside the first batch: ${id}`);
+  assert(typeof item.summary === 'string' && item.summary.trim(), `Missing summary: ${id}`);
+  assert(item.summary.length >= 16 && item.summary.length <= 120, `Summary length out of range: ${id} (${item.summary.length})`);
+  assert(!/尚未|待定|未定|待明确/.test(item.summary), `Summary leaks pending wording: ${id}`);
+  assert(['editorial', 'excerpt'].includes(item.source), `Invalid summary source: ${id}`);
+  for (const note of item.notes || []) assert(note.text && note.status, `Invalid editorial note: ${id}`);
+}
 const context = vm.createContext({ window: {} });
 for (const file of ['assets/themes.js', 'assets/content.js']) {
   vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
@@ -43,10 +70,33 @@ assert(docs?.governance && Array.isArray(docs.topics), 'Missing reading content'
 const topicSlugs = new Set();
 for (const topic of docs.topics) {
   assert(topic.slug && !topicSlugs.has(topic.slug), 'Missing or duplicate topic slug');
+  assert(/^\d{2}$/.test(topic.no || ''), `Missing topic number: ${topic.slug}`);
   topicSlugs.add(topic.slug);
 }
+assert.deepEqual(Array.from(docs.topics, topic => topic.slug), [
+  'three-bodies', 'leader', 'party-system', 'parliament-system', 'administration', 'agencies',
+  'military', 'judiciary', 'fiscal', 'finance-trade', 'rites', 'statistics', 'livelihood'
+], 'Topic addresses must stay stable');
+assert.deepEqual(Array.from(docs.governance.chapters, chapter => chapter.anchor), [
+  'general', 'leader', 'party', 'parliament', 'administration', 'direct', 'military'
+], 'Governance chapter anchors must stay stable');
+
+const byId = new Map(directory.map(org => [org.id, org]));
+const bare = text => text.replace(/[\s\u3000。]/g, '');
 let references = 0;
-function visit(value) {
+const referenced = new Set();
+function visitItem(item, where) {
+  const record = byId.get(item.org);
+  assert(record, `Unknown inline institution ID: ${item.org} (${where})`);
+  assert(['dutyRef', 'author'].includes(item.source), `Invalid duty source: ${item.org} (${where})`);
+  assert(item.name && item.duty, `Incomplete entry: ${item.org} (${where})`);
+  if (item.source === 'dutyRef') {
+    assert(bare(record.duty).includes(bare(item.duty)), `Duty text drifts from the source record: ${item.org} (${where})`);
+  }
+  assert(record.name.endsWith(item.name), `Entry name contradicts the record: ${item.org} (${where})`);
+  for (const child of item.children || []) visitItem(child, `${where}.children`);
+}
+function visit(value, where) {
   if (!value || typeof value !== 'object') return;
   for (const [key, item] of Object.entries(value)) {
     if (key === 'orgs') {
@@ -54,12 +104,22 @@ function visit(value) {
       for (const id of item) {
         assert(ids.has(id), `Unknown topic institution ID: ${id}`);
         references++;
+        referenced.add(id);
       }
     } else if (key === 'org' && typeof item === 'string') {
       assert(ids.has(item), `Unknown inline institution ID: ${item}`);
       references++;
-    } else visit(item);
+      referenced.add(item);
+    } else if (key === 'items' && Array.isArray(item)) {
+      for (const entry of item) visitItem(entry, where);
+      visit(item, where);
+    } else visit(item, `${where}.${key}`);
   }
 }
-visit(docs);
-console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references)`);
+visit(docs, 'docs');
+assert(references >= 225, `Institution references dropped below the first-round baseline: ${references}`);
+assert(referenced.size >= 79, `Distinct referenced institutions dropped below the baseline: ${referenced.size}`);
+for (const org of directory.filter(item => item.depth === 1)) {
+  assert(referenced.has(org.id), `Direct-level institution lost its reading entry: ${org.name} (${org.id})`);
+}
+console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);

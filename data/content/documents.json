@@ -1,0 +1,225 @@
+{
+  "source": "《天华帝国党政议机构职责名录》《天华帝国党政议机构名录》",
+  "documents": [
+    {
+      "slug": "governance",
+      "kind": "国家制度",
+      "title": "国家如何运行",
+      "subtitle": "党、政、议三处平级，共掌国政。自最高机关至内设处室，按现行职掌逐层展开。",
+      "lead": "三处最高机关，各自成系。",
+      "kicker": "认识天华 / 国家制度",
+      "chapters": [
+        {
+          "chapter": "general",
+          "no": "01"
+        },
+        {
+          "chapter": "leader",
+          "no": "02"
+        },
+        {
+          "chapter": "party",
+          "no": "03"
+        },
+        {
+          "chapter": "parliament",
+          "no": "04"
+        },
+        {
+          "chapter": "administration",
+          "no": "05"
+        },
+        {
+          "chapter": "direct",
+          "no": "06"
+        },
+        {
+          "chapter": "military",
+          "no": "07"
+        }
+      ]
+    },
+    {
+      "no": "01",
+      "slug": "three-bodies",
+      "kind": "专题公开",
+      "title": "三个平级最高机关",
+      "subtitle": "党、政、议各成体系，互不统属。",
+      "lead": "三处均为最高机关，彼此平级。",
+      "chapters": [
+        {
+          "chapter": "general",
+          "no": "01"
+        }
+      ]
+    },
+    {
+      "no": "02",
+      "slug": "leader",
+      "kind": "专题公开",
+      "title": "最高领袖与任职",
+      "subtitle": "一身兼数名分，议长另属他人。",
+      "lead": "领袖之名分来自其所任职务。",
+      "chapters": [
+        {
+          "chapter": "leader",
+          "no": "02"
+        }
+      ]
+    },
+    {
+      "no": "03",
+      "slug": "party-system",
+      "kind": "专题公开",
+      "title": "帝国党与党务机关",
+      "subtitle": "一个常务委员会，六个委员会。",
+      "lead": "国家用人、定策，多自党中先议。",
+      "chapters": [
+        {
+          "chapter": "party",
+          "no": "03"
+        }
+      ]
+    },
+    {
+      "no": "04",
+      "slug": "parliament-system",
+      "kind": "专题公开",
+      "title": "议会与十七个专门委员会",
+      "subtitle": "议国政、任要员、定律令。",
+      "lead": "闭会期间由常务委员会行使职权。",
+      "chapters": [
+        {
+          "chapter": "parliament",
+          "no": "04"
+        }
+      ]
+    },
+    {
+      "no": "05",
+      "slug": "administration",
+      "kind": "专题公开",
+      "title": "中央政府委员会与国务院",
+      "subtitle": "六组部委，九个直属机构。",
+      "lead": "中央政府委员会 → 帝国国务院 → 各部各委员会。",
+      "chapters": [
+        {
+          "chapter": "administration",
+          "no": "05"
+        }
+      ]
+    },
+    {
+      "no": "06",
+      "slug": "agencies",
+      "kind": "专题公开",
+      "title": "国务院直属机构",
+      "subtitle": "专司一职，不列部委序列。",
+      "lead": "税、关、金融、知识产权、林草、医保、广电、通讯、气象。",
+      "chapters": [
+        {
+          "chapter": "agencies",
+          "no": "01"
+        }
+      ]
+    },
+    {
+      "no": "07",
+      "slug": "military",
+      "kind": "专题公开",
+      "title": "军权两分",
+      "subtitle": "两处军委一属党、一属政。",
+      "lead": "主席兼任属人员任职，不改变机关隶属。",
+      "chapters": [
+        {
+          "chapter": "military",
+          "no": "07"
+        }
+      ]
+    },
+    {
+      "no": "08",
+      "slug": "judiciary",
+      "kind": "专题公开",
+      "title": "审判、检察与司法行政",
+      "subtitle": "法律监督、党纪与审计各为一事。",
+      "lead": "法院掌审判，检察院掌法律监督。",
+      "chapters": [
+        {
+          "chapter": "judiciary",
+          "no": "01"
+        }
+      ]
+    },
+    {
+      "no": "09",
+      "slug": "fiscal",
+      "kind": "专题公开",
+      "title": "财政、税务与审计",
+      "subtitle": "税制在财政部，征收在税务总局。",
+      "lead": "预算、征收、审计各成一道。",
+      "chapters": [
+        {
+          "chapter": "fiscal",
+          "no": "02"
+        }
+      ]
+    },
+    {
+      "no": "10",
+      "slug": "finance-trade",
+      "kind": "专题公开",
+      "title": "货币、金融与商贸",
+      "subtitle": "发行归央行，监管归金监委。",
+      "lead": "口岸归对外经贸部，关税归海关总署。",
+      "chapters": [
+        {
+          "chapter": "finance",
+          "no": "03"
+        }
+      ]
+    },
+    {
+      "no": "11",
+      "slug": "rites",
+      "kind": "专题公开",
+      "title": "天礼与历史文化",
+      "subtitle": "党侧统筹，政侧执行。",
+      "lead": "定历法、正服色、掌祀典、序册封。",
+      "chapters": [
+        {
+          "chapter": "rites",
+          "no": "04"
+        }
+      ]
+    },
+    {
+      "no": "12",
+      "slug": "statistics",
+      "kind": "专题公开",
+      "title": "统计与数据",
+      "subtitle": "调查、核算、发布与执法。",
+      "lead": "统计标准与数据资源同属统计局。",
+      "chapters": [
+        {
+          "chapter": "statistics",
+          "no": "05"
+        }
+      ]
+    },
+    {
+      "no": "13",
+      "slug": "livelihood",
+      "kind": "专题公开",
+      "title": "民生与公共服务",
+      "subtitle": "教育、卫生、劳动、住房与交通。",
+      "lead": "相邻职掌以职掌文本划界。",
+      "chapters": [
+        {
+          "chapter": "livelihood",
+          "no": "06"
+        }
+      ]
+    }
+  ]
+}

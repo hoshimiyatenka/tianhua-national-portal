@@ -146,22 +146,34 @@ def check_links():
 def reproduce():
     relative_sources = [
         "tools/build_directory.py",
-        "assets/data.js",
+        "tools/build_presentation.py",
+        "tools/build_content.py",
+        "data/presentation.json",
+        "data/import-profiles.json",
+        "data/curated.json",
+        "data/content/documents.json",
+        "data/content/review.json",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",
     ]
+    relative_sources.extend(
+        sorted(str(path.relative_to(ROOT)) for path in (ROOT / "data" / "content" / "chapters").glob("*.json"))
+    )
     with tempfile.TemporaryDirectory(prefix="tianhua-repository-check-") as name:
         temporary = Path(name)
         for relative in relative_sources:
             destination = temporary / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)
+        (temporary / "assets").mkdir(parents=True, exist_ok=True)
         run([sys.executable, str(temporary / "tools/build_directory.py")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js"):
+        run([sys.executable, str(temporary / "tools/build_presentation.py")], cwd=temporary)
+        run([sys.executable, str(temporary / "tools/build_content.py")], cwd=temporary)
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")
-            require(actual == expected, f"Generated file is stale: {relative}; run python tools/build_directory.py")
+            require(actual == expected, f"Generated file is stale: {relative}; run python tools/build_directory.py 与 tools/build_content.py")
     print("Source DOCX cross-check / generated output reproducibility: passed")
 
 
@@ -190,6 +202,8 @@ def main():
             json.loads(text)
     print(f"Text / credential-pattern / Python / JavaScript syntax: passed ({scripts} JavaScript files)")
     check_links()
+    run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"])
+    print("Import rules: passed (unittest discover)")
     check_records(assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY"), assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
     print(run([node, str(ROOT / "tools/check_assets.mjs")]).strip())
     reproduce()

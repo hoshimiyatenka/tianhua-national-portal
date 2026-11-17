@@ -23,6 +23,9 @@ python tools/check_repository.py
 # 两份机构源文档变更后，重新生成正式数据
 python tools/build_directory.py
 
+# 浏览器回归；需要本机 Edge 或 Chrome，可用 PORTAL_BROWSER 指定路径
+node tests/browser/run.mjs
+
 # 可选：为当前仓库安装本地提交、推送检查
 python tools/install_hooks.py
 ```
@@ -33,7 +36,9 @@ python tools/install_hooks.py
 | --- | --- |
 | `index.html` | 正式网站外壳、导航和页面入口 |
 | `assets/` | 页面逻辑、主题、正文、精选及全量机构数据 |
-| `tools/` | 数据生成、仓库检查和提交格式检查 |
+| `tools/` | 数据生成（名录、摘要、正文）、仓库检查和提交格式检查 |
+| `data/` | 精选元数据、公开摘要、正文源与导入规则等人写配置，不随生成物覆盖 |
+| `tests/browser/` | 浏览器回归用例，零第三方依赖，失败时截图 |
 | `设计稿/源文件/` | 正式机构名录与职责名录 DOCX |
 | `设计稿/` | 国家设定、设计依据和历史方案 |
 | `参考Demo/` | 布局与配色的历史参考，不是正式站点入口 |
@@ -45,7 +50,7 @@ python tools/install_hooks.py
 
 ## 地址
 
-`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文。
+`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/overview`：机构概览；`#/search?q=<关键词>`：全站检索；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文。
 
 正式站点继续使用现有 hash 路由，不因引入 GitHub 管理而改写地址。详细功能见[使用说明](使用说明.md)。
 
