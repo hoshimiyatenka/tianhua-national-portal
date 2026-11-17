@@ -310,7 +310,8 @@ def main():
         if old_rec:
             rec_id = old_rec["id"]
             old_matched += 1
-            if old_rec.get("parent") != parent_id:
+            # 精选元数据不再记录上级；只有明确记过上级的条目才提示改隶
+            if "parent" in old_rec and old_rec["parent"] != parent_id:
                 print(
                     f"警告：{raw['name']} 的上级由 {old_rec.get('parent')} 变为 {parent_id}",
                     file=sys.stderr,

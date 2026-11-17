@@ -153,7 +153,6 @@ def reproduce():
         "data/curated.json",
         "data/content/documents.json",
         "data/content/review.json",
-        "assets/data.js",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",
     ]
@@ -166,6 +165,7 @@ def reproduce():
             destination = temporary / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, destination)
+        (temporary / "assets").mkdir(parents=True, exist_ok=True)
         run([sys.executable, str(temporary / "tools/build_directory.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_presentation.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_content.py")], cwd=temporary)
