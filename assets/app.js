@@ -131,6 +131,61 @@
     set(k,v){ try { localStorage.setItem(k,v); } catch {} }
   };
   const LAST_DIR = 'tiangong.portal.lastDirectory';
+
+  /* ---------------- 收藏与最近浏览：只存本机 ---------------- */
+  const FAV_KEY = 'tiangong.portal.favorites';
+  const RECENT_KEY = 'tiangong.portal.recent';
+  const RECENT_LIMIT = 12;
+  const canStore = (() => {
+    try { localStorage.setItem('tiangong.portal.probe', '1'); localStorage.removeItem('tiangong.portal.probe'); return true; }
+    catch { return false; }
+  })();
+  const MEMO = new Map();
+  function readStored(key){
+    const raw = canStore ? store.get(key) : MEMO.get(key);
+    if (!raw) return null;
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  function writeStored(key, value){
+    const raw = JSON.stringify(value);
+    if (canStore) store.set(key, raw); else MEMO.set(key, raw);
+  }
+  const idList = value => Array.isArray(value) ? [...new Set(value.filter(v => typeof v === 'string' && v.trim()))] : [];
+  const visitList = value => Array.isArray(value)
+    ? value.filter(v => v && typeof v.id === 'string' && v.id.trim()).slice(0, RECENT_LIMIT)
+    : [];
+  let favorites = idList(readStored(FAV_KEY));
+  let recent = visitList(readStored(RECENT_KEY));
+  let notedId = '';
+
+  const isFavorite = id => favorites.includes(id);
+  const starSvg = filled => `<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.6 2.6 5.5 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.8l6-.7Z"${filled ? ' fill="currentColor"' : ' fill="none" stroke="currentColor" stroke-width="1.6"'}/></svg>`;
+  function paintFavoriteButtons(){
+    $$('[data-fav]').forEach(btn => {
+      const on = isFavorite(btn.dataset.fav);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.innerHTML = starSvg(on) + (on ? '已收藏' : '收藏此机构');
+    });
+  }
+  function toggleFavorite(id){
+    if (!id) return;
+    favorites = isFavorite(id) ? favorites.filter(x => x !== id) : [id, ...favorites];
+    writeStored(FAV_KEY, favorites);
+    paintFavoriteButtons();
+    if (state.view === 'favorites') renderFavorites();
+  }
+  function noteVisit(id){
+    if (!id || id === notedId) return;
+    notedId = id;
+    recent = [{ id, at: Date.now() }, ...recent.filter(v => v.id !== id)].slice(0, RECENT_LIMIT);
+    writeStored(RECENT_KEY, recent);
+  }
+  function clearRecent(){
+    recent = [];
+    notedId = '';
+    writeStored(RECENT_KEY, recent);
+    renderFavorites();
+  }
   const scrollMemo = new Map();
   let restoring = false;
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -209,6 +264,7 @@
   function buildHash(){
     if (state.view === 'home') return '#/';
     if (state.view === 'overview') return '#/overview';
+    if (state.view === 'favorites') return '#/favorites';
     if (state.view === 'topics') return '#/topics';
     if (state.view === 'search') {
       const p = new URLSearchParams();
@@ -262,6 +318,8 @@
       next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
     } else if (seg[0] === 'overview') {
       next.view = 'overview';
+    } else if (seg[0] === 'favorites') {
+      next.view = 'favorites';
     } else if (seg[0] === 'search') {
       next.view = 'search';
       next.q = p.get('q') || '';
@@ -385,7 +443,7 @@
   <h1>国家信息与公共服务</h1>
   <p>从了解国家机构开始，查阅职责与组织关系，找到公共事务的主管机关。</p>
   <form class="searchbox" data-search-form="home" role="search">${searchIcon}<input type="search" class="query-input" aria-label="全站机构搜索" placeholder="输入机构名称、简称或职责关键词"><button type="submit" class="primary">搜索机构</button></form>
-  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">国家机构</a><a href="#/overview">机构概览</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
+  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">国家机构</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
 </div></section>
 <section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
@@ -507,9 +565,11 @@
     const notes = notesOf(d);
     const presented = presentationOf(d);
     const sourceLabel = presented ? (presented.source === 'editorial' ? '摘要为本站摘要，职责以下列原文为准' : '摘要为职责原文摘录') : '职责摘要为原文摘录';
+    const favOn = isFavorite(d.id);
     return `<div class="eyebrow">INSTITUTION PROFILE / 机构概况</div>
 ${crumb}
 <h2>${esc(d.name)}</h2>
+<div class="detail-actions"><button type="button" class="fav-toggle" data-fav="${esc(d.id)}" aria-pressed="${favOn}">${starSvg(favOn)}${favOn ? '已收藏' : '收藏此机构'}</button><a class="text-link" href="#/favorites">收藏与最近 ${arrow}</a></div>
 <div class="detail-meta">${meta.join('<br>')}</div>
 <dl class="detail-fields">${fields.map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
   <div><dt>地区 / 领导 / 联系</dt><dd class="quiet">设定稿未列出，暂不展示</dd></div></dl>
@@ -767,6 +827,67 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       });
   }
 
+  /* ---------------- 视图：收藏与最近浏览 ---------------- */
+  function whenLabel(at){
+    const d = new Date(at);
+    if (Number.isNaN(d.getTime())) return '';
+    const today = new Date();
+    if (d.toDateString() === today.toDateString()) return '今天';
+    if (d.toDateString() === new Date(today.getTime() - 86400000).toDateString()) return '昨天';
+    return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  }
+  function timeAttr(at){
+    try { return new Date(at).toISOString(); } catch { return ''; }
+  }
+  function favoriteRow(id){
+    const d = org(id);
+    if (!d) return `<li class="fav-row is-missing"><div class="fav-main"><strong>机构已不可用</strong><small>ID「${esc(id)}」不在当前目录中，可能已改名、改隶或合并；此处不自动换成同名机构。</small></div><button type="button" class="fav-remove" data-unfav="${esc(id)}">从列表移除</button></li>`;
+    return `<li class="fav-row"><div class="fav-main"><a href="${orgHref(d.id)}"><strong>${esc(d.name)}</strong></a><small>${esc(BRANCH[d.branch])} · ${esc(levelLabel(d))} · ${esc(parentName(d))}</small></div><button type="button" class="fav-remove" data-unfav="${esc(d.id)}">取消收藏</button></li>`;
+  }
+  function recentRow(item){
+    const d = org(item.id);
+    const stamp = timeAttr(item.at);
+    const when = whenLabel(item.at);
+    const clock = when ? `<time datetime="${esc(stamp)}">${esc(when)}</time>` : '';
+    if (!d) return `<li class="fav-row is-missing"><div class="fav-main"><strong>机构已不可用</strong><small>ID「${esc(item.id)}」不在当前目录中。</small></div>${clock}</li>`;
+    return `<li class="fav-row"><div class="fav-main"><a href="${orgHref(d.id)}"><strong>${esc(d.name)}</strong></a><small>${esc(BRANCH[d.branch])} · ${esc(levelLabel(d))}</small></div>${clock}</li>`;
+  }
+  function favoritesHtml(){
+    const missing = favorites.filter(id => !org(id)).length;
+    return `<div class="wrap" id="main">
+<div class="search-head">
+  <div class="eyebrow">收藏与最近浏览 / SAVED</div>
+  <h1>收藏与最近浏览</h1>
+  <p class="lead-text">记录只保存在这台设备的浏览器里，不上传、不跨设备同步；清除浏览器数据即会消失。</p>
+  ${canStore ? '' : '<p class="notice">当前浏览器禁止使用本地存储（可能处于无痕模式）。下方的记录只在本次打开期间有效，关闭页面后不保留。</p>'}
+</div>
+<section class="chapter-block" id="fav-saved" data-fav-section="saved"><div class="chapter-rail"><span class="chapter-number">01</span><h2>收藏的机构</h2><div class="eyebrow">SAVED</div></div>
+<div class="chapter-body">
+  ${favorites.length ? `<ul class="fav-list">${favorites.map(favoriteRow).join('')}</ul>` : '<div class="empty fav-empty"><h3>还没有收藏的机构</h3><p>打开任一机构详情，点击「收藏此机构」，之后可以从这里直接回到该机构。</p><p><a class="text-link" href="#/institutions">进入机构名录 ' + arrow + '</a></p></div>'}
+  ${missing ? `<p class="intro-note">其中 ${missing} 个机构已不在当前目录，无法打开；可逐个移除。</p>` : ''}
+</div></section>
+<section class="chapter-block" id="fav-recent" data-fav-section="recent"><div class="chapter-rail"><span class="chapter-number">02</span><h2>最近查看</h2><div class="eyebrow">RECENT</div></div>
+<div class="chapter-body">
+  ${recent.length ? `<ul class="fav-list">${recent.map(recentRow).join('')}</ul><p class="fav-actions"><button type="button" class="fav-clear" data-clear-recent>清空最近浏览</button><span class="intro-note">最多保留 ${RECENT_LIMIT} 条，按查看顺序排列。</span></p>` : '<div class="empty fav-empty"><h3>还没有查看记录</h3><p>查阅过机构详情后，这里会按顺序列出最近看过的机构。</p></div>'}
+</div></section>
+</div>`;
+  }
+  function renderFavorites(){
+    const view = $('#view');
+    document.title = '收藏与最近浏览 — 天华帝国 · 国家综合门户';
+    if (!DIR && (favorites.length || recent.length)) {
+      view.innerHTML = `<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">SAVED</div><h1>收藏与最近浏览</h1><p>正在载入机构目录……</p></div>`;
+      loadDirectory()
+        .then(() => { if (state.view === 'favorites') renderFavorites(); })
+        .catch(err => {
+          if (state.view !== 'favorites') return;
+          view.innerHTML = `<div class="wrap" id="main"><div class="eyebrow">SAVED</div><h1>机构目录载入失败</h1><p>${esc(err.message)}</p><button type="button" class="primary" data-retry-directory>重新载入</button></div>`;
+        });
+      return;
+    }
+    view.innerHTML = favoritesHtml();
+  }
+
   /* ---------------- 渲染入口 ---------------- */
   function renderLoading(){
     const view = $('#view');
@@ -785,9 +906,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function render(){
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -810,6 +931,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       updateDirectory();
       if (state.parent) revealInTree(state.parent);
       if (state.org) revealInTree(state.org);
+      if (state.org) noteVisit(state.org);
     } else if (state.view === 'reading') {
       const doc = state.doc === 'governance' ? DOCS.governance : DOCS.topics.find(t => t.slug === state.doc);
       view.innerHTML = readingHtml(doc); document.title = `${doc.title} — 天华帝国 · 国家综合门户`;
@@ -817,6 +939,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       renderSearch();
     } else if (state.view === 'overview') {
       renderOverview();
+    } else if (state.view === 'favorites') {
+      renderFavorites();
     } else {
       view.innerHTML = topicsHtml(); document.title = '专题公开 — 天华帝国 · 国家综合门户';
     }
@@ -882,6 +1006,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.fav) { toggleFavorite(btn.dataset.fav); return; }
+    if (btn.dataset.unfav) { toggleFavorite(btn.dataset.unfav); return; }
+    if (btn.hasAttribute('data-clear-recent')) { clearRecent(); return; }
     if (btn.dataset.searchType) { state.searchType = btn.dataset.searchType; syncUrl(true); updateSearchResults(); return; }
     if (btn.hasAttribute('data-reset-search')) {
       state.q = '';
