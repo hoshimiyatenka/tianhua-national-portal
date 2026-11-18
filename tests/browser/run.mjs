@@ -268,7 +268,7 @@ const cases = [
       assertEqual(await cdp.evaluate(`document.querySelector('#detail-content .duty-raw').open`), false, '待补说明默认折叠');
       await cdp.click('#detail-content .duty-raw > summary');
       const notes = await cdp.evaluate(`document.querySelector('#detail-content .editorial-notes').textContent`);
-      assertIncludes(notes, '尚未定名', '待补说明应保留原文');
+      assertIncludes(notes, '现有资料尚未明确', '待补说明应写明资料状态');
       assertIncludes(notes, '资料待明确', '待补说明应有标识');
     },
   },
