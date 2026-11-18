@@ -3,8 +3,8 @@ window.PORTAL_DOCS={
   "governance": {
     "slug": "governance",
     "kind": "国家制度",
-    "title": "国家如何运行",
-    "subtitle": "党、政、议三处平级，共掌国政。自最高机关至内设处室，按现行职掌逐层展开。",
+    "title": "国家制度概览",
+    "subtitle": "党掌议政与组织，政府掌行政，议会掌议事与立法；三处最高机关平级。以下按体系说明各自职掌与组织关系。",
     "lead": "三处最高机关，各自成系。",
     "kicker": "认识天华 / 国家制度",
     "chapters": [
