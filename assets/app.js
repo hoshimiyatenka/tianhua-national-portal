@@ -645,12 +645,28 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
   }
 
   /* ---------------- 视图：C 制度 / 专题 ---------------- */
+  // 正文条目里出现过的机构，即便不在精选四十五条中，也能在「关联机构」处给出名称与入口
+  const contentEntries = new Map();
+  for (const doc of [DOCS.governance, ...DOCS.topics]) {
+    for (const ch of doc.chapters || []) {
+      for (const group of ch.groups || []) {
+        for (const item of group.items || []) {
+          contentEntries.set(item.org, item.name);
+          for (const child of item.children || []) contentEntries.set(child.org, child.name);
+        }
+      }
+    }
+  }
+  const contentEntry = id => {
+    const name = contentEntries.get(id);
+    return name ? { id, name } : null;
+  };
   function chapterHtml(ch){
     const hasGroups = ch.groups && ch.groups.length;
     const groups = hasGroups ? `<div class="doc-groups">${ch.groups.map(g => `<div class="doc-group"><h3>${esc(g.name)}</h3>${g.items.map(i => `<div class="doc-item"><a class="doc-name" href="${orgHref(i.org)}">${esc(i.name)} →</a><p>${esc(i.duty)}</p>${(i.children || []).map(c => `<div class="doc-item doc-child"><a class="doc-name" href="${orgHref(c.org)}">${esc(c.name)} →</a><p>${esc(c.duty)}</p></div>`).join('')}</div>`).join('')}</div>`).join('')}</div>` : '';
     const bullets = ch.bullets ? `<ul>${ch.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
     const tail = (ch.tail || []).map(p => `<p>${esc(p)}</p>`).join('');
-    const related = (ch.orgs || []).map(id => org(id)).filter(Boolean);
+    const related = (ch.orgs || []).map(id => org(id) || contentEntry(id)).filter(Boolean);
     return `<section class="chapter-block" id="ch-${ch.anchor}"><div class="chapter-rail"><span class="chapter-number">${ch.no}</span><h2>${esc(ch.title)}</h2><div class="eyebrow">${esc(ch.kind || 'GOVERNANCE NOTES')}</div></div>
 <div class="chapter-body">${(ch.paras || []).map(p => `<p>${esc(p)}</p>`).join('')}${bullets}${tail}${groups}
   ${related.length ? `<div class="related-orgs"><span>关联机构</span>${related.map(d => `<a href="${orgHref(d.id)}">${esc(d.name)} →</a>`).join('')}</div>` : ''}
@@ -659,15 +675,15 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
   function readingHtml(doc){
     const toc = doc.chapters.map(ch => `<li><a href="#" data-anchor="ch-${ch.anchor}"><span class="toc-no">${ch.no}</span>${esc(ch.title)}</a></li>`).join('');
     const back = store.get(LAST_DIR) || dirHref();
-    const docs = DOCS.topics.filter(t => t.slug !== doc.slug).slice(0,3);
+    const related = (doc.related || []).map(slug => DOCS.topics.find(t => t.slug === slug)).filter(Boolean);
     return `<div class="wrap" id="main"><div class="reading-lead">
   <div class="c-feature">${arch}<div class="eyebrow">${esc(doc.kicker || doc.kind)}</div><h1>${esc(doc.title)}</h1><p class="lead-text">${esc(doc.subtitle)}<br>${esc(doc.lead)}</p></div>
   <div class="c-overview"><div class="reading-toc"><h2>页内目录</h2><ol>${toc}</ol>
     <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a></div></div></div>
 </div>
 ${doc.chapters.map(chapterHtml).join('')}
-<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>延伸阅读</h2></div><div class="chapter-body">
-  ${docs.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)}　<small>${esc(t.subtitle)}</small> →</a>`).join('')}
+<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>${related.length ? '延伸阅读' : '继续查阅'}</h2></div><div class="chapter-body">
+  ${related.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)} →<small>${esc(t.subtitle)}</small></a>`).join('')}
   <a class="reading-back" href="${esc(back)}">返回机构名录 ${arrow}</a>
   <p class="reading-source">本页内容依据${esc(doc.source)}；未收录的公报、统计与地方资料不设栏目。</p>
 </div></section></div>`;

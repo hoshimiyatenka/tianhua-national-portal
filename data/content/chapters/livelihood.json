@@ -3,39 +3,55 @@
   "title": "民生与公共服务",
   "kind": "LIVELIHOOD",
   "paras": [
-    "民生诸务分在国务院若干部委："
+    "民生诸务分在国务院若干部委，按教育考试、卫生与医保、就业与社会保险、住房与建设、交通与邮政五路查阅。本页只列已有主管机关与其职掌；办事的条件、材料与渠道，现有资料未记。"
   ],
   "groups": [
     {
-      "name": "民生相关部委",
+      "name": "教育与考试",
       "items": [
         "education",
+        "g-2fbfdb579399",
+        "g-1553c413f029"
+      ]
+    },
+    {
+      "name": "卫生与医保",
+      "items": [
         "health",
+        "g-7608d4fc6278"
+      ]
+    },
+    {
+      "name": "就业与社会保险",
+      "items": [
         "labor",
-        "emergency",
-        "culture",
-        "transport",
-        "construction",
-        "agriculture",
-        "water",
-        "interior"
+        "g-10778f2d94c8",
+        "g-1b9d84b72e42"
+      ]
+    },
+    {
+      "name": "住房与建设",
+      "items": [
+        "construction"
+      ]
+    },
+    {
+      "name": "交通与邮政",
+      "items": [
+        "transport"
       ]
     }
   ],
   "tail": [
     "各部职掌相邻之处，以职掌文本划界：社会保险之制度归劳动部，医疗保险基金归帝国医疗保障局；食品安全标准归帝国卫生总局，农产品质量安全归农业部。",
-    "住房保障与建筑市场归国家建设总局，城市建设与住房政策的拟订亦在其职掌之内。"
+    "住房保障、房地产与建筑市场归国家建设总局，城市建设与住房政策的拟订亦在其职掌之内。"
   ],
   "orgs": [
     "education",
     "health",
     "labor",
-    "emergency",
-    "culture",
-    "transport",
     "construction",
-    "agriculture",
-    "water",
-    "interior"
+    "transport",
+    "g-7608d4fc6278"
   ]
 }

@@ -48,9 +48,14 @@
       "lead": "三处均为最高机关，彼此平级。",
       "chapters": [
         {
-          "chapter": "general",
+          "chapter": "three-bodies",
           "no": "01"
         }
+      ],
+      "related": [
+        "party-system",
+        "parliament-system",
+        "administration"
       ]
     },
     {
@@ -62,9 +67,13 @@
       "lead": "领袖之名分来自其所任职务。",
       "chapters": [
         {
-          "chapter": "leader",
+          "chapter": "leader-office",
           "no": "02"
         }
+      ],
+      "related": [
+        "three-bodies",
+        "military"
       ]
     },
     {
@@ -76,9 +85,13 @@
       "lead": "国家用人、定策，多自党中先议。",
       "chapters": [
         {
-          "chapter": "party",
+          "chapter": "party-system",
           "no": "03"
         }
+      ],
+      "related": [
+        "three-bodies",
+        "administration"
       ]
     },
     {
@@ -90,9 +103,13 @@
       "lead": "闭会期间由常务委员会行使职权。",
       "chapters": [
         {
-          "chapter": "parliament",
+          "chapter": "parliament-system",
           "no": "04"
         }
+      ],
+      "related": [
+        "three-bodies",
+        "fiscal"
       ]
     },
     {
@@ -104,9 +121,13 @@
       "lead": "中央政府委员会 → 帝国国务院 → 各部各委员会。",
       "chapters": [
         {
-          "chapter": "administration",
+          "chapter": "administration-system",
           "no": "05"
         }
+      ],
+      "related": [
+        "agencies",
+        "military"
       ]
     },
     {
@@ -121,20 +142,28 @@
           "chapter": "agencies",
           "no": "01"
         }
+      ],
+      "related": [
+        "administration",
+        "fiscal"
       ]
     },
     {
       "no": "07",
       "slug": "military",
       "kind": "专题公开",
-      "title": "军权两分",
-      "subtitle": "两处军委一属党、一属政。",
-      "lead": "主席兼任属人员任职，不改变机关隶属。",
+      "title": "党政军事机关与国防部",
+      "subtitle": "两处军委各归其本，国防部另为一事。",
+      "lead": "党掌军、政掌军，互不统属。",
       "chapters": [
         {
-          "chapter": "military",
+          "chapter": "military-system",
           "no": "07"
         }
+      ],
+      "related": [
+        "administration",
+        "three-bodies"
       ]
     },
     {
@@ -149,6 +178,10 @@
           "chapter": "judiciary",
           "no": "01"
         }
+      ],
+      "related": [
+        "parliament-system",
+        "party-system"
       ]
     },
     {
@@ -163,6 +196,11 @@
           "chapter": "fiscal",
           "no": "02"
         }
+      ],
+      "related": [
+        "statistics",
+        "agencies",
+        "parliament-system"
       ]
     },
     {
@@ -177,6 +215,10 @@
           "chapter": "finance",
           "no": "03"
         }
+      ],
+      "related": [
+        "fiscal",
+        "agencies"
       ]
     },
     {
@@ -191,6 +233,10 @@
           "chapter": "rites",
           "no": "04"
         }
+      ],
+      "related": [
+        "party-system",
+        "administration"
       ]
     },
     {
@@ -205,6 +251,10 @@
           "chapter": "statistics",
           "no": "05"
         }
+      ],
+      "related": [
+        "fiscal",
+        "administration"
       ]
     },
     {
@@ -219,6 +269,10 @@
           "chapter": "livelihood",
           "no": "06"
         }
+      ],
+      "related": [
+        "administration",
+        "agencies"
       ]
     }
   ]

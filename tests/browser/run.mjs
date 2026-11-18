@@ -240,6 +240,62 @@ function assertExcludes(text, needle, message) {
 
 const cases = [
   {
+    name: 'content/topic-entries',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const slugs = [
+        'three-bodies', 'leader', 'party-system', 'parliament-system', 'administration', 'agencies',
+        'military', 'judiciary', 'fiscal', 'finance-trade', 'rites', 'statistics', 'livelihood',
+      ];
+      for (const slug of slugs) {
+        await cdp.open_('#/topics/' + slug);
+        const stats = await cdp.evaluate(`(() => ({
+          links: document.querySelectorAll('.related-orgs a').length,
+          blocks: document.querySelectorAll('.chapter-body .doc-item, .chapter-body ul li, .chapter-body > p').length,
+        }))()`);
+        assert(stats.links >= 3, `${slug} 应有至少三个机构入口（实际 ${stats.links}）`);
+        assert(stats.blocks >= 2, `${slug} 应有可读正文（实际 ${stats.blocks} 块）`);
+      }
+    },
+  },
+  {
+    name: 'content/related-topics',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const expected = {
+        'three-bodies': 3, leader: 2, 'party-system': 2, 'parliament-system': 2, administration: 2,
+        agencies: 2, military: 2, judiciary: 2, fiscal: 3, 'finance-trade': 2, rites: 2,
+        statistics: 2, livelihood: 2,
+      };
+      for (const [slug, count] of Object.entries(expected)) {
+        await cdp.open_('#/topics/' + slug);
+        const hrefs = await cdp.evaluate(`[...document.querySelectorAll('.chapter-block a.detail-child')]
+          .map(a => a.getAttribute('href')).filter(h => h.includes('/topics/'))`);
+        assertEqual(hrefs.length, count, `${slug} 的延伸阅读应有 ${count} 篇（实际 ${hrefs.length}）`);
+        assert(!hrefs.some(h => h.endsWith('/' + slug)), `${slug} 不得推荐自身`);
+      }
+    },
+  },
+  {
+    name: 'content/topic-answers',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const checks = [
+        ['three-bodies', '彼此平级'],
+        ['leader', '议长由议会代表互选产生'],
+        ['party-system', '闭会期间由常务委员会行使职权'],
+        ['parliament-system', '法律案由法制委员会统一审议'],
+        ['administration', '不列入部委序列'],
+        ['military', '互不统属'],
+      ];
+      for (const [slug, phrase] of checks) {
+        await cdp.open_('#/topics/' + slug);
+        const text = await cdp.evaluate(`document.querySelector('#main').textContent`);
+        assertIncludes(text, phrase, `${slug} 应正面回答该专题的问题`);
+      }
+    },
+  },
+  {
     name: 'content/statistics-summary',
     async run(cdp) {
       await cdp.open_('#/institutions/statistics');

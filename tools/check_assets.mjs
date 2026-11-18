@@ -92,6 +92,16 @@ assert.deepEqual(Array.from(docs.topics, topic => topic.slug), [
 assert.deepEqual(Array.from(docs.governance.chapters, chapter => chapter.anchor), [
   'general', 'leader', 'party', 'parliament', 'administration', 'direct', 'military'
 ], 'Governance chapter anchors must stay stable');
+for (const topic of docs.topics) {
+  if (topic.related === undefined) continue;
+  assert(Array.isArray(topic.related), `related must be an array: ${topic.slug}`);
+  assert(topic.related.length >= 2 && topic.related.length <= 3, `related should list 2-3 topics: ${topic.slug}`);
+  assert.equal(new Set(topic.related).size, topic.related.length, `related has duplicates: ${topic.slug}`);
+  for (const slug of topic.related) {
+    assert(slug !== topic.slug, `related must not point to itself: ${topic.slug}`);
+    assert(topicSlugs.has(slug), `related points to an unknown topic: ${slug} (${topic.slug})`);
+  }
+}
 
 const byId = new Map(directory.map(org => [org.id, org]));
 const bare = text => text.replace(/[\s\u3000。]/g, '');

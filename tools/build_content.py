@@ -40,7 +40,9 @@ DIRECTORY_JS = ROOT / "assets" / "directory.js"
 CONTENT_JS = ROOT / "assets" / "content.js"
 
 CHAPTER_FIELDS = {"anchor", "title", "kind", "paras", "bullets", "groups", "tail", "orgs"}
-DOCUMENT_FIELDS = {"no", "slug", "kind", "title", "subtitle", "lead", "kicker", "chapters"}
+DOCUMENT_FIELDS = {"no", "slug", "kind", "title", "subtitle", "lead", "kicker", "chapters", "related"}
+RELATED_MIN = 2
+RELATED_MAX = 3
 ITEM_FIELDS = {"org", "name", "duty", "clauses", "children"}
 GROUP_FIELDS = {"name", "items"}
 MIN_LITERAL = 8
@@ -271,7 +273,32 @@ def load_documents(chapters: dict[str, tuple], resolver: Resolver) -> dict:
         fail(f"以下章节没有被任何文档引用：{unused}")
     if documents[0]["slug"] != "governance":
         fail("documents.json：第一份文档必须是 governance（国家制度），它决定首页入口")
+    validate_related(config.get("documents") or [], documents)
     return {"governance": documents[0], "topics": documents[1:], "source": config["source"]}
+
+
+def validate_related(raw_documents: list[dict], documents: list[dict]) -> None:
+    """延伸阅读只允许指向存在的专题，且不得自引。"""
+    slugs = {document["slug"] for document in documents}
+    for index, document in enumerate(raw_documents):
+        related = document.get("related")
+        if related is None:
+            continue
+        where = f"documents.json.documents[{index}].related"
+        if not isinstance(related, list):
+            fail(f"{where}：必须是专题标识数组")
+        if not RELATED_MIN <= len(related) <= RELATED_MAX:
+            fail(f"{where}：应为 {RELATED_MIN}–{RELATED_MAX} 个专题")
+        if len(set(related)) != len(related):
+            fail(f"{where}：有重复的专题标识")
+        for slug in related:
+            if slug == document["slug"]:
+                fail(f"{where}：不得指向本篇专题（{slug}）")
+            if slug not in slugs:
+                fail(f"{where}：未知专题「{slug}」，可用 {sorted(slugs)}")
+        for item in documents:
+            if item["slug"] == document["slug"]:
+                item["related"] = list(related)
 
 
 def review_gate(refs: list[tuple[str, str]], records: dict[str, dict], accept: bool) -> None:
@@ -389,6 +416,8 @@ def render_document(document: dict, indent: int, trailing: bool = False) -> str:
              for key in ("no", "slug", "kind", "title", "subtitle", "lead", "kicker") if document.get(key)]
     chapters = document["chapters"]
     parts.append('"chapters": [\n' + ",\n".join(render_chapter(chapter, indent + 2) for chapter in chapters) + "\n" + pad + "  ]")
+    if document.get("related"):
+        parts.append('"related": [' + ", ".join(quote(slug) for slug in document["related"]) + "]")
     parts.append('"source": ' + quote(document["source"]))
     return render_block(pad, parts) + ("," if trailing else "")
 
