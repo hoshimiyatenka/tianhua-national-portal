@@ -771,18 +771,21 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     const bullets = ch.bullets ? `<ul>${ch.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
     const tail = (ch.tail || []).map(p => `<p>${esc(p)}</p>`).join('');
     const related = (ch.orgs || []).map(id => org(id) || contentEntry(id)).filter(Boolean);
-    return `<section class="chapter-block" id="ch-${ch.anchor}"><div class="chapter-rail"><span class="chapter-number">${ch.no}</span><h2>${esc(ch.title)}</h2><div class="eyebrow">${esc(ch.kind || 'GOVERNANCE NOTES')}</div></div>
+    return `<section class="chapter-block" id="ch-${ch.anchor}"><div class="chapter-rail"><span class="chapter-number">${ch.no}</span><h2 tabindex="-1">${esc(ch.title)}</h2><div class="eyebrow">${esc(ch.kind || 'GOVERNANCE NOTES')}</div></div>
 <div class="chapter-body">${(ch.paras || []).map(p => `<p>${esc(p)}</p>`).join('')}${bullets}${tail}${groups}
   ${related.length ? `<div class="related-orgs"><span>关联机构</span>${related.map(d => `<a href="${orgHref(d.id)}">${esc(d.name)} →</a>`).join('')}</div>` : ''}
 </div></section>`;
   }
   function readingHtml(doc){
     const toc = doc.chapters.map(ch => `<li><a href="#" data-anchor="ch-${ch.anchor}"><span class="toc-no">${ch.no}</span>${esc(ch.title)}</a></li>`).join('');
+    const tocBlock = doc.chapters.length > 1
+      ? `<details class="reading-toc-list" open><summary>页内目录 <span>${doc.chapters.length} 章</span></summary><ol>${toc}</ol></details>`
+      : `<div class="reading-toc-list"><h2>页内目录</h2><ol>${toc}</ol></div>`;
     const back = store.get(LAST_DIR) || dirHref();
     const related = (doc.related || []).map(slug => DOCS.topics.find(t => t.slug === slug)).filter(Boolean);
     return `<div class="wrap" id="main"><div class="reading-lead">
   <div class="c-feature">${arch}<div class="eyebrow">${esc(doc.kicker || doc.kind)}</div><h1>${esc(doc.title)}</h1><p class="lead-text">${esc(doc.subtitle)}<br>${esc(doc.lead)}</p></div>
-  <div class="c-overview"><div class="reading-toc"><h2>页内目录</h2><ol>${toc}</ol>
+  <div class="c-overview"><div class="reading-toc">${tocBlock}
     <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a></div></div></div>
 </div>
 ${doc.chapters.map(chapterHtml).join('')}
@@ -1053,6 +1056,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     } else if (state.view === 'reading') {
       const doc = state.doc === 'governance' ? DOCS.governance : DOCS.topics.find(t => t.slug === state.doc);
       view.innerHTML = readingHtml(doc); document.title = `${doc.title} — 天华帝国 · 国家综合门户`;
+      const toc = $('.reading-toc-list');
+      if (toc instanceof HTMLDetailsElement) toc.open = doc.chapters.length <= 1 || !matchMedia('(max-width:720px)').matches;
     } else if (state.view === 'search') {
       renderSearch();
     } else if (state.view === 'overview') {
@@ -1093,6 +1098,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
         restoring = false;
         if (filterPending) { filterPending = false; syncUrl(false); }
         if (pendingFocus) { const target = pendingFocus; pendingFocus = null; focusTarget(target); }
+        if (state.view === 'reading' && saved?.anchor?.startsWith('sec:')) {
+          document.querySelector(`#${CSS.escape(saved.anchor.slice(4))} h2`)?.focus({ preventScroll: true });
+        }
         try { history.replaceState({ scroll:y, anchor: saved?.anchor || '', offset: saved?.offset || 0, key: history.state?.key || newEntryKey() }, '', location.href); } catch {}
       });
     });
@@ -1218,7 +1226,17 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     const themeBtn = e.target.closest('[data-theme-button]');
     if (themeBtn) { applyTheme(themeBtn.dataset.themeButton); return; }
     const anchorBtn = e.target.closest('[data-anchor]');
-    if (anchorBtn) { e.preventDefault(); document.getElementById(anchorBtn.dataset.anchor)?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+    if (anchorBtn) {
+      e.preventDefault();
+      const chapter = document.getElementById(anchorBtn.dataset.anchor);
+      const heading = chapter?.querySelector('h2');
+      const toc = anchorBtn.closest('.reading-toc')?.querySelector('.reading-toc-list');
+      if (toc instanceof HTMLDetailsElement && matchMedia('(max-width:720px)').matches) toc.open = false;
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      chapter?.scrollIntoView({ behavior, block:'start' });
+      heading?.focus({ preventScroll:true });
+      return;
+    }
     const retry = e.target.closest('[data-retry-directory]');
     if (retry) { dirPromise = null; render(); return; }
     const retryOv = e.target.closest('[data-retry-overview]');
@@ -1311,6 +1329,11 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (state.view !== 'directory') return;
     updateDetail();
     if (detailOpen && state.org) revealDetailTitle(false); else moveFocusIfLost();
+  });
+  matchMedia('(max-width:720px)').addEventListener('change', ev => {
+    if (state.view !== 'reading') return;
+    const toc = $('.reading-toc-list');
+    if (toc instanceof HTMLDetailsElement) toc.open = !ev.matches;
   });
   let routeTick = 0;
   let navState = null;
