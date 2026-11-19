@@ -509,6 +509,52 @@ const cases = [
       await sleep(450);
       const top = await cdp.evaluate(`Math.round(document.getElementById('${chapter.id}').getBoundingClientRect().top)`);
       assert(Math.abs(top - chapter.top) <= 32, `章节位置偏差 ${Math.abs(top - chapter.top)}px（前 ${chapter.top}，后 ${top}）`);
+      assertEqual(await cdp.evaluate(`document.activeElement === document.querySelector('#${chapter.id} h2')`), true, '返回阅读页后焦点应回到原章节标题');
+    },
+  },
+  {
+    name: 'mobile/reading-toc-collapse-and-focus',
+    async run(cdp) {
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/governance');
+      await cdp.scrollTo(0);
+      const initial = await cdp.evaluate(`(() => {
+        const toc = document.querySelector('.reading-toc-list');
+        const summary = toc?.querySelector('summary');
+        return { open: toc?.open, summaryHeight: summary?.getBoundingClientRect().height };
+      })()`);
+      assertEqual(initial.open, false, '手机多章节目录默认折叠');
+      assert(initial.summaryHeight >= 44, `目录入口高度 ${initial.summaryHeight}px，小于 44px`);
+      const summaryRect = await cdp.rect('.reading-toc-list summary');
+      await cdp.click('.reading-toc-list summary');
+      const toggleResult = await cdp.evaluate(`(() => { const s=document.querySelector('.reading-toc-list summary'); return {open:s.parentElement.open, rect:s.getBoundingClientRect().toJSON(), hit:document.elementFromPoint(${summaryRect.x + summaryRect.width / 2},${summaryRect.y + 20})?.outerHTML?.slice(0,120)}; })()`);
+      assertEqual(toggleResult.open, true, `点目录入口后应展开章节列表：${JSON.stringify(toggleResult)}`);
+      const target = await cdp.evaluate(`document.querySelector('.reading-toc-list a[data-anchor]')?.dataset.anchor`);
+      await cdp.click(`.reading-toc-list a[data-anchor="${target}"]`);
+      await waitFor(() => cdp.evaluate(`document.activeElement === document.querySelector('#${target} h2')`), { label: 'chapter focus' });
+      await sleep(450);
+      const after = await cdp.evaluate(`(() => {
+        const toc = document.querySelector('.reading-toc-list');
+        const heading = document.querySelector('#${target} h2');
+        const rect = heading.getBoundingClientRect();
+        return { open: toc.open, top: rect.top, bottom: rect.bottom, height: innerHeight };
+      })()`);
+      assertEqual(after.open, false, '选择章节后目录应收起');
+      assert(after.top >= 0 && after.bottom <= after.height, `章节标题未进入手机视口：${JSON.stringify(after)}`);
+    },
+  },
+  {
+    name: 'desktop/reading-toc-expanded',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/governance');
+      const toc = await cdp.evaluate(`(() => {
+        const details = document.querySelector('.reading-toc-list');
+        return { open: details?.open, summary: getComputedStyle(details.querySelector('summary')).display, links: details.querySelectorAll('a[data-anchor]').length };
+      })()`);
+      assertEqual(toc.open, true, '桌面目录应保持展开');
+      assertEqual(toc.summary, 'none', '桌面目录不应显示手机折叠入口');
+      assert(toc.links > 1, '制度概览目录应列出多个章节');
     },
   },
   {
