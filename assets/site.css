@@ -49,7 +49,9 @@ button,a { min-height:0; }
 .footer { background:var(--brand); color:#fff; padding:32px 0 24px; }
 .footer a:hover { text-decoration:underline; }
 .footer-top { flex-wrap:wrap; }
-.quick-links a { color:var(--action); display:inline-flex; align-items:center; min-height:32px; }
+.quick-links a { color:var(--action); display:inline-flex; align-items:center; min-height:32px; position:relative; }
+/* 快捷链接用可点区域扩展而不是改行高：首屏构图保持不变，相邻热区靠原有间距隔开 */
+.quick-links a::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; margin-top:-22px; }
 .quick-links a:hover, .picked-item:hover { text-decoration:none; }
 .branch-card, .info-row, .picked-item, .topic-item, .doc-name { color:inherit; }
 .footer-settings { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:11px; }
@@ -94,8 +96,12 @@ button,a { min-height:0; }
 .tree-children .tree-node > summary > button { flex:1; }
 .tree-children button .tree-count { font-size:9px; opacity:.65; }
 .b-title-row p { max-width:46ch; }
+.b-active-scope { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .b-active-scope .tag { font-size:10px; color:var(--action); background:var(--soft); padding:3px 8px; }
-.b-active-scope button { min-height:32px; }
+/* 逐项撤销：每个已选条件本身就是一个可移除按钮 */
+.b-active-scope button { min-height:44px; display:inline-flex; align-items:center; gap:7px; }
+.b-active-scope button i { font-style:normal; opacity:.55; }
+.b-active-scope [data-reset] { background:none; border-color:transparent; color:var(--muted); text-decoration:underline; padding:0 4px; }
 .filterbar { flex-wrap:wrap; }
 .layout-b .filterbar { border-bottom:0; }
 .layout-b .sector-chips { padding-top:10px; }
@@ -299,7 +305,7 @@ button,a { min-height:0; }
 /* ---------- 详情的返回条与焦点 ---------- */
 /* 721–960px 详情落在列表下方，顶部给一次返回；标题被程序聚焦时给可见环 */
 .detail-back-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--line); font-size:9px; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; }
-.inline-close { border:1px solid var(--line); background:var(--soft); color:var(--action); font-size:11px; padding:7px 11px; min-height:34px; }
+.inline-close { border:1px solid var(--line); background:var(--soft); color:var(--action); font-size:11px; padding:7px 11px; min-height:44px; }
 .detail-body h2[tabindex="-1"]:focus, .b-inline-detail h2[tabindex="-1"]:focus { outline:2px solid var(--action); outline-offset:5px; }
 
 /* ---------- 响应式 ---------- */
@@ -352,7 +358,7 @@ button,a { min-height:0; }
   .b-inline-detail .detail-body { padding:0; }
   .b-inline-detail h2 { font-size:21px; margin:14px 0 18px; line-height:1.65; }
   .inline-detail-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; margin-bottom:8px; border-bottom:1px solid var(--line); }
-  .inline-close { border:1px solid var(--line); background:var(--soft); color:var(--action); font-size:11px; padding:7px 11px; min-height:34px; }
+  .inline-close { border:1px solid var(--line); background:var(--soft); color:var(--action); font-size:11px; padding:7px 11px; min-height:44px; }
   .tree-panel > summary, .filter-panel > summary { display:flex; align-items:center; justify-content:space-between; width:100%; cursor:pointer; font-size:13px; font-weight:600; padding:6px 0; min-height:44px; color:var(--action); }
   .tree-panel > summary:after, .filter-panel > summary:after { content:'＋'; font-size:16px; }
   .tree-panel[open] > summary:after, .filter-panel[open] > summary:after { content:'－'; }
@@ -397,3 +403,14 @@ button,a { min-height:0; }
   .ov-source div { grid-template-columns:1fr; gap:4px; }
 }
 @media(prefers-reduced-motion:reduce){ html{scroll-behavior:auto} *{transition:none!important;animation:none!important} }
+
+/* ---------- 高频触控目标 ---------- */
+/* 44px 是主要操作的体验目标：筛选、分页、搜索提交。字体与配色不变，只给足高度。 */
+.tabs button, .layout-b .tabs button, .sector-chips button, .page-buttons button, .searchbox .primary { min-height:44px; }
+.tree-locate { min-height:44px; }
+/* 组织树的展开箭头与机构跳转各占一处，触控下都要够大且不重叠 */
+@media(max-width:720px){
+  .tree-head { gap:2px; }
+  .tree-caret, .tree-children .tree-head .tree-caret { width:44px; min-width:44px; flex:0 0 44px; height:44px; }
+  .tree-name, .tree-children .tree-head .tree-name { display:flex; align-items:center; min-height:44px; padding:6px 3px; }
+}

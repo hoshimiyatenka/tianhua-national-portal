@@ -37,6 +37,8 @@
   const treeOpen = new Set(SUPREME);
   let nameCounts = new Map();
   let detailOpen = false;
+  let scopeFocus = null;   // 撤销一个范围条件后，焦点要落到第几个条件上
+  let filterPending = false;   // 恢复路径里清掉了无效条件，等位置落定再改地址
 
   function org(id){ return dirById.get(id) || baseById.get(id) || null; }
   function childrenOf(id){
@@ -85,6 +87,40 @@
     return true;
   }
 
+  /* ---------------- 筛选规则的唯一出处 ---------------- */
+  // 领域按体系实际存在的条目给出，避免出现点了必然为空的组合
+  const sectorMemo = new Map();
+  function sectorsOf(branch){
+    const rows = DIR || D;
+    if (branch === 'all' || !rows) return SECTORS;
+    if (!sectorMemo.has(branch)) {
+      const present = new Set(rows.filter(d => d.branch === branch).map(d => d.sector));
+      sectorMemo.set(branch, SECTORS.filter(s => s === '全部领域' || present.has(s)));
+    }
+    return sectorMemo.get(branch);
+  }
+  // 链接解析与点选共用这套规则：直属范围按 ID 认体系，领域按体系校验，层级通用
+  function normalizeFilters(){
+    if (!(DIR || D)) return false;
+    let changed = false;
+    if (state.parent) {
+      const p = org(state.parent);
+      if (!p) { state.parent = ''; changed = true; }
+      else if (state.branch !== p.branch) { state.branch = p.branch; changed = true; }
+    }
+    if (state.sector !== '全部领域' && !sectorsOf(state.branch).includes(state.sector)) { state.sector = '全部领域'; changed = true; }
+    return changed;
+  }
+  function dropCondition(kind){
+    if (kind === 'q') { state.q = ''; $$('.query-input').forEach(i => i.value = ''); }
+    else if (kind === 'branch') { state.branch = 'all'; state.parent = ''; }
+    else if (kind === 'parent') state.parent = '';
+    else if (kind === 'sector') state.sector = '全部领域';
+    else if (kind === 'level') state.level = 'all';
+    else if (kind === 'filters') { state.branch = 'all'; state.parent = ''; state.sector = '全部领域'; state.level = 'all'; }
+    state.page = 1; state.badOrg = ''; state.missing = '';
+  }
+
   function loadDirectory(){
     if (DIR) return Promise.resolve(DIR);
     if (dirPromise) return dirPromise;
@@ -96,6 +132,7 @@
         const data = window.PORTAL_DIRECTORY;
         if (!Array.isArray(data) || !data.length) { reject(new Error('目录数据为空')); return; }
         DIR = data;
+        sectorMemo.clear();
         for (const d of data) dirById.set(d.id, d);
         for (const d of data) {
           if (!d.parent) continue;
@@ -502,15 +539,28 @@
     $$('#tree-roots [data-org]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.org === state.org)));
     const total = $('#tree-count-label'); if (total) total.textContent = (DIR || D).length.toLocaleString('zh-CN');
   }
-  function revealInTree(id){
+  // 展开祖先永远做；只有显式「定位当前机构」才滚动到节点并交出焦点
+  function revealInTree(id, { locate = false } = {}){
+    if (!org(id)) return;
     let cur = org(id);
     while (cur) {
       if (cur.parent) treeOpen.add(cur.parent);
       cur = cur.parent ? org(cur.parent) : null;
     }
-    if (cur === null && !org(id)) return;
     treeOpen.add(id);
     updateTree();
+    if (!locate) return;
+    const panel = $('#tree-panel');
+    if (panel && !panel.open) panel.open = true;
+    const node = $$('#tree-roots [data-org], #tree-roots [data-tree-parent]')
+      .find(el => (el.dataset.org || el.dataset.treeParent) === id);
+    if (!node) return;
+    const html = document.documentElement;
+    const behavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    node.scrollIntoView({ block: 'center' });
+    html.style.scrollBehavior = behavior;
+    node.focus({ preventScroll: true });
   }
 
   function directoryHtml(){
@@ -630,7 +680,22 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     }
     $$('#org-list .org-row').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.org === state.org)));
   }
+  // 空结果不清掉用户已经做的操作，只给出逐项放宽的出口
+  function emptyResultHtml(){
+    const hasQuery = Boolean(state.q);
+    const hasFilters = Boolean(state.parent) || state.branch !== 'all' || state.sector !== '全部领域' || state.level !== 'all';
+    const exits = [
+      hasQuery ? '<button type="button" data-drop="q">清除关键词</button>' : '',
+      hasFilters ? '<button type="button" data-drop="filters">清除其他条件</button>' : '',
+    ].join('');
+    const hint = hasQuery
+      ? `关键词「${esc(state.q)}」与当前范围没有交集，可以只放宽其中一项。`
+      : '当前范围没有符合条件的机构，可以放宽筛选条件。';
+    return `<div class="empty"><h3>没有找到匹配机构</h3><p>${hint}</p>${exits || '<button type="button" data-reset>回到完整名录</button>'}</div>`;
+  }
   function updateDirectory(keepOrg = true, push = false){
+    // 校验可能当轮清掉无效组合：此时就地改正地址，不新开一条历史
+    const cleaned = normalizeFilters();
     const rows = matched();
     const pages = Math.max(1, Math.ceil(rows.length / state.size));
     state.page = Math.min(state.page, pages);
@@ -640,24 +705,36 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     const count = $('#result-count'); if (count) count.innerHTML = `共 <strong>${rows.length.toLocaleString('zh-CN')}</strong> 个机构`;
     const title = $('#scope-title'); if (title) title.textContent = scope;
     $$('[data-branch]').forEach(b => { if (b.dataset.branch) b.setAttribute('aria-pressed', String(b.dataset.branch === state.branch)); });
-    $$('.sector-chips:not(.level-chips)').forEach(box => box.innerHTML = SECTORS.map(k => `<button type="button" data-sector="${k}" aria-pressed="${k===state.sector}">${k}</button>`).join(''));
+    $$('.sector-chips:not(.level-chips)').forEach(box => box.innerHTML = sectorsOf(state.branch).map(k => `<button type="button" data-sector="${k}" aria-pressed="${k===state.sector}">${k}</button>`).join(''));
     $$('.level-chips').forEach(box => box.innerHTML = LEVEL_FILTERS.map(([v,t]) => `<button type="button" data-level="${v}" aria-pressed="${v===state.level}">${t}</button>`).join(''));
     const active = $('#active-scope');
     if (active) {
-      const tags = [`<span>当前范围</span><span class="tag">${esc(scope)}</span>`];
-      if (state.q) tags.push(`<span class="tag">关键词：${esc(state.q)}</span>`);
-      if (state.sector !== '全部领域') tags.push(`<span class="tag">${esc(state.sector)}</span>`);
-      if (state.level !== 'all') tags.push(`<span class="tag">${esc(LEVEL_FILTERS.find(([v]) => v === state.level)[1])}</span>`);
+      const levelText = state.level === 'all' ? '' : (LEVEL_FILTERS.find(([v]) => v === state.level) || ['', ''])[1];
+      const chip = (kind, text, label) => `<button type="button" class="scope-chip" data-drop="${kind}" aria-label="${esc(label)}">${text}<i aria-hidden="true">×</i></button>`;
+      const items = [];
+      // 体系与直属范围是同一段范围的两件事，取更具体的一件显示
+      if (state.parent) items.push(chip('parent', `${esc(org(state.parent)?.name || '')} · 直属机构`, `移除直属范围：${org(state.parent)?.name || ''}`));
+      else if (state.branch !== 'all') items.push(chip('branch', esc(BRANCH[state.branch]), `移除体系：${BRANCH[state.branch]}`));
+      else items.push('<span class="tag">全部体系</span>');
+      if (state.q) items.push(chip('q', `关键词：${esc(state.q)}`, `移除关键词：${state.q}`));
+      if (state.sector !== '全部领域') items.push(chip('sector', esc(state.sector), `移除领域：${state.sector}`));
+      if (levelText) items.push(chip('level', esc(levelText), `移除层级：${levelText}`));
       const dirty = state.q || state.parent || state.branch !== 'all' || state.sector !== '全部领域' || state.level !== 'all';
-      if (dirty) tags.push('<button type="button" data-reset>清除条件 ×</button>');
-      active.innerHTML = tags.join('');
+      active.innerHTML = `<span>当前范围</span>${items.join('')}${dirty ? '<button type="button" data-reset>清除全部 ×</button>' : ''}`;
+      // 被点掉的那个按钮已经不在页面上，焦点交给相邻条件；一项不剩时交给搜索框
+      if (scopeFocus !== null) {
+        const chips = [...active.querySelectorAll('[data-drop]')];
+        const target = chips[Math.min(scopeFocus, chips.length - 1)] || $('#directory .query-input');
+        scopeFocus = null;
+        if (target) target.focus({ preventScroll: true });
+      }
     }
     const list = $('#org-list');
     if (list) list.innerHTML = rows.slice((state.page-1)*state.size, state.page*state.size).map(d => {
       const kids = childrenOf(d.id);
       const context = nameCounts.get(d.name) > 1 ? `<p class="org-context">${esc(d._path || pathOf(d))}</p>` : '';
       return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '国家最高机关 · 平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
-    }).join('') || `<div class="empty"><h3>没有找到匹配机构</h3><p>请更换关键词，或清除条件后重新查找。</p><button type="button" data-reset>清除筛选</button></div>`;
+    }).join('') || emptyResultHtml();
     const start = Math.max(1, Math.min(state.page-2, pages-4));
     const nums = Array.from({ length:Math.min(5,pages) }, (_,i) => start+i);
     const summary = $('#page-summary'); if (summary) summary.textContent = `第 ${state.page} / ${pages} 页 · 每页 ${state.size} 条`;
@@ -667,7 +744,8 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     $$('.query-input').forEach(i => { if (i.value !== state.q) i.value = state.q; });
     updateTree();
     updateDetail();
-    syncUrl(push);
+    syncUrl(push && !cleaned);
+    if (cleaned && restoring) filterPending = true;
   }
 
   /* ---------------- 视图：C 制度 / 专题 ---------------- */
@@ -1013,6 +1091,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
         html.style.overflowAnchor = anchor;
         html.style.scrollBehavior = behavior;
         restoring = false;
+        if (filterPending) { filterPending = false; syncUrl(false); }
         if (pendingFocus) { const target = pendingFocus; pendingFocus = null; focusTarget(target); }
         try { history.replaceState({ scroll:y, anchor: saved?.anchor || '', offset: saved?.offset || 0, key: history.state?.key || newEntryKey() }, '', location.href); } catch {}
       });
@@ -1146,6 +1225,13 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.drop) {
+      const at = $$('#active-scope [data-drop]').indexOf(btn);
+      dropCondition(btn.dataset.drop);
+      scopeFocus = at >= 0 ? at : 0;
+      updateDirectory(false, true);
+      return;
+    }
     if (btn.dataset.fav) { toggleFavorite(btn.dataset.fav); return; }
     if (btn.dataset.unfav) { toggleFavorite(btn.dataset.unfav); return; }
     if (btn.hasAttribute('data-clear-recent')) { clearRecent(); return; }
@@ -1163,7 +1249,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       updateTree();
       return;
     }
-    if (btn.hasAttribute('data-locate')) { if (state.org) revealInTree(state.org); return; }
+    if (btn.hasAttribute('data-locate')) { if (state.org) revealInTree(state.org, { locate: true }); return; }
     if (btn.hasAttribute('data-clear-org')) { backToList(); return; }
     if (btn.dataset.org) { selectOrg(btn.dataset.org, true, { fromRow: btn.classList.contains('org-row') }); return; }
     if (btn.dataset.branch) { state.branch = btn.dataset.branch; state.parent=''; state.sector='全部领域'; state.level='all'; state.page=1; state.badOrg=''; state.missing=''; updateDirectory(false, true); return; }
@@ -1181,7 +1267,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (btn.dataset.sector) { state.sector = btn.dataset.sector; state.page=1; state.badOrg=''; state.missing=''; updateDirectory(false, true); return; }
     if (btn.dataset.level) { state.level = btn.dataset.level; state.page=1; state.badOrg=''; state.missing=''; updateDirectory(false, true); return; }
     if (btn.dataset.page && !btn.disabled) { state.page = Number(btn.dataset.page); updateDirectory(true, true); $('#directory')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
-    if (btn.hasAttribute('data-reset')) { reset(); return; }
+    if (btn.hasAttribute('data-reset')) { scopeFocus = 0; reset(); return; }
   });
   document.addEventListener('submit', e => {
     const form = e.target.closest('[data-search-form]'); if (!form) return;

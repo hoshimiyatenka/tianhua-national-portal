@@ -185,6 +185,12 @@ class Cdp {
     await sleep(160);
   }
 
+  // 就地改地址：用于验证「无效组合被清掉后地址也跟着改」这类会重写 hash 的场景
+  async setHash(hash) {
+    await this.evaluate(`location.hash = ${JSON.stringify(hash)}`);
+    await sleep(220);
+  }
+
   async screenshot(name) {
     const result = await this.send('Page.captureScreenshot', { format: 'png' });
     mkdirSync(ARTIFACTS, { recursive: true });
@@ -739,6 +745,174 @@ const cases = [
         assert(view && view.id === id, `${w}px 下应保留所选机构`);
         assert(view.inView, `${w}px 下详情标题应在视口内`);
       }
+    },
+  },
+  {
+    name: 'filter/scope-undo',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions?branch=government&sector=%E5%AF%B9%E5%A4%96');
+      const chips = await cdp.evaluate(`[...document.querySelectorAll('#active-scope [data-drop]')].map(b => b.dataset.drop)`);
+      assertEqual(chips.join(','), 'branch,sector', '当前范围应逐项列出已选条件');
+      assertEqual(await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`), '243', '政府体系加对外应为 243 条');
+      await cdp.click('#active-scope [data-drop="sector"]');
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#active-scope [data-drop="sector"]')`), { label: '领域条件已移除' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`), '3384', '移除领域后应保留体系');
+      assert(!(await cdp.evaluate(`location.hash`)).includes('sector='), '被移除的领域不应留在地址里');
+      assertEqual(await cdp.evaluate(`document.activeElement.dataset.drop || ''`), 'branch', '焦点应落到相邻条件');
+      assert(await cdp.evaluate(`!!document.querySelector('#org-list .org-row')`), '移除一项后应仍有结果');
+    },
+  },
+  {
+    name: 'filter/scope-undo-keyword',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions?q=%E8%B4%A2%E6%94%BF');
+      await cdp.click('#active-scope [data-drop="q"]');
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#active-scope [data-drop]')`), { label: '关键词条件已移除' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#directory .query-input').value`), '', '移除关键词应清空输入框');
+      assert(!(await cdp.evaluate(`location.hash`)).includes('q='), '地址里不应保留关键词');
+      assertEqual(await cdp.evaluate(`document.activeElement.classList.contains('query-input')`), true, '没有其他条件时焦点应回到搜索框');
+    },
+  },
+  {
+    name: 'filter/sector-per-branch',
+    async run(cdp) {
+      await cdp.open_('#/institutions?branch=party');
+      const party = await cdp.evaluate(`[...document.querySelectorAll('.sector-chips:not(.level-chips) button')].map(b => b.textContent)`);
+      assertEqual(party.join(','), '全部领域,中枢,对外,司法,国防', '党务体系不应给出实际不存在的领域');
+      await cdp.open_('#/institutions?branch=parliament');
+      const parliament = await cdp.evaluate(`[...document.querySelectorAll('.sector-chips:not(.level-chips) button')].map(b => b.textContent)`);
+      assertEqual(parliament.join(','), '全部领域,中枢', '议会体系只有中枢一个领域');
+    },
+  },
+  {
+    name: 'filter/invalid-combo-cleared',
+    async run(cdp) {
+      await cdp.open_('#/institutions');
+      await cdp.setHash('#/institutions?branch=party&sector=' + encodeURIComponent('生产'));
+      await waitFor(() => cdp.evaluate(`!location.hash.includes('sector=')`), { label: '无效领域已从地址清掉' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`), '482', '清掉无效领域后应保留体系范围');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('#active-scope [data-drop="sector"]')`), false, '不应留下一个必然为空的领域条件');
+    },
+  },
+  {
+    name: 'filter/parent-owns-branch',
+    async run(cdp) {
+      await cdp.open_('#/institutions');
+      await cdp.setHash('#/institutions?branch=party&parent=state-council');
+      await waitFor(() => cdp.evaluate(`location.hash.includes('branch=government')`), { label: '体系按直属范围改正' });
+      assert(!(await cdp.evaluate(`location.hash`)).includes('branch=party'), '直属范围决定体系，冲突的体系应被改正');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('#active-scope [data-drop="parent"]')`), true, '当前范围应显示直属机构');
+      assert(Number(await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`)) > 0, '直属范围应有结果');
+    },
+  },
+  {
+    name: 'filter/empty-exits',
+    async run(cdp) {
+      await cdp.open_('#/institutions');
+      await cdp.setHash('#/institutions?branch=party&q=' + encodeURIComponent('zzzz-not-exist'));
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#org-list .empty')`), { label: '空结果' });
+      const exits = await cdp.evaluate(`[...document.querySelectorAll('#org-list .empty [data-drop]')].map(b => b.dataset.drop)`);
+      assertEqual(exits.join(','), 'q,filters', '空结果应分别给出关键词与其他条件的出口');
+      assertEqual(await cdp.evaluate(`document.querySelector('#directory .query-input').value`), 'zzzz-not-exist', '空结果应保留用户已输入的关键词');
+      await cdp.click('#org-list .empty [data-drop="q"]');
+      await waitFor(() => cdp.evaluate(`!location.hash.includes('q=')`), { label: '关键词已清除' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#result-count').textContent.replace(/[^0-9]/g, '')`), '482', '只清关键词应保留体系范围');
+    },
+  },
+  {
+    name: 'filter/duplicate-name-path',
+    async run(cdp) {
+      await cdp.open_('#/institutions?q=' + encodeURIComponent('电子商务司'));
+      const rows = await cdp.evaluate(`[...document.querySelectorAll('#org-list .org-row')]
+        .filter(r => r.querySelector('h3').textContent === '电子商务司')
+        .map(r => (r.querySelector('.org-context') || {}).textContent || '')`);
+      assertEqual(rows.length, 2, '两个电子商务司都应在结果里');
+      assert(rows.every(text => text.includes('/')), `同名机构应给出所属路径（实际 ${JSON.stringify(rows)}）`);
+      assert(rows[0] !== rows[1], '两个同名机构的路径应能区分');
+    },
+  },
+  {
+    name: 'touch/compact-targets',
+    async run(cdp) {
+      const [w, h] = viewportOf('mate-x7-cover');
+      await cdp.viewport(w, h);
+      await cdp.open_('#/institutions?branch=party');
+      await cdp.click('#filter-panel > summary');
+      const sizes = await cdp.evaluate(`(() => {
+        const shown = sel => [...document.querySelectorAll(sel)].filter(el => el.getClientRects().length);
+        const min = sel => { const els = shown(sel); return els.length ? Math.round(Math.min(...els.map(el => el.getBoundingClientRect().height))) : 0; };
+        return {
+          tabs: min('.tabs button'),
+          sectors: min('.sector-chips:not(.level-chips) button'),
+          levels: min('.level-chips button'),
+          pages: min('.page-buttons button'),
+          scope: min('#active-scope button'),
+          filterSummary: min('#filter-panel > summary'),
+          treeSummary: min('#tree-panel > summary'),
+        };
+      })()`);
+      for (const [name, value] of Object.entries(sizes)) assert(value >= 44, `${name} 的可点高度只有 ${value}px`);
+      const id = await cdp.evaluate(`(() => {
+        const row = document.querySelector('#org-list .org-row');
+        const r = row.getBoundingClientRect();
+        window.scrollTo({ top: window.scrollY + r.top - innerHeight / 2, behavior: 'instant' });
+        return row.dataset.org;
+      })()`);
+      await sleep(200);
+      await cdp.click(`#org-list .org-row[data-org="${id}"]`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#inline-detail').hidden`), { label: '内联详情' });
+      const back = await cdp.evaluate(`(() => {
+        const r = document.querySelector('#inline-detail .inline-close').getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      })()`);
+      assert(back.h >= 44 && back.w >= 44, `返回列表的可点区域只有 ${back.w}×${back.h}px`);
+    },
+  },
+  {
+    name: 'touch/home-search-and-quick-links',
+    async run(cdp) {
+      const [w, h] = viewportOf('mate-x7-cover');
+      await cdp.viewport(w, h);
+      await cdp.open_('#/');
+      const submit = await cdp.evaluate(`(() => {
+        const r = document.querySelector('.searchbox[data-search-form="home"] button[type="submit"]').getBoundingClientRect();
+        return { w: Math.round(r.width), h: Math.round(r.height) };
+      })()`);
+      assert(submit.h >= 44, `首页搜索按钮高 ${submit.h}px，未达 44px`);
+      const hits = await cdp.evaluate(`(() => {
+        const out = [];
+        for (const a of document.querySelectorAll('.quick-links a')) {
+          const first = a.getBoundingClientRect();
+          window.scrollTo({ top: window.scrollY + first.top - innerHeight / 2, behavior: 'instant' });
+          const r = a.getBoundingClientRect();
+          const x = r.left + r.width / 2;
+          const y = r.top + r.height / 2;
+          const hit = dy => { const el = document.elementFromPoint(x, y + dy); return Boolean(el && el.closest('.quick-links a')); };
+          out.push({ text: a.textContent.trim(), top: hit(-21), mid: hit(0), bottom: hit(21) });
+        }
+        return out;
+      })()`);
+      assert(hits.length === 5, `快捷链接应有 5 个入口（实际 ${hits.length}）`);
+      for (const row of hits) assert(row.mid && row.top && row.bottom, `快捷链接「${row.text}」的可点区域不足 44px（${JSON.stringify(row)}）`);
+    },
+  },
+  {
+    name: 'tree/locate-focus',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions/education');
+      await cdp.click('[data-locate]');
+      await waitFor(() => cdp.evaluate(`(() => {
+        const el = document.activeElement;
+        return el && (el.dataset.org || el.dataset.treeParent) === 'education';
+      })()`), { label: '定位到教育部的树节点' });
+      const box = await cdp.evaluate(`(() => {
+        const r = document.activeElement.getBoundingClientRect();
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      })()`);
+      assert(box.top >= 0 && box.bottom <= 900, `定位后树节点应在视口内（top ${box.top}，bottom ${box.bottom}）`);
     },
   },
 ];
