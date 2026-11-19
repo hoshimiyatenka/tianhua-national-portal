@@ -247,6 +247,23 @@ function assertExcludes(text, needle, message) {
   if (String(text).includes(needle)) throw new Error(`${message}（实际：${String(text).slice(0, 160)}）`);
 }
 
+// 先滚到目标再点。页面开了平滑滚动，必须临时改回即时滚动再取坐标，
+// 否则动画没停下来时量到的位置已经过期，点击会落到相邻行或空白处。
+async function tap(cdp, selector) {
+  await cdp.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) return false;
+    const html = document.documentElement;
+    const behavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    el.scrollIntoView({ block: 'center' });
+    html.style.scrollBehavior = behavior;
+    return true;
+  })()`);
+  await sleep(200);
+  await cdp.click(selector);
+}
+
 const cases = [
   {
     name: 'content/topic-entries',
@@ -379,8 +396,8 @@ const cases = [
       await cdp.open_('#/search?q=%E8%B4%A2%E6%94%BF%20%E9%A2%84%E7%AE%97');
       const summary = await cdp.evaluate(`document.querySelector('#search-results .result-line').textContent`);
       const numbers = summary.match(/(\d[\d,]*)/g).map(value => Number(value.replace(/,/g, '')));
-      const [total, orgs, docs] = numbers;
-      assertEqual(orgs + docs, total, '机构与文档数应等于总数');
+      const [total, orgs, locals, docs] = numbers;
+      assertEqual(orgs + locals + docs, total, '机构、地方与文档数应等于总数');
       assert(total > 0, '多词检索应有结果');
       const hits = await cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length`);
       assert(hits > 0, '结果区应有条目');
@@ -940,7 +957,7 @@ const cases = [
         }
         return out;
       })()`);
-      assert(hits.length === 5, `快捷链接应有 5 个入口（实际 ${hits.length}）`);
+      assert(hits.length === 6, `快捷链接应有 6 个入口（实际 ${hits.length}）`);
       for (const row of hits) assert(row.mid && row.top && row.bottom, `快捷链接「${row.text}」的可点区域不足 44px（${JSON.stringify(row)}）`);
     },
   },
@@ -959,6 +976,178 @@ const cases = [
         return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
       })()`);
       assert(box.top >= 0 && box.bottom <= 900, `定位后树节点应在视口内（top ${box.top}，bottom ${box.bottom}）`);
+    },
+  },
+  {
+    name: 'local/home-quick-link',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/');
+      const href = await cdp.evaluate(`(() => {
+        const link = [...document.querySelectorAll('.quick-links a')].find(a => a.textContent.trim() === '地方政府');
+        return link ? link.getAttribute('href') : '';
+      })()`);
+      assertEqual(href, '#/local-government', '首页快速访问应给出地方政府入口');
+      await cdp.click('.quick-links a[href="#/local-government"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/local-government'`), { label: '进入地方政府' });
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#local-rows .local-row')`), { label: '州目录已渲染' });
+    },
+  },
+  {
+    name: 'local/mode-switch',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/institutions');
+      const labels = await cdp.evaluate(`[...document.querySelectorAll('.mode-switch a')].map(a => a.textContent.trim() + ':' + (a.getAttribute('aria-current') || '-'))`);
+      assertEqual(labels.join(','), '中央机构:page,地方政府:-', '机构名录页首应有两个入口且当前项为中央机构');
+      await cdp.click('.mode-switch a[href="#/local-government"]');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.local-page')`), { label: '地方政府页' });
+      const back = await cdp.evaluate(`[...document.querySelectorAll('.mode-switch a')].map(a => a.textContent.trim() + ':' + (a.getAttribute('aria-current') || '-'))`);
+      assertEqual(back.join(','), '中央机构:-,地方政府:page', '地方政府页首应标出当前范围');
+      await cdp.click('.mode-switch a[href="#/institutions"]');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#org-list')`), { label: '回到中央机构' });
+    },
+  },
+  {
+    name: 'local/state-list',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/local-government');
+      const rows = await cdp.evaluate(`document.querySelectorAll('#local-rows .local-row').length`);
+      assertEqual(rows, 227, '默认应列出全部州级区划');
+      const first = await cdp.evaluate(`document.querySelector('#local-rows .local-row').textContent`);
+      assertIncludes(first, '天京', '首条应为天京');
+      assertIncludes(first, '京', '天京的层级标注应为京');
+      // 筛选只影响当前这一层，不发请求
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-local-filter]');
+        input.value = '崖';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await sleep(160);
+      const shown = await cdp.evaluate(`[...document.querySelectorAll('#local-rows .local-row')].filter(r => !r.hidden).length`);
+      assertEqual(shown, 1, '筛选「崖」应只剩崖州');
+      assertIncludes(await cdp.evaluate(`document.querySelector('#local-filter-note').textContent`), '命中', '筛选应给出命中条数');
+    },
+  },
+  {
+    name: 'local/drill-down-and-breadcrumb',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/local-government');
+      const state = await cdp.evaluate(`window.PORTAL_LOCAL.states.find(s => s.name === '天州')`);
+      const stateHref = await cdp.evaluate(`[...document.querySelectorAll('#local-rows .local-row')].map(a => a.getAttribute('href')).slice(0, 4)`);
+      assert(stateHref.includes(`#/local-government/${state.id}`), `州行链接应指向该州（实际 ${stateHref.join(' ')}）`);
+      await tap(cdp, `#local-rows .local-row[href="#/local-government/${state.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1')?.textContent === '天州'`), { label: '进入天州' });
+      const stateFacts = await cdp.evaluate(`document.querySelector('.local-facts').textContent`);
+      assertIncludes(stateFacts, '朝歌市', '州详情应写明州治');
+      assertIncludes(stateFacts, '下辖', '州详情应写明下辖数');
+
+      const province = state.provinces.find(p => p.name === '京兆省');
+      await tap(cdp, `.local-list a[href="#/local-government/${state.id}/${province.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1').textContent === '京兆省'`), { label: '进入京兆省' });
+      const cityCount = await cdp.evaluate(`document.querySelectorAll('.local-city-grid a').length`);
+      assertEqual(cityCount, province.cities.length, '省页应列出全部所属市');
+      assertIncludes(await cdp.evaluate(`document.querySelector('.local-facts').textContent`), '天州', '省页应写明上级州');
+
+      const city = province.cities[0];
+      await tap(cdp, `.local-city-grid a[href="#/local-government/${state.id}/${province.id}/${city[0]}"]`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1').textContent === '${city[1]}'`), { label: '进入市页' });
+      const cityFacts = await cdp.evaluate(`document.querySelector('.local-facts').textContent`);
+      assertIncludes(cityFacts, '京兆省', '市页应写明上级省');
+      assertIncludes(cityFacts, '名录未列', '市页下辖应写明名录未列');
+
+      // 面包屑回到上一级
+      await tap(cdp, '.local-crumb a[href="#/local-government/' + state.id + '/' + province.id + '"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1').textContent === '京兆省'`), { label: '面包屑回省' });
+      await tap(cdp, '.local-crumb a[href="#/local-government/' + state.id + '"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1').textContent === '天州'`), { label: '面包屑回州' });
+    },
+  },
+  {
+    name: 'local/deep-link-city',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      const state = await cdp.evaluate(`window.PORTAL_LOCAL.states.find(s => s.name === '天州')`);
+      const province = state.provinces.find(p => p.name === '京兆省');
+      const city = province.cities[0];
+      await cdp.open_(`#/local-government/${state.id}/${province.id}/${city[0]}`);
+      const view = await cdp.evaluate(`(() => {
+        const facts = [...document.querySelectorAll('.local-facts div')].map(d => d.querySelector('dt').textContent + '=' + d.querySelector('dd').textContent);
+        return { title: document.querySelector('.local-head h1').textContent, facts, crumb: document.querySelector('.local-crumb').textContent, hash: location.hash };
+      })()`);
+      assertEqual(view.title, city[1], '直接打开市级地址应显示该市');
+      assertIncludes(view.facts.join(' '), '上级区划=京兆省', '应显示完整归属');
+      assertIncludes(view.crumb, '天州', '面包屑应含所属州');
+      assertIncludes(view.crumb, '京兆省', '面包屑应含所属省');
+      assertIncludes(view.hash, `${province.id}/${city[0]}`, '地址应保留完整区划段');
+    },
+  },
+  {
+    name: 'local/search-names-and-organ',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      const cases = [
+        ['天州', '天州'],
+        ['京兆省', '京兆省'],
+        ['长安市', '长安市'],
+        ['京兆省人民政府', '京兆省'],
+      ];
+      for (const [query, expect] of cases) {
+        await cdp.open_(`#/search?q=${encodeURIComponent(query)}&type=local`);
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('#search-results .search-hit')`), { label: `检索 ${query}` });
+        const hits = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit h3')].map(h => h.textContent)`);
+        assert(hits.includes(expect), `检索「${query}」应命中 ${expect}（实际 ${hits.slice(0, 5).join('、')}）`);
+      }
+      const organ = await cdp.evaluate(`document.querySelector('#search-results').textContent`);
+      assertIncludes(organ, '机关名称', '按政府全称检索时应说明机关名称尚未录入');
+    },
+  },
+  {
+    name: 'local/search-same-name',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/search?q=%E5%A4%A9%E6%B2%B3%E5%B8%82&type=local');
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length >= 2`), { label: '天河市两条结果' });
+      const rows = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit')].map(a => ({ name: a.querySelector('h3').textContent, parent: a.querySelector('p').textContent }))`);
+      const hezhou = rows.find(row => row.parent.includes('河州'));
+      const kangzhou = rows.find(row => row.parent.includes('康州'));
+      assert(hezhou, `应有一条归属河州（实际 ${JSON.stringify(rows)}）`);
+      assert(kangzhou, `应有一条归属康州（实际 ${JSON.stringify(rows)}）`);
+      // 同名条目进入后各是各的属地：点河州那条，详情必须写河州
+      const href = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit')]
+        .find(a => a.querySelector('p').textContent.includes('河州')).getAttribute('href')`);
+      await tap(cdp, `#search-results .search-hit[href="${href}"]`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('.local-head h1')?.textContent === '天河市'`), { label: '进入河州的天河市' });
+      assertIncludes(await cdp.evaluate(`document.querySelector('.local-facts').textContent`), '河州', '同名条目应落在自己的属地');
+    },
+  },
+  {
+    name: 'local/mobile-one-level',
+    async run(cdp) {
+      for (const key of ['mate-x7-main', 'pura-80-pro']) {
+        const [w, h] = viewportOf(key);
+        await cdp.viewport(w, h);
+        await cdp.open_('#/local-government');
+        const state = await cdp.evaluate(`window.PORTAL_LOCAL.states.find(s => s.name === '天州')`);
+        const province = state.provinces[0];
+        await cdp.open_(`#/local-government/${state.id}/${province.id}`);
+        const view = await cdp.evaluate(`(() => {
+          const crumb = document.querySelector('.local-crumb');
+          const r = crumb.getBoundingClientRect();
+          return {
+            overflow: document.documentElement.scrollWidth - innerWidth,
+            crumbVisible: r.top >= 0 && r.bottom <= innerHeight,
+            levels: document.querySelectorAll('.local-head h1').length,
+            cities: document.querySelectorAll('.local-city-grid a').length,
+          };
+        })()`);
+        assert(view.overflow <= 1, `${w}px 下不应横向滚动（超出 ${view.overflow}）`);
+        assert(view.crumbVisible, `${w}px 下面包屑应在首屏内`);
+        assertEqual(view.levels, 1, `${w}px 下只应显示当前层级的标题`);
+        assert(view.cities > 0, `${w}px 下应列出该省所属市`);
+      }
     },
   },
 ];

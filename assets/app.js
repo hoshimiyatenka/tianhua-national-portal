@@ -159,13 +159,106 @@
 
   const state = {
     view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
-    parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:''
+    parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:'',
+    localId:'', badLocal:'', localQ:''
   };
   const store = {
     get(k){ try { return localStorage.getItem(k); } catch { return null; } },
     set(k,v){ try { localStorage.setItem(k,v); } catch {} }
   };
   const LAST_DIR = 'tiangong.portal.lastDirectory';
+
+  /* ---------------- 地方政府数据层 ---------------- */
+  // 区划与机关分两层记录：本版源文件只给出区划名称，机关层留空，不代拟全称。
+  let LOCAL = null;
+  let localPromise = null;
+  const localById = new Map();
+  let localStates = [];
+  const CITY_RANK = name => (String(name).endsWith('县') ? '县' : '市');
+
+  function localChain(node){
+    const chain = []; let cur = node; let guard = 0;
+    while (cur && guard++ < 8) { chain.unshift(cur); cur = cur.parent ? localById.get(cur.parent) : null; }
+    return chain;
+  }
+  function localPath(node){ return localChain(node).map(n => n.name).join(' / '); }
+  function localHref(node){
+    if (!node) return '#/local-government';
+    return '#/local-government/' + localChain(node).map(n => encodeURIComponent(n.id)).join('/');
+  }
+  function localOf(id){ return localById.get(id) || null; }
+
+  function indexLocalGovernment(data){
+    localStates = Array.isArray(data.states) ? data.states : [];
+    localById.clear();
+    for (const raw of localStates) {
+      const stateNode = {
+        id: raw.id, name: raw.name, rank: raw.rank || '州', level: 'state',
+        parent: '', note: raw.note || '', seatId: raw.seat ? raw.seat[0] : '', seatName: raw.seat ? raw.seat[1] : '',
+        children: []
+      };
+      localById.set(stateNode.id, stateNode);
+      if (raw.seat) {
+        localById.set(raw.seat[0], {
+          id: raw.seat[0], name: raw.seat[1], rank: '省级市', level: 'city',
+          parent: stateNode.id, note: raw.seat[2] || '', children: [], isSeat: true
+        });
+        stateNode.children.push(raw.seat[0]);
+      }
+      for (const rawProvince of raw.provinces || []) {
+        const province = {
+          id: rawProvince.id, name: rawProvince.name, rank: '省', level: 'province',
+          parent: stateNode.id, note: rawProvince.note || '',
+          seatId: rawProvince.seat ? rawProvince.seat[0] : '', seatName: rawProvince.seat ? rawProvince.seat[1] : '',
+          children: []
+        };
+        localById.set(province.id, province);
+        stateNode.children.push(province.id);
+        if (rawProvince.seat) {
+          localById.set(rawProvince.seat[0], {
+            id: rawProvince.seat[0], name: rawProvince.seat[1], rank: CITY_RANK(rawProvince.seat[1]), level: 'city',
+            parent: province.id, note: '', children: [], isSeat: true
+          });
+          province.children.push(rawProvince.seat[0]);
+        }
+        for (const [id, name] of rawProvince.cities || []) {
+          localById.set(id, { id, name, rank: CITY_RANK(name), level: 'city', parent: province.id, note: '', children: [] });
+          province.children.push(id);
+        }
+      }
+    }
+    for (const node of localById.values()) {
+      node.path = localPath(node);
+      node._search = (node.name + ' ' + node.path).toLowerCase();
+    }
+  }
+
+  function loadLocalGovernment(){
+    if (LOCAL) return Promise.resolve(LOCAL);
+    if (localPromise) return localPromise;
+    localPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/local-government.js';
+      script.async = true;
+      script.onload = () => {
+        const data = window.PORTAL_LOCAL;
+        if (!data || !Array.isArray(data.states) || !data.states.length) { reject(new Error('地方名录为空')); return; }
+        LOCAL = data;
+        indexLocalGovernment(data);
+        resolve(data);
+      };
+      script.onerror = () => reject(new Error('无法载入 assets/local-government.js'));
+      document.head.appendChild(script);
+    });
+    return localPromise;
+  }
+
+  const localTierLabel = node => (node.level === 'state' ? (node.rank === '京' ? '京（州级）' : '州') : node.level === 'province' ? '省' : node.rank);
+  function localParentLabel(node){
+    if (!node.parent) return '直隶中央';
+    const parent = localOf(node.parent);
+    return parent ? parent.name : '';
+  }
 
   /* ---------------- 收藏与最近浏览：只存本机 ---------------- */
   const FAV_KEY = 'tiangong.portal.favorites';
@@ -312,6 +405,10 @@
       return '#/search' + (p.size ? '?' + p.toString() : '');
     }
     if (state.view === 'reading') return state.doc === 'governance' ? '#/governance' : topicHref(state.doc);
+    if (state.view === 'local') {
+      const href = localHref(state.localId ? localOf(state.localId) : null);
+      return state.localQ ? href + '?q=' + encodeURIComponent(state.localQ) : href;
+    }
     let path = (state.org || state.badOrg) ? '/institutions/' + encodeURIComponent(state.org || state.badOrg) : '/institutions';
     const p = new URLSearchParams();
     if (state.q) p.set('q', state.q);
@@ -346,7 +443,7 @@
     const [path, qs] = raw.split('?');
     const seg = path.split('/').filter(Boolean);
     const p = new URLSearchParams(qs || '');
-    const next = { view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'' };
+    const next = { view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', localId:'', badLocal:'' };
     if (seg[0] === 'institutions') {
       next.view = 'directory';
       next.org = seg[1] ? safeDecode(seg[1]) : '';
@@ -357,6 +454,11 @@
       next.parent = p.get('parent') || '';
       next.page = Math.max(1, Number(p.get('page')) || 1);
       next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
+    } else if (seg[0] === 'local-government') {
+      next.view = 'local';
+      // 地址里带全部上级段便于分享时看出归属，解析只认最后一段，前段不符时就地改正
+      next.localId = seg.length > 1 ? safeDecode(seg[seg.length - 1]) : '';
+      next.localQ = p.get('q') || '';
     } else if (seg[0] === 'overview') {
       next.view = 'overview';
     } else if (seg[0] === 'favorites') {
@@ -364,7 +466,7 @@
     } else if (seg[0] === 'search') {
       next.view = 'search';
       next.q = p.get('q') || '';
-      next.searchType = ['all','org','doc'].includes(p.get('type')) ? p.get('type') : 'all';
+      next.searchType = ['all','org','local','doc'].includes(p.get('type')) ? p.get('type') : 'all';
     } else if (seg[0] === 'governance') {
       next.view = 'reading'; next.doc = 'governance';
     } else if (seg[0] === 'topics') {
@@ -433,6 +535,35 @@
     rows.sort((a, b) => (Number(b.scope.includes('名称')) - Number(a.scope.includes('名称'))) || a.d.depth - b.d.depth || (a.d._order || 0) - (b.d._order || 0));
     return { rows, total: rows.length, shown: rows.slice(0, limit) };
   }
+  // 「某某省人民政府」这类全称去掉机关后缀后按区划名匹配；机关名称本身不代拟
+  const ORGAN_SUFFIX = /(人民政府|政府)$/;
+  function searchLocal(toks, limit = 30){
+    if (!LOCAL) return { rows: [], total: 0, shown: [], organ: false };
+    let organ = false;
+    const bare = toks.map(token => {
+      const stripped = token.replace(ORGAN_SUFFIX, '');
+      if (stripped && stripped !== token) { organ = true; return stripped; }
+      return token;
+    });
+    const rows = [];
+    for (const node of localById.values()) {
+      if (!hitAll(node._search, bare)) continue;
+      const scope = [];
+      if (hitAll(node.name.toLowerCase(), bare)) scope.push('名称');
+      else scope.push('归属');
+      rows.push({ node, scope });
+    }
+    const score = node => {
+      const name = node.name.toLowerCase();
+      if (bare.length === 1) {
+        if (name === bare[0]) return 5;
+        if (name.startsWith(bare[0])) return 4;
+      }
+      return 1;
+    };
+    rows.sort((a, b) => score(b.node) - score(a.node) || a.node.path.length - b.node.path.length);
+    return { rows, total: rows.length, shown: rows.slice(0, limit), organ };
+  }
 
   /* ---------------- 查询 ---------------- */
   function matchScore(d, q){
@@ -491,7 +622,7 @@
   <p>查阅机关职责、组织关系和公共事务主管机关。</p>
   <form class="searchbox" data-search-form="home" role="search">${searchIcon}<input type="search" class="query-input" aria-label="全站搜索" placeholder="输入机构名称、职责或专题关键词"><button type="submit" class="primary">搜索</button></form>
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
-  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
+  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
 </div></section>
 <section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
@@ -577,7 +708,7 @@
 </details></aside>
 <section class="b-main" id="directory">
   <nav class="b-breadcrumb" aria-label="面包屑"><a href="#/">国家综合门户</a>　/　机构名录</nav>
-  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自最高机关至内设处室逐一收录。</p></div><a class="text-link" href="#/overview">机构概览 →</a></div>
+  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自最高机关至内设处室逐一收录。</p></div><div class="b-title-actions">${modeSwitch('institutions')}<a class="text-link" href="#/overview">机构概览 →</a></div></div>
   <div class="b-inline-detail" id="inline-detail" hidden></div>
   <div class="b-search"><form class="searchbox" data-search-form="directory" role="search">${searchIcon}<input class="query-input" type="search" aria-label="搜索机构名录" placeholder="搜索机构名称、简称、职责或所属路径"><button type="submit" class="primary">搜索</button></form>
     <div class="b-active-scope" id="active-scope" aria-live="polite"></div></div>
@@ -597,6 +728,160 @@
   <a class="reading-back" href="${esc(returnHref)}">返回机构名录 ${arrow}</a>
 </div></aside></div>`;
   }
+  /* ---------------- 视图：B′ 地方政府 ---------------- */
+  // 中央机构与地方政府共用名录入口，页首切换；中央机构地址不变，旧链接继续可用
+  function modeSwitch(active){
+    const items = [['institutions', '中央机构', dirHref()], ['local', '地方政府', '#/local-government']];
+    return `<nav class="mode-switch" aria-label="名录范围">${items
+      .map(([key, label, href]) => `<a href="${href}"${key === active ? ' aria-current="page"' : ''}>${label}</a>`)
+      .join('')}</nav>`;
+  }
+  function localExcerpt(text, size = 84){
+    const raw = String(text || '').replace(/\s+/g, ' ').trim();
+    if (raw.length <= size) return raw;
+    const head = raw.slice(0, size);
+    const at = Math.max(head.lastIndexOf('。'), head.lastIndexOf('；'), head.lastIndexOf('，'));
+    return (at > 40 ? head.slice(0, at + 1) : head + '…');
+  }
+  function localRowHtml(node, compact){
+    const kids = node.children.length;
+    const tags = [`<span class="tag tag-quiet">${esc(localTierLabel(node))}</span>`];
+    if (node.isSeat) tags.push('<span class="tag">行政中心</span>');
+    if (node.level === 'state' && node.seatName) tags.push(`<span class="tag tag-quiet">州治 ${esc(node.seatName)}</span>`);
+    if (node.level === 'province' && node.seatName) tags.push(`<span class="tag tag-quiet">行政中心 ${esc(node.seatName)}</span>`);
+    // 单条引用（州治、行政中心、上级区划）不显示下辖数，避免与当前页面的下辖混淆
+    const side = compact ? arrow : `${kids ? `${kids} 个下辖` : '无下辖'} ${arrow}`;
+    return `<a class="local-row" href="${localHref(node)}" data-name="${esc(node.name.toLowerCase())}">
+  <span class="local-row-main"><strong>${esc(node.name)}</strong>${tags.join('')}</span>
+  <small>${esc(localExcerpt(node.note))}</small>
+  <span class="local-row-side">${side}</span>
+</a>`;
+  }
+  function localFactsHtml(node){
+    // 州的州治本身也是下辖的一个省级市，省下辖数含行政中心，二者口径要分开写清
+    const under = node.level === 'province' && node.seatId
+      ? node.children.filter(item => item !== node.seatId)
+      : node.children;
+    const underLabel = node.level === 'state' ? '下辖区划' : node.level === 'province' ? '所属市' : '下辖';
+    const rows = [
+      ['正式名称', node.name],
+      ['行政层级', localTierLabel(node)],
+      ['上级区划', localParentLabel(node)],
+      [underLabel, under.length ? `${under.length} 个` : '名录未列'],
+    ];
+    // 州治与省行政中心是源文件单独写明的事实，不与「下辖」混为一谈
+    if (node.level === 'state' && node.seatName) rows.splice(2, 0, ['州治', node.seatName]);
+    if (node.level === 'province' && node.seatName) rows.splice(2, 0, ['行政中心', node.seatName]);
+    return `<dl class="local-facts">${rows
+      .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
+      .join('')}</dl>`;
+  }
+  function localCityGrid(nodes){
+    if (!nodes.length) return '<p class="detail-empty">名录未列下辖单位。</p>';
+    return `<div class="local-city-grid">${nodes
+      .map(node => `<a href="${localHref(node)}" data-name="${esc(node.name.toLowerCase())}">${esc(node.name)}<small>${esc(localTierLabel(node))}</small></a>`)
+      .join('')}</div>`;
+  }
+  function localBodyHtml(node){
+    if (!node) {
+      const states = localStates.map(raw => localOf(raw.id)).filter(Boolean);
+      return `<div class="local-filter">
+  <label for="local-filter-input">按州名筛选</label>
+  <input id="local-filter-input" type="search" data-local-filter value="${esc(state.localQ)}" placeholder="输入州名中的字" autocomplete="off">
+  <span id="local-filter-note" role="status" aria-live="polite"></span>
+</div>
+<div class="local-list" id="local-rows">${states.map(localRowHtml).join('')}</div>`;
+    }
+    if (node.level === 'state') {
+      const seat = node.seatId ? localOf(node.seatId) : null;
+      const provinces = node.children.map(localOf).filter(Boolean);
+      return `${localFactsHtml(node)}
+${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+<h3 class="local-subhead">州治</h3>
+${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记州治。</p>'}
+<h3 class="local-subhead">下辖区划</h3>
+<div class="local-list">${provinces.map(item => localRowHtml(item)).join('') || '<p class="detail-empty">名录未列下辖区划。</p>'}</div>`;
+    }
+    if (node.level === 'province') {
+      const seat = node.seatId ? localOf(node.seatId) : null;
+      const cities = node.children.map(localOf).filter(Boolean).filter(item => item.id !== node.seatId);
+      return `${localFactsHtml(node)}
+${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+<h3 class="local-subhead">行政中心</h3>
+${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记行政中心。</p>'}
+<h3 class="local-subhead">所属市</h3>
+${localCityGrid(cities)}`;
+    }
+    const parent = node.parent ? localOf(node.parent) : null;
+    return `${localFactsHtml(node)}
+${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+<h3 class="local-subhead">上级区划</h3>
+${parent ? `<div class="local-list">${localRowHtml(parent, true)}</div>` : '<p class="detail-empty">直隶中央。</p>'}
+<h3 class="local-subhead">下辖单位</h3>
+<p class="detail-empty">名录未列该级下辖单位。</p>
+<p class="local-organ-note">该级政府机关名称、内设机构与联系方式尚未录入；名录只写到区划名与归属。</p>`;
+  }
+  function localHtml(){
+    const node = state.localId ? localOf(state.localId) : null;
+    const chain = node ? localChain(node) : [];
+    const crumb = [
+      '<a href="#/">国家综合门户</a>',
+      chain.length ? `<a href="#/local-government">地方政府</a>` : '<span aria-current="page">地方政府</span>',
+      ...chain.map((item, index) => (index === chain.length - 1
+        ? `<span aria-current="page">${esc(item.name)}</span>`
+        : `<a href="${localHref(item)}">${esc(item.name)}</a>`)),
+    ].join('<i>/</i>');
+    const missing = state.badLocal
+      ? `<div class="notice" role="status">地址中的区划 ID「${esc(state.badLocal)}」不在当前名录里，可能已改名或合并。<a href="#/local-government">返回各州目录</a></div>`
+      : '';
+    const head = node
+      ? `<div class="local-head"><div class="eyebrow">LOCAL GOVERNMENT</div><h1>${esc(node.name)}</h1><p class="local-category">${esc(localTierLabel(node))}　·　${esc(localPath(node))}</p></div>`
+      : `<div class="local-head"><div class="eyebrow">LOCAL GOVERNMENT</div><h1>地方政府</h1><p class="local-category">按州、省、市逐级查看行政区划与归属。名录只收录源文件写明的名称与上下级。</p></div>`;
+    return `<div class="wrap local-page" id="main">
+  <div class="local-topline"><nav class="local-crumb" aria-label="面包屑">${crumb}</nav>${modeSwitch('local')}</div>
+  ${missing}
+  ${head}
+  ${localBodyHtml(node)}
+  <p class="local-source">区划名称、层级与上下级依据《天华帝国行政区划名录（含辖市）》；职责、内设机构、编制、驻地与地图未录入，也不代拟。</p>
+</div>`;
+  }
+  function applyLocalFilter(){
+    const box = $('#local-rows');
+    if (!box) return;
+    const query = state.localQ.trim().toLowerCase();
+    let shown = 0;
+    for (const row of box.querySelectorAll('.local-row')) {
+      const hit = !query || (row.dataset.name || '').includes(query);
+      row.hidden = !hit;
+      if (hit) shown += 1;
+    }
+    const note = $('#local-filter-note');
+    if (note) note.textContent = query ? `命中 ${shown} 条` : '';
+  }
+  function renderLocal(){
+    const view = $('#view');
+    if (!LOCAL) {
+      view.innerHTML = `<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">LOCAL GOVERNMENT</div><h1>地方政府</h1><p>正在载入行政区划名录……</p></div>`;
+      loadLocalGovernment()
+        .then(() => { if (state.view === 'local') render(); })
+        .catch(() => {
+          if (state.view !== 'local') return;
+          view.innerHTML = `<div class="wrap view-loading" id="main"><div class="eyebrow">LOCAL GOVERNMENT</div><h1>地方名录暂时无法加载</h1><p>请重试。</p><button class="primary" type="button" data-retry-local>重新加载</button></div>`;
+        });
+      return;
+    }
+    if (state.localId && !localOf(state.localId)) { state.badLocal = state.localId; state.localId = ''; }
+    view.innerHTML = localHtml();
+    document.title = (state.localId ? localOf(state.localId).name + ' — ' : '地方政府 — ') + '天华帝国 · 国家综合门户';
+    applyLocalFilter();
+    // 只带末段或上级写错的地址，按实际上级补全，分享出去即可看出归属
+    const node = state.localId ? localOf(state.localId) : null;
+    if (node) {
+      const canonical = buildHash();
+      if (location.hash !== canonical) { try { history.replaceState(history.state, '', canonical); } catch { /* 本地 file:// 下可能禁止改写 */ } }
+    }
+  }
+
   function relatedDocs(d){
     const list = [];
     const all = [{ slug:'governance', title:'国家制度', kind:'国家制度', chapters:DOCS.governance.chapters }, ...DOCS.topics];
@@ -811,7 +1096,7 @@ ${doc.chapters.map(chapterHtml).join('')}
 
   /* ---------------- 视图：检索 ---------------- */
   function searchHtml(){
-    const tabs = [['all','全部'],['org','机构'],['doc','制度与专题']]
+    const tabs = [['all','全部'],['org','机构'],['local','地方'],['doc','制度与专题']]
       .map(([v,t]) => `<button type="button" data-search-type="${v}" aria-pressed="false">${t}</button>`).join('');
     return `<div class="wrap search-page" id="main">
   <div class="search-head">
@@ -839,11 +1124,16 @@ ${doc.chapters.map(chapterHtml).join('')}
 </div>`;
       return;
     }
-    const docs = state.searchType === 'org' ? [] : searchDocs(toks);
-    const orgs = state.searchType === 'doc' ? { rows: [], total: 0, shown: [] } : searchOrgs(toks, 40);
-    const total = docs.length + orgs.total;
+    if (state.searchType === 'local' && !LOCAL) {
+      box.innerHTML = '<p class="search-loading">正在载入地方名录……</p>';
+      return;
+    }
+    const docs = state.searchType === 'org' || state.searchType === 'local' ? [] : searchDocs(toks);
+    const orgs = state.searchType === 'doc' || state.searchType === 'local' ? { rows: [], total: 0, shown: [] } : searchOrgs(toks, 40);
+    const locals = state.searchType === 'org' || state.searchType === 'doc' ? { rows: [], total: 0, shown: [], organ: false } : searchLocal(toks);
+    const total = docs.length + orgs.total + locals.total;
     if (scope) {
-      const typeLabel = { all:'全部结果', org:'仅机构', doc:'仅制度与专题' }[state.searchType];
+      const typeLabel = { all:'全部结果', org:'仅机构', local:'仅地方', doc:'仅制度与专题' }[state.searchType];
       scope.innerHTML = `<span>关键词</span><span class="tag">${esc(state.q)}</span><span class="tag tag-quiet">${esc(typeLabel)}</span><button type="button" data-reset-search>清除 ×</button>`;
     }
     if (!total) {
@@ -865,9 +1155,25 @@ ${doc.chapters.map(chapterHtml).join('')}
   <p>${mark(doc.lead || doc.subtitle, toks)}</p>
   <small>${esc(doc.subtitle)}<span class="hit-scope">匹配于${esc(where)}</span></small>
 </a>`).join('');
+    const localHits = locals.shown.map(({ node, scope: where }) => {
+      const parents = localChain(node).slice(0, -1).map(x => x.name).join(' / ') || '直隶中央';
+      return `<a class="search-hit" href="${localHref(node)}">
+  <span class="hit-kind">地方</span>
+  <h3>${mark(node.name, toks)}</h3>
+  <p>${esc(parents)}</p>
+  <small>行政区划 · ${esc(localTierLabel(node))} · ${mark(node.path, toks)}<span class="hit-scope">匹配于${esc(where.join('、'))}</span></small>
+</a>`;
+    }).join('');
+    const localMore = locals.total > locals.shown.length
+      ? `<p class="search-more">共 ${locals.total.toLocaleString('zh-CN')} 条地方区划命中，已列前 ${locals.shown.length} 条；缩小关键词可看到其余条目。</p>`
+      : '';
+    const organNote = locals.organ
+      ? '<p class="search-more">按机关全称检索时，先剥掉「人民政府」「政府」再按行政区划名匹配。该级政府机关名称与内设机构尚未录入，结果只显示区划与归属。</p>'
+      : '';
     const more = orgs.total > orgs.shown.length
       ? `<p class="search-more"><a class="text-link" href="#/institutions?q=${encodeURIComponent(state.q)}">在机构名录中查看其余 ${orgs.total - orgs.shown.length} 条 ${arrow}</a></p>` : '';
-    box.innerHTML = `<div class="result-line"><span>共 <strong>${total.toLocaleString('zh-CN')}</strong> 条结果　/　机构 ${orgs.total.toLocaleString('zh-CN')} · 制度与专题 ${docs.length}</span><span class="search-note">结果同时包含这些词</span></div>
+    box.innerHTML = `<div class="result-line"><span>共 <strong>${total.toLocaleString('zh-CN')}</strong> 条结果　/　机构 ${orgs.total.toLocaleString('zh-CN')} · 地方 ${locals.total.toLocaleString('zh-CN')} · 制度与专题 ${docs.length}</span><span class="search-note">结果同时包含这些词</span></div>
+${localHits || organNote ? `<div class="search-group"><div class="search-group-head">行政区划</div>${organNote}${localHits}${localMore}</div>` : ''}
 ${docHits ? `<div class="search-group"><div class="search-group-head">制度与专题</div>${docHits}</div>` : ''}
 ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</div>${orgHits}${more}</div>` : ''}`;
   }
@@ -875,6 +1181,12 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     const view = $('#view');
     view.innerHTML = searchHtml();
     document.title = '检索 — 天华帝国 · 国家综合门户';
+    // 地方名录与本页同站按需加载：只在结果需要时取，取到后就地补一次结果
+    if ((state.searchType === 'all' || state.searchType === 'local') && !LOCAL) {
+      loadLocalGovernment()
+        .then(() => { if (state.view === 'search') updateSearchResults(); })
+        .catch(() => { /* 地方名录不可用时其余结果照常显示 */ });
+    }
     if (!DIR) {
       const box = $('#search-results');
       if (box) box.innerHTML = '<p class="search-loading">正在载入机构目录……</p>';
@@ -1027,9 +1339,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function render(){
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -1060,6 +1372,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       if (toc instanceof HTMLDetailsElement) toc.open = doc.chapters.length <= 1 || !matchMedia('(max-width:720px)').matches;
     } else if (state.view === 'search') {
       renderSearch();
+    } else if (state.view === 'local') {
+      renderLocal();
     } else if (state.view === 'overview') {
       renderOverview();
     } else if (state.view === 'favorites') {
@@ -1241,6 +1555,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retry) { dirPromise = null; render(); return; }
     const retryOv = e.target.closest('[data-retry-overview]');
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
+    const retryLocal = e.target.closest('[data-retry-local]');
+    if (retryLocal) { localPromise = null; LOCAL = null; render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.drop) {
@@ -1304,6 +1620,13 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     state.q = value; state.page = 1; updateDirectory(false, true);
   });
   document.addEventListener('input', e => {
+    // 地方名录只筛当前这一层的名称，不发请求、不写地址
+    if (e.target.matches('[data-local-filter]')) {
+      state.localQ = e.target.value;
+      applyLocalFilter();
+      syncUrl(false);
+      return;
+    }
     if (!e.target.matches('.query-input')) return;
     const hint = e.target.closest('.searchbox')?.parentElement?.querySelector('[data-form-hint]');
     if (hint) hint.hidden = true;
