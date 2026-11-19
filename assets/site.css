@@ -296,6 +296,12 @@ button,a { min-height:0; }
 .fav-actions .intro-note { margin:0; }
 .fav-empty { padding:22px 0 6px; }
 
+/* ---------- 详情的返回条与焦点 ---------- */
+/* 721–960px 详情落在列表下方，顶部给一次返回；标题被程序聚焦时给可见环 */
+.detail-back-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; margin-bottom:14px; border-bottom:1px solid var(--line); font-size:9px; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase; }
+.inline-close { border:1px solid var(--line); background:var(--soft); color:var(--action); font-size:11px; padding:7px 11px; min-height:34px; }
+.detail-body h2[tabindex="-1"]:focus, .b-inline-detail h2[tabindex="-1"]:focus { outline:2px solid var(--action); outline-offset:5px; }
+
 /* ---------- 响应式 ---------- */
 @media(max-width:1150px){
   .masthead .wrap { gap:22px; }
@@ -310,6 +316,10 @@ button,a { min-height:0; }
 @media(max-width:960px){
   .layout-b .masthead .wrap { width:calc(100% - 40px); }
   .b-workspace { grid-template-columns:215px minmax(0,1fr); }
+  /* 中间档详情在列表下方；失效地址的提示改在列表之前出现，否则看不见 */
+  .b-inline-detail:not([hidden]) { display:block; border:1px solid var(--line); background:var(--surface); padding:18px; margin:0 0 18px; }
+  .b-inline-detail .detail-body { padding:0; }
+  .b-inline-detail h2 { font-size:22px; margin:14px 0 18px; line-height:1.65; }
   .b-inspector { grid-column:1/-1; border-left:0; border-top:1px solid var(--line); padding:28px; }
   .b-inspector .detail-body { max-width:760px; }
   .inspector-sticky { position:static; max-height:none; overflow:visible; }

@@ -184,8 +184,12 @@
     writeStored(RECENT_KEY, recent);
     renderFavorites();
   }
-  const scrollMemo = new Map();
+  const scrollMemo = new Map();   // 按历史条目标识存位置，同一地址访问两次各存各的
   let restoring = false;
+  let entrySeq = 0;
+  let listOrigin = null;          // 从列表进入详情时的来路：地址、机构、行偏移
+  let pendingFocus = null;        // 路由恢复之后要落焦点的目标
+  const newEntryKey = () => 'e' + (++entrySeq);
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   let OV = null;
   let ovPromise = null;
@@ -287,13 +291,15 @@
     const h = buildHash();
     const url = location.pathname + location.search + h;
     try {
+      const here = positionOf();
+      const current = history.state || {};
+      const key = current.key || newEntryKey();
+      scrollMemo.set(key, here);
       if (push) {
-        const from = scrollMemo.get(location.hash) || positionOf();
-        history.replaceState({ scroll: from.scroll, anchor: from.anchor, offset: from.offset }, '', location.href);
-        history.pushState({ scroll: 0, anchor: '', offset: 0 }, '', url);
+        history.replaceState({ ...current, scroll: here.scroll, anchor: here.anchor, offset: here.offset, key }, '', location.href);
+        history.pushState({ scroll: 0, anchor: '', offset: 0, key: newEntryKey() }, '', url);
       } else {
-        const here = scrollMemo.get(location.hash) || positionOf();
-        history.replaceState({ scroll: window.scrollY, anchor: here.anchor, offset: here.offset }, '', url);
+        history.replaceState({ ...current, scroll: here.scroll, anchor: here.anchor, offset: here.offset, key }, '', url);
       }
     } catch { /* 本地 file:// 下部分浏览器禁止改写历史，页面功能不受影响 */ }
     if (state.view === 'directory') store.set(LAST_DIR, h);
@@ -329,7 +335,13 @@
       if (slug && DOCS.topics.some(t => t.slug === slug)) { next.view = 'reading'; next.doc = slug; }
       else { next.view = 'topics'; if (slug) next.missing = 'topic'; }
     }
-    if (next.view === 'directory') detailOpen = Boolean(next.org);
+    if (next.view === 'directory') {
+      detailOpen = Boolean(next.org);
+      // 回到列表本身即视为来路已消费，避免上一次查阅留下的起点跨页面生效
+      if (!next.org) listOrigin = null;
+    } else {
+      listOrigin = null;
+    }
     Object.assign(state, next);
   }
 
@@ -545,9 +557,9 @@
     }
     return list.slice(0, 4);
   }
-  function detailHtml(d){
+  function detailHtml(d, scope = 'aside'){
     if (!d) return state.badOrg
-      ? `<div class="empty"><h3>未找到该机构</h3><p>地址中的机构 ID「${esc(state.badOrg)}」不在当前目录里，可能已改名、改隶或合并。可从名录重新查找，或改用机构名称检索。</p><button type="button" data-clear-org>返回机构名录</button><p class="detail-empty"><a class="text-link" href="#/search?q=${encodeURIComponent(state.badOrg)}">在全站检索中查找 ${arrow}</a></p></div>`
+      ? `<div class="empty"><h3 id="detail-missing-${scope}" tabindex="-1">未找到该机构</h3><p>地址中的机构 ID「${esc(state.badOrg)}」不在当前目录里，可能已改名、改隶或合并。可从名录重新查找，或改用机构名称检索。</p><button type="button" data-clear-org>返回机构名录</button><p class="detail-empty"><a class="text-link" href="#/search?q=${encodeURIComponent(state.badOrg)}">在全站检索中查找 ${arrow}</a></p></div>`
       : `<div class="empty"><h3>请选择机构</h3><p>更换搜索条件后，在结果中选择机构查阅详情。</p></div>`;
     const kids = childrenOf(d.id);
     const relations = d.relations || [];
@@ -567,7 +579,7 @@
     const favOn = isFavorite(d.id);
     return `<div class="eyebrow">机构概况</div>
 ${crumb}
-<h2>${esc(d.name)}</h2>
+<h2 id="detail-title-${scope}" tabindex="-1">${esc(d.name)}</h2>
 <div class="detail-actions"><button type="button" class="fav-toggle" data-fav="${esc(d.id)}" aria-pressed="${favOn}">${starSvg(favOn)}${favOn ? '已收藏' : '收藏此机构'}</button><a class="text-link" href="#/favorites">收藏与最近 ${arrow}</a></div>
 <div class="detail-meta">${meta.join('<br>')}</div>
 <dl class="detail-fields">${fields.map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
@@ -588,18 +600,32 @@ ${d.parent ? `<button type="button" class="parent-link" data-org="${d.parent}">�
 ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-child" href="${doc.slug === 'governance' ? '#/governance' : topicHref(doc.slug)}">${esc(doc.title)}　<small>${esc(doc.kind)}</small> →</a>`).join('')}` : ''}`;
   }
   function updateDetail(){
-    const html = detailHtml(org(state.org));
+    const d = org(state.org);
+    const width = innerWidth;
+    const slim = width <= 720;
+    const stacked = width > 720 && width <= 960;
+    const hasDetail = Boolean((state.org && detailOpen) || state.badOrg);
+    // 失效地址在窄屏和中间档都放到列表之前：那里是唯一能立刻看见的位置
+    const inlineForError = Boolean(state.badOrg) && width <= 960;
+    const showInline = hasDetail && (slim || inlineForError);
     const box = $('#detail-content');
     const inline = $('#inline-detail');
-    const narrow = matchMedia('(max-width:720px)').matches;
-    if (box) box.innerHTML = html;
+    if (box) {
+      const bar = stacked && state.org && detailOpen
+        ? '<div class="detail-back-bar"><span>机构详情 / DETAIL</span><button type="button" class="inline-close" data-clear-org>返回列表 ×</button></div>'
+        : '';
+      box.innerHTML = bar + detailHtml(d, 'aside');
+      box.setAttribute('aria-live', showInline ? 'off' : 'polite');
+    }
     if (inline) {
-      if (narrow && state.org && detailOpen) {
-        inline.innerHTML = `<div class="inline-detail-bar"><span class="eyebrow">当前机构</span><button type="button" class="inline-close" data-clear-org>返回列表 ×</button></div>${html}`;
+      if (showInline) {
+        inline.innerHTML = `<div class="inline-detail-bar"><span class="eyebrow">当前机构</span><button type="button" class="inline-close" data-clear-org>${state.badOrg ? '返回机构名录' : '返回列表 ×'}</button></div>${detailHtml(d, 'inline')}`;
         inline.hidden = false;
+        inline.setAttribute('aria-live', 'polite');
       } else {
         inline.hidden = true;
         inline.innerHTML = '';
+        inline.setAttribute('aria-live', 'off');
       }
     }
     $$('#org-list .org-row').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.org === state.org)));
@@ -961,7 +987,11 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function applyRoute(navState){
     const fromState = navState || history.state || null;
-    const fromMemo = scrollMemo.get(location.hash || '#/') || null;
+    const memoKey = fromState?.key || '';
+    const memoByKey = memoKey ? scrollMemo.get(memoKey) || null : null;
+    const memoByHash = scrollMemo.get(location.hash || '#/') || null;
+    // 条目标识记的是位置，章节锚点写在地址键上；两处互补，优先取带锚点的那份
+    const fromMemo = [memoByKey, memoByHash].find(m => m && m.anchor) || memoByKey || memoByHash;
     const saved = fromState && fromState.anchor
       ? fromState
       : (fromMemo && fromMemo.anchor ? fromMemo : (fromState || fromMemo));
@@ -978,17 +1008,115 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       requestAnimationFrame(() => {
         const y = restorePosition(saved);
         window.scrollTo({ top:y, behavior:'auto' });
+        // 直接打开某个机构地址（不是从列表点进来）时，把详情标题带到视野，但不抢焦点
+        if (!fromState && state.view === 'directory' && state.org && detailOpen && !pendingFocus) revealDetailTitle(false);
         html.style.overflowAnchor = anchor;
         html.style.scrollBehavior = behavior;
         restoring = false;
-        try { history.replaceState({ scroll:y, anchor: saved?.anchor || '', offset: saved?.offset || 0 }, '', location.href); } catch {}
+        if (pendingFocus) { const target = pendingFocus; pendingFocus = null; focusTarget(target); }
+        try { history.replaceState({ scroll:y, anchor: saved?.anchor || '', offset: saved?.offset || 0, key: history.state?.key || newEntryKey() }, '', location.href); } catch {}
       });
     });
   }
 
+  /* ---------------- 详情：可见区域、焦点与返回 ---------------- */
+  // 三种档位各有自己的详情容器：≤720 用内联区，721–960 用列表下方的详情，≥961 用右栏。
+  // 判定以实际可见为准，不能只看节点是否存在——中间档的内联节点存在但隐藏。
+  function isShown(el){
+    if (!el || el.hidden) return false;
+    const style = getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden' && el.getClientRects().length > 0;
+  }
+  function visibleDetail(){
+    for (const id of ['#inline-detail', '#inspector']) {
+      const el = $(id);
+      if (isShown(el)) return el;
+    }
+    return null;
+  }
+  function focusTarget(target){
+    if (target && target.startsWith('org:')) {
+      const id = CSS.escape(target.slice(4));
+      const row = document.querySelector(`#org-list .org-row[data-org="${id}"]`);
+      if (row) { row.focus({ preventScroll: true }); return; }
+    }
+    const host = visibleDetail();
+    const title = host ? host.querySelector('h2, h3') : null;
+    if (title) { title.focus({ preventScroll: true }); return; }
+    $('#directory .query-input')?.focus({ preventScroll: true });
+  }
+  function detailTitle(){
+    const host = visibleDetail();
+    return host ? host.querySelector('h2') : null;
+  }
+  function revealDetailTitle(focus){
+    const host = visibleDetail();
+    if (!host) return;
+    const title = host.querySelector('h2');
+    // 滚到返回条而不是标题本身：让「返回列表」留在视野顶端，标题紧跟其下
+    const bar = host.querySelector('.inline-detail-bar, .detail-back-bar');
+    const anchorEl = bar || title;
+    if (!anchorEl) return;
+    // 全局开了平滑滚动，跨档重排时会把位置甩开，这里临时改回即时滚动
+    const html = document.documentElement;
+    const behavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    anchorEl.scrollIntoView({ block: 'start' });
+    html.style.scrollBehavior = behavior;
+    if (focus && title) title.focus({ preventScroll: true });
+  }
+  // 折叠或分屏改变档位后，原焦点控件可能已不可见，交给当前可见的标题
+  function moveFocusIfLost(){
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !active.getClientRects().length;
+    if (!lost) return;
+    const title = detailTitle();
+    if (title) title.focus({ preventScroll: true });
+  }
+  // 列表地址去掉机构段：返回列表要回到筛选结果本身，而不是停在某个机构上
+  function listHash(){
+    const p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    if (state.branch !== 'all') p.set('branch', state.branch);
+    if (state.sector !== '全部领域') p.set('sector', state.sector);
+    if (state.level !== 'all') p.set('level', state.level);
+    if (state.parent) p.set('parent', state.parent);
+    if (state.page > 1) p.set('page', String(state.page));
+    if (state.size !== 25) p.set('size', String(state.size));
+    return '#/institutions' + (p.size ? '?' + p.toString() : '');
+  }
+  function recordOrigin(orgId){
+    if (listOrigin || state.view !== 'directory') return;
+    const here = positionOf();
+    listOrigin = {
+      hash: listHash(),
+      org: orgId,
+      scroll: here.scroll,
+      anchor: here.anchor || 'org:' + orgId,
+      offset: here.offset,
+    };
+  }
+  function backToList(){
+    const origin = listOrigin;
+    listOrigin = null;
+    detailOpen = false;
+    state.org = ''; state.badOrg = ''; state.missing = '';
+    if (origin && origin.hash.startsWith('#/institutions')) {
+      pendingFocus = 'org:' + origin.org;
+      try {
+        history.pushState({ scroll: origin.scroll || 0, anchor: origin.anchor, offset: origin.offset, key: newEntryKey() }, '', origin.hash);
+      } catch { location.hash = origin.hash; return; }
+      applyRoute(history.state);
+      return;
+    }
+    updateDetail();
+    syncUrl(true);
+  }
+
   /* ---------------- 交互 ---------------- */
-  function selectOrg(id, scroll){
+  function selectOrg(id, scroll, { fromRow = false } = {}){
     if (!org(id)) return;
+    if (fromRow) recordOrigin(id);
     state.org = id;
     state.badOrg = '';
     state.missing = '';
@@ -996,10 +1124,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (state.view === 'directory') revealInTree(id);
     updateDetail();
     syncUrl(true);
-    if (scroll && matchMedia('(max-width:960px)').matches) {
-      const target = $('#inline-detail') || $('#inspector');
-      if (target) target.scrollIntoView({ behavior:'auto', block:'start' });
-    }
+    // ≤960px 详情在列表之外，打开后把标题带进视野并取得焦点；≥961px 右侧并列，列表不动
+    if (scroll && innerWidth <= 960) revealDetailTitle(true);
   }
   function reset(){
     Object.assign(state, { branch:'all', sector:'全部领域', level:'all', q:'', page:1, parent:'', badOrg:'', missing:'' });
@@ -1038,8 +1164,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       return;
     }
     if (btn.hasAttribute('data-locate')) { if (state.org) revealInTree(state.org); return; }
-    if (btn.hasAttribute('data-clear-org')) { detailOpen = false; state.org = ''; state.badOrg = ''; state.missing = ''; updateDetail(); syncUrl(true); return; }
-    if (btn.dataset.org) { selectOrg(btn.dataset.org, true); return; }
+    if (btn.hasAttribute('data-clear-org')) { backToList(); return; }
+    if (btn.dataset.org) { selectOrg(btn.dataset.org, true, { fromRow: btn.classList.contains('org-row') }); return; }
     if (btn.dataset.branch) { state.branch = btn.dataset.branch; state.parent=''; state.sector='全部领域'; state.level='all'; state.page=1; state.badOrg=''; state.missing=''; updateDirectory(false, true); return; }
     if (btn.dataset.treeParent) {
       const d = org(btn.dataset.treeParent);
@@ -1091,6 +1217,14 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (tree) tree.open = !ev.matches;
     if (filter) filter.open = !ev.matches;
     updateDetail();
+    if (detailOpen && state.org) revealDetailTitle(false); else moveFocusIfLost();
+  });
+  // 折叠与分屏会跨过 960px：详情从右栏换到列表下方，再折回时又换回右栏
+  const mqWide = matchMedia('(max-width:960px)');
+  mqWide.addEventListener('change', () => {
+    if (state.view !== 'directory') return;
+    updateDetail();
+    if (detailOpen && state.org) revealDetailTitle(false); else moveFocusIfLost();
   });
   let routeTick = 0;
   let navState = null;
@@ -1119,8 +1253,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (scrollTick) return;
     scrollTick = requestAnimationFrame(() => {
       scrollTick = 0;
-      const known = scrollMemo.get(location.hash || '#/');
-      scrollMemo.set(location.hash || '#/', { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
+      const key = history.state?.key || location.hash || '#/';
+      const known = scrollMemo.get(key);
+      scrollMemo.set(key, { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
     });
   }, { passive:true });
   $$('[data-theme-button]').forEach(b => b.addEventListener('keydown', ev => { /* 原生 button 已支持键盘 */ void ev; }));
