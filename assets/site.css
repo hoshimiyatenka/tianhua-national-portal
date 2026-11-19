@@ -457,3 +457,59 @@ button,a { min-height:0; }
   .tree-caret, .tree-children .tree-head .tree-caret { width:44px; min-width:44px; flex:0 0 44px; height:44px; }
   .tree-name, .tree-children .tree-head .tree-name { display:flex; align-items:center; min-height:44px; padding:6px 3px; }
 }
+
+/* ---------- 地方政府名录 ---------- */
+/* 中央机构与地方政府共用一个入口，页首切换；两者共用同一套排版与色相。 */
+/* 入口切换放进标题行右侧：名录页面的纵向排布不因新增入口而改变 */
+.b-title-actions { display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+@media(max-width:960px){ .b-title-actions { align-items:flex-start; } }
+.mode-switch { display:flex; gap:4px; flex-wrap:wrap; }
+.mode-switch a { display:inline-flex; align-items:center; min-height:34px; padding:6px 13px; font-size:12px; color:var(--muted); border:1px solid var(--line); border-radius:3px; }
+.mode-switch a[aria-current="page"] { background:var(--soft); border-color:var(--action); color:var(--action); font-weight:600; }
+.mode-switch a:hover:not([aria-current="page"]) { color:var(--action); border-color:var(--accent); }
+.local-topline { display:flex; justify-content:space-between; align-items:center; gap:12px 18px; flex-wrap:wrap; margin:0 0 18px; }
+.local-page { padding:36px 0 56px; }
+.local-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:11px; color:var(--muted); }
+.local-crumb a { color:var(--muted); }
+.local-crumb a:hover { color:var(--action); }
+.local-crumb i { font-style:normal; opacity:.5; }
+.local-crumb span[aria-current="page"] { color:var(--ink); }
+.local-head { margin:18px 0 24px; }
+.local-head h1 { font-size:34px; margin:10px 0 8px; letter-spacing:1px; }
+.local-category { font-size:12px; color:var(--muted); margin:0; line-height:1.9; }
+.local-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(148px,1fr)); gap:14px 18px; border-top:2px solid var(--brand); border-bottom:1px solid var(--line); padding:16px 0; margin:0 0 22px; }
+.local-facts div { display:block; min-width:0; padding:0; border:0; font-size:inherit; }
+.local-facts dt { font-size:10px; color:var(--muted); letter-spacing:.4px; }
+.local-facts dd { margin:4px 0 0; font-size:13px; overflow-wrap:anywhere; }
+.local-note { font-size:13px; color:var(--muted); line-height:1.95; border-left:2px solid var(--accent); padding-left:14px; margin:0 0 24px; }
+.local-subhead { font-size:12px; margin:26px 0 10px; color:var(--muted); font-weight:600; letter-spacing:1px; }
+.local-list { border-top:1px solid var(--line); }
+.local-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 18px; padding:15px 4px; border-bottom:1px solid var(--line); align-items:center; }
+.local-row[hidden] { display:none; }
+.local-row-main { display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; }
+.local-row-main strong { font-size:15px; font-weight:500; }
+.local-row small { grid-column:1/2; font-size:11px; color:var(--muted); line-height:1.8; overflow-wrap:anywhere; }
+.local-row-side { grid-column:2/3; grid-row:1/3; display:inline-flex; align-items:center; gap:6px; font-size:11px; color:var(--action); white-space:nowrap; }
+.local-row:hover .local-row-main strong { color:var(--action); }
+.local-city-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(156px,1fr)); border-top:1px solid var(--line); }
+.local-city-grid a { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 6px; border-bottom:1px solid var(--line); font-size:13px; }
+.local-city-grid a:hover { color:var(--action); }
+.local-city-grid small { font-size:10px; color:var(--muted); }
+.local-filter { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 16px; font-size:11px; color:var(--muted); }
+.local-filter input { flex:1 1 220px; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:12px; }
+.local-filter span { color:var(--action); }
+.local-organ-note, .local-source { font-size:11px; color:var(--muted); line-height:1.9; }
+.local-organ-note { margin:14px 0 0; }
+.local-source { margin-top:32px; border-top:1px solid var(--line); padding-top:14px; }
+@media(max-width:720px){
+  .mode-switch a { padding:9px 13px; font-size:11px; min-height:44px; }
+  .b-topline, .local-topline { margin-bottom:14px; }
+  .local-page { padding:24px 0 40px; }
+  .local-head h1 { font-size:26px; }
+  .local-facts { grid-template-columns:1fr 1fr; }
+  /* 手机一次只显示当前层级：行内信息改为上下排，名称不被挤窄 */
+  .local-row { grid-template-columns:minmax(0,1fr); }
+  .local-row-side { grid-column:1/2; grid-row:auto; justify-self:end; }
+  .local-city-grid { grid-template-columns:1fr 1fr; }
+  .local-city-grid a { font-size:12px; }
+}

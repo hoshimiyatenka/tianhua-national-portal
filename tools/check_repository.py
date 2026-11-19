@@ -110,6 +110,73 @@ def check_records(directory, curated):
     print(f"Institutions: passed ({len(directory)} total, {len(curated)} curated, branches {dict(Counter(r['branch'] for r in directory))})")
 
 
+def check_local_government(data):
+    """地方政府名录：区划层级、ID 唯一与计数自洽。
+
+    本版只有区划层；机关层为空是既定事实，不在这里补造。
+    """
+    require(isinstance(data, dict) and isinstance(data.get("states"), list) and data["states"], "Local directory is empty")
+    source = data.get("source") or {}
+    require(source.get("name") and source.get("digest"), "Local directory is missing its source record")
+
+    seen = set()
+
+    def claim(value, where):
+        require(isinstance(value, str) and value.strip(), f"Missing local ID: {where}")
+        require(value not in seen, f"Duplicate local ID: {value}")
+        seen.add(value)
+
+    states = data["states"]
+    provinces = 0
+    cities = 0
+    counties = 0
+    for state in states:
+        for key in ("id", "name", "rank", "note"):
+            require(isinstance(state.get(key), str) and state[key].strip(), f"Missing state field {key}: {state.get('name')}")
+        require(state["rank"] in {"京", "州"}, f"Unknown state rank: {state['id']}")
+        claim(state["id"], state["name"])
+        seat = state.get("seat")
+        if seat is not None:
+            require(isinstance(seat, list) and len(seat) >= 2, f"Invalid state seat: {state['id']}")
+            claim(seat[0], state["name"])
+            cities += 1
+        require(isinstance(state.get("provinces"), list), f"Missing province list: {state['id']}")
+        for province in state["provinces"]:
+            for key in ("id", "name", "note"):
+                require(isinstance(province.get(key), str) and province[key].strip(), f"Missing province field {key}: {state['name']}")
+            require(province["name"].endswith("省"), f"Province name must end with 省: {province['name']}")
+            claim(province["id"], province["name"])
+            provinces += 1
+            seat = province.get("seat")
+            require(isinstance(seat, list) and len(seat) == 2, f"Invalid province seat: {province['name']}")
+            require(seat[1].endswith(("市", "县")), f"Province seat must be a city or county: {seat[1]}")
+            claim(seat[0], province["name"])
+            cities += 1
+            require(isinstance(province.get("cities"), list) and province["cities"], f"Empty city list: {province['name']}")
+            for city in province["cities"]:
+                require(isinstance(city, list) and len(city) == 2, f"Invalid city record: {province['name']}")
+                require(city[1].endswith(("市", "县")), f"City name must end with 市 or 县: {city[1]}")
+                claim(city[0], city[1])
+                cities += 1
+                if city[1].endswith("县"):
+                    counties += 1
+            counties += 1 if seat[1].endswith("县") else 0
+
+    capital = [state for state in states if state["name"] == "天京"]
+    require(len(capital) == 1, "The capital entry must exist exactly once")
+    require(not capital[0].get("provinces") and not capital[0].get("seat"), "The capital must not carry provinces or a state seat")
+
+    counts = source.get("counts") or {}
+    require(counts.get("states") == len(states), f"State count mismatch: {counts.get('states')} vs {len(states)}")
+    require(counts.get("provinces") == provinces, f"Province count mismatch: {counts.get('provinces')} vs {provinces}")
+    require(counts.get("cities") == cities, f"City count mismatch: {counts.get('cities')} vs {cities}")
+    require(counts.get("counties") == counties, f"County count mismatch: {counts.get('counties')} vs {counties}")
+    print(
+        f"Local government: passed ({len(states)} states, {provinces} provinces, {cities} cities "
+        f"including {counties} counties)"
+    )
+
+
 class Resources(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -148,13 +215,16 @@ def reproduce():
         "tools/build_directory.py",
         "tools/build_presentation.py",
         "tools/build_content.py",
+        "tools/build_local_government.py",
         "data/presentation.json",
         "data/import-profiles.json",
         "data/curated.json",
+        "data/local-government-aliases.json",
         "data/content/documents.json",
         "data/content/review.json",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
         "设计稿/源文件/天华帝国党政议机构名录.docx",
+        "设计稿/源文件/天华帝国行政区划名录（含辖市）.docx",
     ]
     relative_sources.extend(
         sorted(str(path.relative_to(ROOT)) for path in (ROOT / "data" / "content" / "chapters").glob("*.json"))
@@ -169,7 +239,8 @@ def reproduce():
         run([sys.executable, str(temporary / "tools/build_directory.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_presentation.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_content.py")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js"):
+        run([sys.executable, str(temporary / "tools/build_local_government.py")], cwd=temporary)
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js", "assets/local-government.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")
@@ -205,6 +276,7 @@ def main():
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"])
     print("Import rules: passed (unittest discover)")
     check_records(assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY"), assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
+    check_local_government(assignment(ROOT / "assets/local-government.js", "PORTAL_LOCAL"))
     print(run([node, str(ROOT / "tools/check_assets.mjs")]).strip())
     reproduce()
     print("Repository checks: all passed; browser UI checks remain a manual responsibility.")
