@@ -16,6 +16,7 @@ button,a { min-height:0; }
   outline:2px solid var(--action);
   outline-offset:2px;
 }
+#view .searchbox input:focus-visible { outline:none; }
 #view :is(.branch-card, .info-row, .topic-item, .picked-item, .org-row):focus-visible {
   outline:2px solid var(--action);
   outline-offset:-2px;
