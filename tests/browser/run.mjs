@@ -17,8 +17,11 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEVICES } from './devices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DEVICE = Object.fromEntries(DEVICES.map(device => [device.key, device]));
+const viewportOf = key => DEVICE[key].viewport;
 const ROOT = path.resolve(HERE, '../..');
 const ARTIFACTS = path.join(HERE, 'artifacts');
 const HTTP_PORT = Number(process.env.PORTAL_TEST_PORT || 8140 + Math.floor(Math.random() * 40));
@@ -645,6 +648,96 @@ const cases = [
         assert(names.includes('教育部'), '本次会话内仍应列出收藏');
       } finally {
         await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      }
+    },
+  },
+  {
+    name: 'layout/detail-title-visible',
+    async run(cdp) {
+      const [w, h] = viewportOf('mate-x7-main');
+      await cdp.viewport(w, h);
+      await cdp.open_('#/institutions');
+      const id = await cdp.evaluate(`document.querySelector('#org-list .org-row').dataset.org`);
+      await cdp.click(`#org-list .org-row[data-org="${id}"]`);
+      await waitFor(() => cdp.evaluate(`(() => {
+        const title = document.querySelector('#inspector h2');
+        if (!title) return false;
+        const r = title.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      })()`), { label: '中间档详情标题进入视口' });
+      assertIncludes(await cdp.evaluate(`document.activeElement.tagName`), 'H2', '中间档打开详情后焦点应落在机构标题');
+      assert(await cdp.evaluate(`!!document.querySelector('#inspector .detail-back-bar [data-clear-org]')`), '中间档详情顶部应提供返回列表');
+    },
+  },
+  {
+    name: 'layout/back-to-list-row',
+    async run(cdp) {
+      const [w, h] = viewportOf('pura-80-pro');
+      await cdp.viewport(w, h);
+      await cdp.open_('#/institutions?q=%E7%BB%BC%E5%90%88%E5%A4%84&page=2');
+      const id = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('#org-list .org-row')];
+        const row = rows[4] || rows[0];
+        row.scrollIntoView({ block: 'center' });
+        return row.dataset.org;
+      })()`);
+      await sleep(220);
+      const before = await cdp.evaluate(`Math.round(document.querySelector('#org-list .org-row[data-org="${id}"]').getBoundingClientRect().top)`);
+      await cdp.click(`#org-list .org-row[data-org="${id}"]`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#inline-detail').hidden`), { label: '内联详情' });
+      await cdp.click('#inline-detail [data-clear-org]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('#inline-detail').hidden`), { label: '详情收起' });
+      const after = await cdp.evaluate(`(() => {
+        const el = document.querySelector('#org-list .org-row[data-org="${id}"]');
+        return el ? Math.round(el.getBoundingClientRect().top) : null;
+      })()`);
+      assert(after !== null, '返回后原行仍应在结果里');
+      assert(Math.abs(after - before) <= 32, `原行偏差 ${Math.abs(after - before)}px（前 ${before}，后 ${after}）`);
+      assertEqual(await cdp.evaluate(`document.activeElement.closest('[data-org]')?.dataset.org || ''`), id, '焦点应回到原机构行');
+      assertIncludes(await cdp.evaluate(`document.querySelector('#directory .query-input').value`), '综合处', '返回列表应保留关键词');
+    },
+  },
+  {
+    name: 'error/invalid-id-compact',
+    async run(cdp) {
+      for (const key of ['mate-xts-single', 'mate-x7-main']) {
+        const [w, h] = viewportOf(key);
+        await cdp.viewport(w, h);
+        await cdp.open_('#/institutions/not-a-real-id');
+        const found = await cdp.evaluate(`(() => {
+          const card = [...document.querySelectorAll('#inline-detail, #detail-content')]
+            .find(el => el.getClientRects().length && el.textContent.includes('未找到该机构'));
+          if (!card) return { shown: false };
+          const heading = card.querySelector('h3');
+          const r = heading.getBoundingClientRect();
+          return { shown: r.top >= 0 && r.bottom <= innerHeight, exit: !!card.querySelector('[data-clear-org]') };
+        })()`);
+        assert(found.shown, `${w}px 下失效提示应在视口内可见`);
+        assert(found.exit, `${w}px 下失效提示应给出返回出口`);
+      }
+    },
+  },
+  {
+    name: 'layout/breakpoint-fold',
+    async run(cdp) {
+      const [w0, h0] = viewportOf('mate-x7-cover');
+      await cdp.viewport(w0, h0);
+      await cdp.open_('#/institutions');
+      const id = await cdp.evaluate(`document.querySelector('#org-list .org-row').dataset.org`);
+      await cdp.click(`#org-list .org-row[data-org="${id}"]`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('#inline-detail').hidden`), { label: '内联详情' });
+      for (const key of ['mate-x7-main', 'mate-xts-triple', 'mate-xts-dual', 'mate-x7-cover']) {
+        const [w, h] = viewportOf(key);
+        await cdp.viewport(w, h);
+        await sleep(340);
+        const view = await cdp.evaluate(`(() => {
+          const title = document.querySelector('#inline-detail:not([hidden]) h2') || document.querySelector('#detail-content h2');
+          if (!title) return null;
+          const r = title.getBoundingClientRect();
+          return { id: (location.hash.split('/')[2] || '').split('?')[0], inView: r.top >= 0 && r.bottom <= innerHeight };
+        })()`);
+        assert(view && view.id === id, `${w}px 下应保留所选机构`);
+        assert(view.inView, `${w}px 下详情标题应在视口内`);
       }
     },
   },
