@@ -1,0 +1,103 @@
+{
+  "anchor": "administration-system",
+  "title": "直属、部委与直辖机关的分界",
+  "kind": "ADMINISTRATION",
+  "paras": [
+    "中央政府委员会是最高行政机关，首长委员长由最高人民议会任免。委员会之下设帝国国务院；国务院下设办公厅，另设各部、各委员会，分掌庶政。层次为：中央政府委员会 → 帝国国务院 → 各部各委员会。",
+    "直属与部委的分界在序列，不在高低。部委按职掌分六组，各掌成组的庶政；直属机构九者专司一职，与各部委同受国务院节制，而不列入部委序列。",
+    "另有三机关不属国务院，由中央政府委员会直辖：中央天礼委员会、中央银行、中央历史文化事务委员会。三者不与各部同列，也不经国务院转呈。"
+  ],
+  "groups": [
+    {
+      "name": "中枢",
+      "items": [
+        "council-office",
+        "planning",
+        "finance",
+        "interior",
+        "statistics"
+      ]
+    },
+    {
+      "name": "对外",
+      "items": [
+        "diplomacy",
+        "foreign-trade"
+      ]
+    },
+    {
+      "name": "生产",
+      "items": [
+        "resources",
+        "agriculture",
+        "industry",
+        "science",
+        "water",
+        "construction",
+        "commerce"
+      ]
+    },
+    {
+      "name": "民生",
+      "items": [
+        "labor",
+        "health",
+        "emergency",
+        "education",
+        "culture",
+        "transport"
+      ]
+    },
+    {
+      "name": "司法",
+      "items": [
+        "justice",
+        "public-safety",
+        "national-security",
+        "g-2023cd747eea",
+        "procuratorate"
+      ]
+    },
+    {
+      "name": "国防",
+      "items": [
+        "defense"
+      ]
+    },
+    {
+      "name": "国务院直属机构",
+      "items": [
+        "g-dd81ce387f3a",
+        "g-78c8b8163af5",
+        "g-8ec67b4a41e3",
+        "g-e8a19d7c2caa",
+        "g-322e1302bafc",
+        "g-7608d4fc6278",
+        "g-0e6dec69e3c7",
+        "g-c9a4c8717360",
+        "g-08648fceb664"
+      ]
+    },
+    {
+      "name": "中央政府委员会直辖机关",
+      "items": [
+        "g-6e2947e483bf",
+        "g-dfd078ad49cd",
+        "g-adf7e62fde2e"
+      ]
+    }
+  ],
+  "tail": [
+    "六组的顺序为中枢、对外、生产、民生、司法、国防。中央法院与中央检察院同列司法组，分别为国家最高审判机关与最高检察机关，不入国务院部委序列。",
+    "直属机构各专一职，不再分设部委式的成组职掌：税务、海关、金融监管、知识产权、林草、医疗保障、广播电视、通讯社、气象，九者皆受国务院节制。",
+    "国务院首长的职务名称，以及该职务与中央政府委员会委员长的关系，现有资料尚未明确。"
+  ],
+  "orgs": [
+    "government",
+    "state-council",
+    "council-office",
+    "g-6e2947e483bf",
+    "g-dfd078ad49cd",
+    "g-adf7e62fde2e"
+  ]
+}

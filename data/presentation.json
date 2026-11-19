@@ -1,8 +1,8 @@
 {
-  "version": "2026-11-17",
+  "version": "2026-11-18",
   "review": "signed",
   "reviewed": {
-    "date": "2026-11-17",
+    "date": "2026-11-18",
     "by": "repository-owner",
     "scope": "人工摘要 8 条",
     "fingerprints": {
@@ -11,7 +11,7 @@
       "parliament": "69e8d4e5a175",
       "party-standing": "fd46606ece12",
       "party-military": "68911fc254a9",
-      "audit": "d58e443ae5b4",
+      "audit": "cce5de801967",
       "government-military": "d40c4b67e26c",
       "state-council": "0d0beef32ff6"
     }
@@ -35,7 +35,7 @@
       "basis": "duty",
       "notes": [
         {
-          "text": "国务院首长的名号及其与中央政府委员会委员长的关系，源文档记为尚未定名，本页不作推定。",
+          "text": "国务院首长的职务名称，以及该职务与中央政府委员会委员长的关系，现有资料尚未明确。",
           "status": "pending"
         }
       ]
@@ -53,7 +53,7 @@
       "basis": "duty"
     },
     "audit": {
-      "summary": "掌财政审计、稽核钱粮出入。审计中央预算执行与决算、国有金融机构与企业、固定资产投资项目及社会保障资金。",
+      "summary": "负责财政审计，核查财政收支。审计中央预算执行与决算、国有金融机构与企业、固定资产投资项目及社会保障资金。",
       "basis": "duty"
     }
   }

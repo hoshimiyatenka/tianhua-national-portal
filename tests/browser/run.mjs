@@ -240,6 +240,62 @@ function assertExcludes(text, needle, message) {
 
 const cases = [
   {
+    name: 'content/topic-entries',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const slugs = [
+        'three-bodies', 'leader', 'party-system', 'parliament-system', 'administration', 'agencies',
+        'military', 'judiciary', 'fiscal', 'finance-trade', 'rites', 'statistics', 'livelihood',
+      ];
+      for (const slug of slugs) {
+        await cdp.open_('#/topics/' + slug);
+        const stats = await cdp.evaluate(`(() => ({
+          links: document.querySelectorAll('.related-orgs a').length,
+          blocks: document.querySelectorAll('.chapter-body .doc-item, .chapter-body ul li, .chapter-body > p').length,
+        }))()`);
+        assert(stats.links >= 3, `${slug} 应有至少三个机构入口（实际 ${stats.links}）`);
+        assert(stats.blocks >= 2, `${slug} 应有可读正文（实际 ${stats.blocks} 块）`);
+      }
+    },
+  },
+  {
+    name: 'content/related-topics',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const expected = {
+        'three-bodies': 3, leader: 2, 'party-system': 2, 'parliament-system': 2, administration: 2,
+        agencies: 2, military: 2, judiciary: 2, fiscal: 3, 'finance-trade': 2, rites: 2,
+        statistics: 2, livelihood: 2,
+      };
+      for (const [slug, count] of Object.entries(expected)) {
+        await cdp.open_('#/topics/' + slug);
+        const hrefs = await cdp.evaluate(`[...document.querySelectorAll('.chapter-block a.detail-child')]
+          .map(a => a.getAttribute('href')).filter(h => h.includes('/topics/'))`);
+        assertEqual(hrefs.length, count, `${slug} 的延伸阅读应有 ${count} 篇（实际 ${hrefs.length}）`);
+        assert(!hrefs.some(h => h.endsWith('/' + slug)), `${slug} 不得推荐自身`);
+      }
+    },
+  },
+  {
+    name: 'content/topic-answers',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      const checks = [
+        ['three-bodies', '彼此平级'],
+        ['leader', '议长由议会代表互选产生'],
+        ['party-system', '闭会期间由常务委员会行使职权'],
+        ['parliament-system', '法律案由法制委员会统一审议'],
+        ['administration', '不列入部委序列'],
+        ['military', '互不统属'],
+      ];
+      for (const [slug, phrase] of checks) {
+        await cdp.open_('#/topics/' + slug);
+        const text = await cdp.evaluate(`document.querySelector('#main').textContent`);
+        assertIncludes(text, phrase, `${slug} 应正面回答该专题的问题`);
+      }
+    },
+  },
+  {
     name: 'content/statistics-summary',
     async run(cdp) {
       await cdp.open_('#/institutions/statistics');
@@ -268,7 +324,7 @@ const cases = [
       assertEqual(await cdp.evaluate(`document.querySelector('#detail-content .duty-raw').open`), false, '待补说明默认折叠');
       await cdp.click('#detail-content .duty-raw > summary');
       const notes = await cdp.evaluate(`document.querySelector('#detail-content .editorial-notes').textContent`);
-      assertIncludes(notes, '尚未定名', '待补说明应保留原文');
+      assertIncludes(notes, '现有资料尚未明确', '待补说明应写明资料状态');
       assertIncludes(notes, '资料待明确', '待补说明应有标识');
     },
   },
@@ -326,7 +382,7 @@ const cases = [
     async run(cdp) {
       await cdp.open_('#/search?q=zzzz-not-exist');
       const text = await cdp.evaluate(`document.querySelector('#search-results').textContent`);
-      assertIncludes(text, '没有找到', '空结果应有说明');
+      assertIncludes(text, '未找到相关结果', '空结果应有说明');
       assertIncludes(text, '清除关键词', '空结果应提供恢复入口');
     },
   },
@@ -366,6 +422,64 @@ const cases = [
       await cdp.open_('#/topics/not-a-topic');
       const notice = await cdp.evaluate(`document.querySelector('.notice') ? document.querySelector('.notice').textContent : ''`);
       assertIncludes(notice, '未找到该专题', '未知专题应有提示');
+      assertIncludes(notice, '返回专题目录', '未知专题应提供回目录入口');
+    },
+  },
+  {
+    name: 'home/search-hint',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/');
+      const before = await cdp.evaluate(`location.hash`);
+      await cdp.click('.searchbox[data-search-form="home"] button[type="submit"]');
+      const hint = await cdp.evaluate(`(() => {
+        const el = document.querySelector('[data-form-hint]');
+        return el && !el.hidden ? el.textContent.trim() : '';
+      })()`);
+      assertIncludes(hint, '请输入关键词', '空白提交应就地提示');
+      assertEqual(await cdp.evaluate(`location.hash`), before, '空白提交不应跳转');
+    },
+  },
+  {
+    name: 'home/labels-and-cards',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/');
+      const nav = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].map(a => a.textContent)`);
+      assert(nav.includes('机构名录'), `主导航应统一用机构名录（实际 ${JSON.stringify(nav)}）`);
+      assert(!nav.includes('国家机构'), '主导航不应混用国家机构');
+      const foot = await cdp.evaluate(`[...document.querySelectorAll('.footer-links a')].map(a => a.textContent)`);
+      assert(foot.includes('机构名录'), '页脚应统一用机构名录');
+      assertEqual(await cdp.evaluate(`document.querySelector('.searchbox[data-search-form="home"] button[type="submit"]').textContent.trim()`), '搜索', '首页搜索按钮应统一为搜索');
+      const trade = await cdp.evaluate(`(() => {
+        const card = [...document.querySelectorAll('.a-services .topic-item')].find(a => a.textContent.includes('商贸与流通'));
+        return card ? { href: card.getAttribute('href'), text: card.textContent } : null;
+      })()`);
+      assert(trade, '应有商贸与流通卡片');
+      assertIncludes(trade.href, '/topics/finance-trade', '多机关卡应进入商贸专题');
+      assertIncludes(trade.text, '查看商贸分工', '多机关卡应说明查看分组');
+    },
+  },
+  {
+    name: 'detail/no-empty-fields',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/institutions?level=division');
+      let id = await cdp.evaluate(`document.querySelector('#org-list .org-row').dataset.org`);
+      assert(id, '应能进入一个处室级条目');
+      for (let step = 0; step < 4; step++) {
+        await cdp.open_('#/institutions/' + id);
+        const child = await cdp.evaluate(`(() => {
+          const b = document.querySelector('#detail-content .detail-child[data-org]');
+          return b ? b.dataset.org : '';
+        })()`);
+        if (!child) break;
+        id = child;
+      }
+      const text = await cdp.evaluate(`document.querySelector('#detail-content').textContent`);
+      assert(!text.includes('地区 / 领导 / 联系'), '不应展示无资料的地区、负责人与联系方式');
+      assertIncludes(text, '名录未列直属机构', '无直属条目应给出说明');
+      assertIncludes(text, '依据两份机构名录编写', '来源应统一表述');
     },
   },
   {
