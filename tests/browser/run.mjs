@@ -1066,6 +1066,69 @@ const cases = [
     },
   },
   {
+    name: 'local/organ-cards',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/local-government');
+      await waitFor(() => cdp.evaluate(`!!window.PORTAL_LOCAL`), { label: '地方名录已载入' });
+      const ids = await cdp.evaluate(`(() => {
+        const d = window.PORTAL_LOCAL;
+        const tz = d.states.find(s => s.name === '天州');
+        const jz = tz.provinces.find(p => p.name === '京兆省');
+        const tj = d.states.find(s => s.name === '天京');
+        return { tz: tz.id, jz: jz.id, city: jz.cities.find(c => c[1] === '长安市')[0], tj: tj.id };
+      })()`);
+
+      const names = async (hash, label) => {
+        await cdp.open_(hash);
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-organ').length === 3`), { label: `${label} 列出三个机关` });
+        return cdp.evaluate(`[...document.querySelectorAll('.local-organ strong')].map(el => el.textContent.trim())`);
+      };
+
+      // 三级同一套后缀，前缀接「天华帝国」，与中央三套同构
+      assertEqual(
+        (await names(`#/local-government/${ids.tz}`, '州页')).join(' / '),
+        '天华帝国帝国党天州委员会 / 天华帝国天州政府委员会 / 天华帝国天州人民议会',
+        '州页三个机关的全称应为党、政、议各一条',
+      );
+      assertEqual(
+        (await names(`#/local-government/${ids.tz}/${ids.jz}`, '省页')).join(' / '),
+        '天华帝国帝国党京兆省委员会 / 天华帝国京兆省政府委员会 / 天华帝国京兆省人民议会',
+        '省页三个机关的全称应按省名拼接',
+      );
+      assertEqual(
+        (await names(`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`, '市页')).join(' / '),
+        '天华帝国帝国党长安市委员会 / 天华帝国长安市政府委员会 / 天华帝国长安市人民议会',
+        '市页三个机关的全称应按市名拼接',
+      );
+      // 天京按源文件为州级，机关称名不加「市」
+      assertEqual(
+        (await names(`#/local-government/${ids.tj}`, '天京页')).join(' / '),
+        '天华帝国帝国党天京委员会 / 天华帝国天京政府委员会 / 天华帝国天京人民议会',
+        '天京的机关称名取区划名，不自行加级别字',
+      );
+
+      // 市级不再写「机关名称尚未录入」
+      const body = await cdp.evaluate(`document.querySelector('.local-page').textContent`);
+      assert(!body.includes('尚未录入'), '机关名称已补全，市级不应再提示尚未录入');
+      assertIncludes(body, '内设机构、编制、职责与联系方式未录入', '机关节应说明内设机构仍未录入');
+
+      // 425 像素下三张卡改单列，且不横向溢出
+      await cdp.viewport(425, 890);
+      await cdp.open_(`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-organ').length === 3`), { label: '手机市页机关卡' });
+      const narrow = await cdp.evaluate(`(() => {
+        const grid = document.querySelector('.local-organs');
+        return {
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      })()`);
+      assertEqual(narrow.columns, 1, '手机上三张机关卡应改为单列');
+      assert(narrow.overflow <= 1, `手机上不应横向滚动（超出 ${narrow.overflow}）`);
+    },
+  },
+  {
     name: 'local/deep-link-city',
     async run(cdp) {
       await cdp.viewport(1280, 900);
@@ -1092,7 +1155,6 @@ const cases = [
         ['天州', '天州'],
         ['京兆省', '京兆省'],
         ['长安市', '长安市'],
-        ['京兆省人民政府', '京兆省'],
       ];
       for (const [query, expect] of cases) {
         await cdp.open_(`#/search?q=${encodeURIComponent(query)}&type=local`);
@@ -1100,8 +1162,32 @@ const cases = [
         const hits = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit h3')].map(h => h.textContent)`);
         assert(hits.includes(expect), `检索「${query}」应命中 ${expect}（实际 ${hits.slice(0, 5).join('、')}）`);
       }
-      const organ = await cdp.evaluate(`document.querySelector('#search-results').textContent`);
-      assertIncludes(organ, '机关名称', '按政府全称检索时应说明机关名称尚未录入');
+      // 机关全称：结果卡直接给出命中的机关名，并落到该机关所属的区划
+      const organCases = [
+        ['天华帝国京兆省政府委员会', '天华帝国京兆省政府委员会', '京兆省'],
+        ['天华帝国帝国党天州委员会', '天华帝国帝国党天州委员会', '天州'],
+        ['天华帝国长安市人民议会', '天华帝国长安市人民议会', '长安市'],
+      ];
+      for (const [query, expectTitle, expectOwner] of organCases) {
+        await cdp.open_(`#/search?q=${encodeURIComponent(query)}&type=local`);
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('#search-results .search-hit')`), { label: `检索 ${query}` });
+        const first = await cdp.evaluate(`(() => {
+          const hit = document.querySelector('#search-results .search-hit');
+          return { title: hit.querySelector('h3').textContent.trim(), sub: hit.querySelector('p').textContent.trim(), href: hit.getAttribute('href') };
+        })()`);
+        assertEqual(first.title, expectTitle, `检索「${query}」的首条应是该机关全称`);
+        assertIncludes(first.sub, expectOwner, `机关结果应写出所属区划（实际 ${first.sub}）`);
+        assert(first.href.startsWith('#/local-government/'), `机关结果应落到区划页（实际 ${first.href}）`);
+        const count = await cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length`);
+        assertEqual(count, 1, `机关全称应只回到一条区划结果（实际 ${count} 条）`);
+      }
+      // 按住日习惯写「人民政府」也能回到区划，不再出现「机关名称尚未录入」
+      await cdp.open_(`#/search?q=${encodeURIComponent('京兆省人民政府')}&type=local`);
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#search-results .search-hit')`), { label: '检索京兆省人民政府' });
+      const fallback = await cdp.evaluate(`document.querySelector('#search-results .search-hit h3').textContent.trim()`);
+      assertEqual(fallback, '京兆省', '按「人民政府」检索应回到对应区划');
+      const text = await cdp.evaluate(`document.querySelector('#search-results').textContent`);
+      assert(!text.includes('尚未录入'), '机关名称已按体例补全，不应再提示「尚未录入」');
     },
   },
   {

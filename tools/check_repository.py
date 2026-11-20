@@ -111,9 +111,9 @@ def check_records(directory, curated):
 
 
 def check_local_government(data):
-    """地方政府名录：区划层级、ID 唯一与计数自洽。
+    """地方政府名录：区划层级、ID 唯一、计数自洽，以及机关体例。
 
-    本版只有区划层；机关层为空是既定事实，不在这里补造。
+    区划名称取自源文件；机关全称由体例表拼出，不逐条落盘，因此这里校验的是模板与覆盖项。
     """
     require(isinstance(data, dict) and isinstance(data.get("states"), list) and data["states"], "Local directory is empty")
     source = data.get("source") or {}
@@ -171,10 +171,49 @@ def check_local_government(data):
     require(counts.get("provinces") == provinces, f"Province count mismatch: {counts.get('provinces')} vs {provinces}")
     require(counts.get("cities") == cities, f"City count mismatch: {counts.get('cities')} vs {cities}")
     require(counts.get("counties") == counties, f"County count mismatch: {counts.get('counties')} vs {counties}")
+    organs = source.get("organs") or {}
+    check_organ_template(organs, seen)
     print(
         f"Local government: passed ({len(states)} states, {provinces} provinces, {cities} cities "
-        f"including {counties} counties)"
+        f"including {counties} counties; {len(seen) * len(organs['branches'])} local organs by template)"
     )
+
+
+def check_organ_template(organs, division_ids):
+    """地方机关的构词体例：模板必须能拼出中央现行全称，且称名覆盖只指向真实区划。"""
+    require(isinstance(organs, dict) and organs, "Local directory is missing the organ template")
+    prefix = organs.get("prefix")
+    require(isinstance(prefix, str) and prefix.strip(), "Organ template needs a prefix")
+    branches = organs.get("branches")
+    require(isinstance(branches, list) and len(branches) == 3, "Organ template needs exactly three branches")
+    keys = set()
+    for item in branches:
+        for key in ("key", "branch", "label", "prefix", "suffix"):
+            require(isinstance(item.get(key), str) and item[key].strip(), f"Organ template branch missing {key}")
+        require(item["key"] not in keys, f"Duplicate organ branch: {item['key']}")
+        keys.add(item["key"])
+        require(item["prefix"].startswith(prefix), f"Organ prefix must extend {prefix}: {item['prefix']}")
+    central = organs.get("central") or {}
+    for item in branches:
+        require(central.get(item["key"]), f"Organ template missing central name for {item['key']}")
+    entity = organs.get("entityNames") or {}
+    require(isinstance(entity, dict), "entityNames must map division ID to a name")
+    for division_id in entity:
+        require(division_id in division_ids, f"Organ name override points at unknown division: {division_id}")
+
+
+def check_organ_central(local, directory):
+    """同一套模板必须拼出中央三个机关的现行全称，拼不出说明体例与既有设定脱节。"""
+    organs = (local.get("source") or {}).get("organs") or {}
+    tops = {item["branch"]: item["name"] for item in directory if item.get("depth") == 0}
+    require(len(tops) == 3, f"Central directory should have three top-level organs, got {len(tops)}")
+    for item in organs.get("branches") or []:
+        expected = item["prefix"] + organs["central"][item["key"]] + item["suffix"]
+        actual = tops.get(item["branch"])
+        require(
+            actual == expected,
+            f"Organ template does not reproduce the central name for {item['branch']}: {expected} vs {actual}",
+        )
 
 
 class Resources(HTMLParser):
@@ -220,6 +259,7 @@ def reproduce():
         "data/import-profiles.json",
         "data/curated.json",
         "data/local-government-aliases.json",
+        "data/local-government-organs.json",
         "data/content/documents.json",
         "data/content/review.json",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
@@ -275,8 +315,12 @@ def main():
     check_links()
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"])
     print("Import rules: passed (unittest discover)")
-    check_records(assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY"), assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
-    check_local_government(assignment(ROOT / "assets/local-government.js", "PORTAL_LOCAL"))
+    directory = assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY")
+    check_records(directory, assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
+    local = assignment(ROOT / "assets/local-government.js", "PORTAL_LOCAL")
+    check_local_government(local)
+    check_organ_central(local, directory)
+    print("Local organ template: passed (3 branches, template reproduces the central names)")
     print(run([node, str(ROOT / "tools/check_assets.mjs")]).strip())
     reproduce()
     print("Repository checks: all passed; browser UI checks remain a manual responsibility.")

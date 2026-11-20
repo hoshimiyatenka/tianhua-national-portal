@@ -1,0 +1,11 @@
+{
+  "note": "地方机关的构词体例。全称不逐条落盘：由「前缀 + 区划称名 + 后缀」拼出，改体例只需改这里并重跑 tools/build_local_government.py。entityNames 用于个别区划改用另一个称名（键为区划 ID），例如要把首都按市制称作「天京市」，在此加一行即可全站生效。central 记录三个中央机关各自对应的称名，供校验用：同一套模板必须能拼出中央的现行全称，拼不出说明体例与既有设定已脱节。",
+  "prefix": "天华帝国",
+  "branches": [
+    { "key": "party", "branch": "party", "label": "帝国党", "prefix": "天华帝国帝国党", "suffix": "委员会" },
+    { "key": "government", "branch": "government", "label": "政府", "prefix": "天华帝国", "suffix": "政府委员会" },
+    { "key": "parliament", "branch": "parliament", "label": "议会", "prefix": "天华帝国", "suffix": "人民议会" }
+  ],
+  "central": { "party": "中央", "government": "中央", "parliament": "最高" },
+  "entityNames": {}
+}
