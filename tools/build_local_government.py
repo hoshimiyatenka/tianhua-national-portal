@@ -30,6 +30,7 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DOC = ROOT / "设计稿" / "源文件" / "天华帝国行政区划名录（含辖市）.docx"
 ALIAS_DOC = ROOT / "data" / "local-government-aliases.json"
+ORGANS_DOC = ROOT / "data" / "local-government-organs.json"
 OUTPUT_JS = ROOT / "assets" / "local-government.js"
 
 SOURCE_NAME = "《天华帝国行政区划名录（含辖市）》"
@@ -56,6 +57,10 @@ EXPECTED = {
     "counties": 8,
     "state_seats": 226,
 }
+
+# 全局同名的市（州治、省行政中心、省属市名单三处合并计算）。源文件改名后若与此不符，
+# 先核对再更新本表与 docs/地方政府名录第一版实施方案.md，不要直接放宽断言。
+EXPECTED_DUPLICATE_CITIES = {"朝歌市", "天江市", "天河市", "天台市"}
 
 
 def text_of(element: ET.Element) -> str:
@@ -192,6 +197,43 @@ def load_aliases():
             raise SystemExit(f"别名 ID 重复：{entry['id']}")
         seen.add(entry["id"])
     return entries
+
+
+def load_organs():
+    """地方三级机关的构词体例。名称不逐条落盘，页面按同一模板拼出，改体例只改这一份。"""
+    if not ORGANS_DOC.exists():
+        raise SystemExit(f"找不到机关体例表：{ORGANS_DOC}")
+    config = json.loads(ORGANS_DOC.read_text(encoding="utf-8"))
+    prefix = config.get("prefix") or ""
+    if not prefix:
+        raise SystemExit("机关体例缺少全局前缀")
+    branches = config.get("branches") or []
+    if len(branches) != 3:
+        raise SystemExit(f"机关体例应有三套（党、政、议），实际 {len(branches)} 套")
+    seen_key = set()
+    seen_branch = set()
+    for item in branches:
+        for key in ("key", "branch", "label", "prefix", "suffix"):
+            if not item.get(key):
+                raise SystemExit(f"机关体例条目缺少 {key}：{item}")
+        if item["key"] in seen_key:
+            raise SystemExit(f"机关体例 key 重复：{item['key']}")
+        if item["branch"] in seen_branch:
+            raise SystemExit(f"机关体例体系重复：{item['branch']}")
+        if not item["prefix"].startswith(prefix):
+            raise SystemExit(f"机关前缀未接全局前缀：{item['prefix']}")
+        if item["suffix"].startswith(prefix):
+            raise SystemExit(f"机关后缀异常：{item['suffix']}")
+        seen_key.add(item["key"])
+        seen_branch.add(item["branch"])
+    central = config.get("central") or {}
+    for item in branches:
+        if not central.get(item["key"]):
+            raise SystemExit(f"机关体例缺少中央对应称名：{item['key']}")
+    entity = config.get("entityNames") or {}
+    if not isinstance(entity, dict):
+        raise SystemExit("entityNames 应为「区划 ID → 称名」的对象")
+    return config
 
 
 def assign_ids(states, aliases):
@@ -345,6 +387,26 @@ def validate(states):
     if duplicated:
         raise SystemExit(f"省名重复：{duplicated[:5]}")
 
+    city_names = Counter()
+    for state in states:
+        if state["seat"]:
+            city_names[state["seat"]] += 1
+        for province in state["provinces"]:
+            if province["center"]:
+                city_names[province["center"]] += 1
+            for city in province["cities"]:
+                city_names[city] += 1
+    duplicate_cities = {name for name, count in city_names.items() if count > 1}
+    if duplicate_cities != EXPECTED_DUPLICATE_CITIES:
+        added = sorted(duplicate_cities - EXPECTED_DUPLICATE_CITIES)
+        gone = sorted(EXPECTED_DUPLICATE_CITIES - duplicate_cities)
+        raise SystemExit(
+            "同名市清单与预期不符："
+            f"新增 {added or '无'}，消失 {gone or '无'}。"
+            "请核对源文件，再同步 EXPECTED_DUPLICATE_CITIES 与实施方案。"
+        )
+    actual["duplicate_cities"] = sorted(duplicate_cities)
+
     ids = []
     for state in states:
         ids.append(state["id"])
@@ -359,13 +421,68 @@ def validate(states):
     return actual
 
 
-def emit(states, actual, source: Path):
+def check_organs(organs, states):
+    """按体例拼出每个区划的三个机关全称，检查同名与覆盖项。
+
+    同名区划（当前只有天河市）会拼出同名的机关，这是源文件本身的重名，
+    不是体例错误：页面上两条都带归属，检索结果也带路径。除此之外不允许重名。
+    """
+    divisions = []
+    for state in states:
+        divisions.append((state["id"], state["name"]))
+        if state["seat"]:
+            divisions.append((state["seat_id"], state["seat"]))
+        for province in state["provinces"]:
+            divisions.append((province["id"], province["name"]))
+            for city_id, name in zip(
+                province["city_ids"],
+                ([province["center"]] if province["center"] else []) + province["cities"],
+            ):
+                divisions.append((city_id, name))
+
+    known = {value for value, _ in divisions}
+    for key in organs.get("entityNames") or {}:
+        if key not in known:
+            raise SystemExit(f"机关体例的称名覆盖指向不存在的区划 ID：{key}")
+
+    entity = organs.get("entityNames") or {}
+    owners = {}
+    for division_id, name in divisions:
+        for item in organs["branches"]:
+            full = item["prefix"] + entity.get(division_id, name) + item["suffix"]
+            owners.setdefault(full, []).append((division_id, name))
+
+    duplicated = {full: hits for full, hits in owners.items() if len(hits) > 1}
+    name_counter = Counter(name for _, name in divisions)
+    allowed = {name for name, count in name_counter.items() if count > 1}
+    for full, hits in duplicated.items():
+        if not all(name in allowed for _, name in hits):
+            raise SystemExit(f"机关全称重名，但对应区划并不同名：{full} ← {hits}")
+
+    expected = len(divisions) * len(organs["branches"])
+    if len(owners) + sum(len(hits) - 1 for hits in duplicated.values()) != expected:
+        raise SystemExit("机关全称计数与区划数不符")
+    return {
+        "organs": expected,
+        "divisions": len(divisions),
+        "ambiguous": sorted({full for full in duplicated}),
+    }
+
+
+def emit(states, actual, organs, source: Path):
     payload = {
         "source": {
             "name": SOURCE_NAME,
             "file": source.name,
             "digest": hashlib.sha256(source.read_bytes()).hexdigest()[:12],
             "counts": actual,
+            # 机关全称由体例拼出，不逐条落盘：改体例只改 data/local-government-organs.json
+            "organs": {
+                "prefix": organs["prefix"],
+                "branches": organs["branches"],
+                "central": organs["central"],
+                "entityNames": organs.get("entityNames") or {},
+            },
         },
         # 结构：州 → 省 → 市；市用 [id, 名称]，层级由所在位置与名称后缀确定
         "states": [
@@ -414,14 +531,20 @@ def emit(states, actual, source: Path):
 def main():
     states = parse(SOURCE_DOC)
     aliases = load_aliases()
+    organs = load_organs()
     assign_ids(states, aliases)
     actual = validate(states)
-    emit(states, actual, SOURCE_DOC)
+    organ_stats = check_organs(organs, states)
+    emit(states, actual, organs, SOURCE_DOC)
     size = OUTPUT_JS.stat().st_size
     print(f"已写入 {OUTPUT_JS.relative_to(ROOT)}（{size / 1024:.0f} KB）")
     print(
         f"州级 {actual['states']} · 省 {actual['provinces']} · 市与县 {actual['cities']}"
         f"（其中县 {actual['counties']}）· 州治 {actual['state_seats']}"
+    )
+    print(
+        f"机关 {organ_stats['organs']} 条（{organ_stats['divisions']} 个区划 × 3 套）"
+        + (f"；同名机关 {len(organ_stats['ambiguous'])} 组" if organ_stats["ambiguous"] else "")
     )
 
 
