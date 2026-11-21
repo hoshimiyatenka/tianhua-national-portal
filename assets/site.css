@@ -504,6 +504,16 @@ button,a { min-height:0; }
 .local-organ .tag { align-self:flex-start; }
 .local-organ strong { font-size:13px; font-weight:500; line-height:1.8; overflow-wrap:anywhere; }
 .local-organ-note { margin:14px 0 0; }
+.local-units-branch { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+.local-units-base { letter-spacing:.5px; }
+.local-units-kind { font-size:11px; font-weight:600; letter-spacing:1px; color:var(--muted); margin:16px 0 8px; }
+.local-units { display:grid; grid-template-columns:repeat(auto-fill,minmax(272px,1fr)); gap:0 26px; border-top:1px solid var(--line); }
+.local-unit { display:grid; gap:4px; padding:12px 2px; border-bottom:1px solid var(--line); min-width:0; }
+.local-unit strong { font-size:13px; font-weight:500; line-height:1.7; overflow-wrap:anywhere; }
+.local-unit-prefix { color:var(--muted); font-weight:400; }
+.local-unit small { font-size:11px; color:var(--muted); line-height:1.7; overflow-wrap:anywhere; }
+.local-unit-nested { padding-left:16px; border-left:2px solid var(--line); }
+.local-unit-note { font-size:11px; color:var(--muted); line-height:1.9; margin:14px 0 0; }
 .local-source { margin-top:32px; border-top:1px solid var(--line); padding-top:14px; }
 @media(max-width:720px){
   .mode-switch a { padding:9px 13px; font-size:11px; min-height:44px; }
@@ -512,6 +522,7 @@ button,a { min-height:0; }
   .local-head h1 { font-size:26px; }
   .local-facts { grid-template-columns:1fr 1fr; }
   .local-organs { grid-template-columns:1fr; }
+  .local-units { grid-template-columns:1fr; gap:0; }
   /* 手机一次只显示当前层级：行内信息改为上下排，名称不被挤窄 */
   .local-row { grid-template-columns:minmax(0,1fr); }
   .local-row-side { grid-column:1/2; grid-row:auto; justify-self:end; }
