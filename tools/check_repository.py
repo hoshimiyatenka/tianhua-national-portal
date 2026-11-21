@@ -216,6 +216,67 @@ def check_organ_central(local, directory):
         )
 
 
+def check_local_units(local, directory):
+    """下设机构名单：层级合法、名称唯一、上级在本级名单内、对口中央机关确实存在。
+
+    名单只给「机构名」，全称由「体系前缀 + 区划称名 + 机构名」拼出，所以这里校验的是名单与体例。
+    """
+    source = local.get("source") or {}
+    units = source.get("units") or {}
+    organs = source.get("organs") or {}
+    groups = units.get("groups")
+    require(isinstance(groups, list) and groups, "Local units are missing")
+    counts = source.get("counts") or {}
+    sizes = {"state": counts.get("states"), "province": counts.get("provinces"), "city": counts.get("cities")}
+    directory_names = {item.get("name") for item in directory}
+    branch_prefixes = {item.get("prefix") for item in organs.get("branches") or []}
+    require(branch_prefixes, "Local units need the organ template to compose names")
+    seen_keys = set()
+    total = 0
+    for group in groups:
+        require(isinstance(group, dict), "Local unit group must be an object")
+        for key in ("key", "branch", "prefix"):
+            require(isinstance(group.get(key), str) and group[key].strip(), f"Local unit group is missing {key}")
+        require(group["key"] not in seen_keys, f"Duplicate local unit group: {group['key']}")
+        seen_keys.add(group["key"])
+        require(group["branch"] in {"party", "government", "parliament"}, f"Unknown unit branch: {group['branch']}")
+        require(
+            any(name.endswith(group["prefix"]) for name in branch_prefixes),
+            f"Unit prefix must continue an organ prefix: {group['prefix']}",
+        )
+        spec_all = group.get("organs")
+        require(isinstance(spec_all, dict) and spec_all, f"Local unit group has no levels: {group['key']}")
+        for level, spec in spec_all.items():
+            require(level in sizes, f"Unknown unit level: {level}")
+            require(isinstance(sizes.get(level), int), f"Missing division count for unit level: {level}")
+            require(isinstance(spec, list) and spec, f"Empty unit list: {group['key']}/{level}")
+            names = set()
+            for unit in spec:
+                require(isinstance(unit, dict), f"Unit must be an object: {group['key']}/{level}")
+                for key in ("name", "duty", "kind"):
+                    require(
+                        isinstance(unit.get(key), str) and unit[key].strip(),
+                        f"Unit is missing {key}: {group['key']}/{level}",
+                    )
+                require(unit["kind"] in {"工作部门", "单列"}, f"Unknown unit kind: {unit['name']}")
+                require(unit["name"] not in names, f"Duplicate unit: {group['key']}/{level}/{unit['name']}")
+                names.add(unit["name"])
+                central = unit.get("central") or ""
+                if central:
+                    require(
+                        central in directory_names,
+                        f"Unit points at an unknown central organ: {unit['name']} → {central}",
+                    )
+            for unit in spec:
+                parent = unit.get("parent") or ""
+                if not parent:
+                    continue
+                require(parent in names, f"Unit parent is outside its own level: {unit['name']} → {parent}")
+                require(parent != unit["name"], f"Unit cannot be its own parent: {unit['name']}")
+            total += len(spec) * sizes[level]
+    return {"groups": len(groups), "units": total}
+
+
 class Resources(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -260,6 +321,7 @@ def reproduce():
         "data/curated.json",
         "data/local-government-aliases.json",
         "data/local-government-organs.json",
+        "data/local-government-units.json",
         "data/content/documents.json",
         "data/content/review.json",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
@@ -321,6 +383,11 @@ def main():
     check_local_government(local)
     check_organ_central(local, directory)
     print("Local organ template: passed (3 branches, template reproduces the central names)")
+    unit_stats = check_local_units(local, directory)
+    print(
+        f"Local units: passed ({unit_stats['groups']} branch list(s), "
+        f"{unit_stats['units']} subordinate units by template)"
+    )
     print(run([node, str(ROOT / "tools/check_assets.mjs")]).strip())
     reproduce()
     print("Repository checks: all passed; browser UI checks remain a manual responsibility.")

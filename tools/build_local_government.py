@@ -31,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DOC = ROOT / "设计稿" / "源文件" / "天华帝国行政区划名录（含辖市）.docx"
 ALIAS_DOC = ROOT / "data" / "local-government-aliases.json"
 ORGANS_DOC = ROOT / "data" / "local-government-organs.json"
+UNITS_DOC = ROOT / "data" / "local-government-units.json"
 OUTPUT_JS = ROOT / "assets" / "local-government.js"
 
 SOURCE_NAME = "《天华帝国行政区划名录（含辖市）》"
@@ -469,7 +470,70 @@ def check_organs(organs, states):
     }
 
 
-def emit(states, actual, organs, source: Path):
+def load_units():
+    """地方机关下设机构的名单。名称按体例拼出，不逐条落盘。"""
+    if not UNITS_DOC.exists():
+        raise SystemExit(f"找不到地方机构名单：{UNITS_DOC}")
+    config = json.loads(UNITS_DOC.read_text(encoding="utf-8"))
+    groups = config.get("groups") or []
+    if not groups:
+        raise SystemExit("地方机构名单为空")
+    seen_key = set()
+    for group in groups:
+        for key in ("key", "branch", "prefix"):
+            if not group.get(key):
+                raise SystemExit(f"机构名单分组缺少 {key}：{group.get('key')}")
+        if group["key"] in seen_key:
+            raise SystemExit(f"机构名单分组重复：{group['key']}")
+        seen_key.add(group["key"])
+        if group["branch"] not in {"party", "government", "parliament"}:
+            raise SystemExit(f"机构名单体系非法：{group['branch']}")
+        organs = group.get("organs") or {}
+        if not organs:
+            raise SystemExit(f"机构名单分组没有层级：{group['key']}")
+        for level, units in organs.items():
+            if level not in {"state", "province", "city"}:
+                raise SystemExit(f"机构名单层级非法：{level}")
+            if not isinstance(units, list) or not units:
+                raise SystemExit(f"机构名单为空：{group['key']} / {level}")
+            names = set()
+            for unit in units:
+                for key in ("name", "duty", "kind"):
+                    if not unit.get(key):
+                        raise SystemExit(f"机构缺少 {key}：{unit.get('name')}")
+                if unit["name"] in names:
+                    raise SystemExit(f"机构重名：{group['key']} / {level} / {unit['name']}")
+                names.add(unit["name"])
+            for unit in units:
+                parent = unit.get("parent") or ""
+                if parent:
+                    if parent not in names:
+                        raise SystemExit(f"机构的上级不在同一层级名单里：{unit['name']} → {parent}")
+                    if parent == unit["name"]:
+                        raise SystemExit(f"机构不能以自己为上级：{unit['name']}")
+    return config
+
+
+def check_units(units, states):
+    """按名单给每个州拼出下设机构，检查重名与计数。"""
+    groups = units.get("groups") or []
+    divisions = [state for state in states]
+    total = 0
+    owners = {}
+    for group in groups:
+        spec = group["organs"].get("state") or []
+        for state in divisions:
+            for unit in spec:
+                full = group["prefix"] + state["name"] + unit["name"]
+                owners.setdefault(full, []).append(state["name"])
+                total += 1
+    duplicated = {full: names for full, names in owners.items() if len(names) > 1}
+    if duplicated:
+        raise SystemExit(f"地方机构全称重复：{sorted(duplicated)[:3]}")
+    return {"units": total, "per_state": sum(len(g["organs"].get("state") or []) for g in groups)}
+
+
+def emit(states, actual, organs, units, source: Path):
     payload = {
         "source": {
             "name": SOURCE_NAME,
@@ -482,6 +546,18 @@ def emit(states, actual, organs, source: Path):
                 "branches": organs["branches"],
                 "central": organs["central"],
                 "entityNames": organs.get("entityNames") or {},
+            },
+            # 下设机构：名称同样按体例拼出，这里只给名单与职掌
+            "units": {
+                "groups": [
+                    {
+                        "key": group["key"],
+                        "branch": group["branch"],
+                        "prefix": group["prefix"],
+                        "organs": group["organs"],
+                    }
+                    for group in units.get("groups") or []
+                ],
             },
         },
         # 结构：州 → 省 → 市；市用 [id, 名称]，层级由所在位置与名称后缀确定
@@ -532,10 +608,12 @@ def main():
     states = parse(SOURCE_DOC)
     aliases = load_aliases()
     organs = load_organs()
+    units = load_units()
     assign_ids(states, aliases)
     actual = validate(states)
     organ_stats = check_organs(organs, states)
-    emit(states, actual, organs, SOURCE_DOC)
+    unit_stats = check_units(units, states)
+    emit(states, actual, organs, units, SOURCE_DOC)
     size = OUTPUT_JS.stat().st_size
     print(f"已写入 {OUTPUT_JS.relative_to(ROOT)}（{size / 1024:.0f} KB）")
     print(
@@ -545,6 +623,10 @@ def main():
     print(
         f"机关 {organ_stats['organs']} 条（{organ_stats['divisions']} 个区划 × 3 套）"
         + (f"；同名机关 {len(organ_stats['ambiguous'])} 组" if organ_stats["ambiguous"] else "")
+    )
+    print(
+        f"下设机构 {unit_stats['units']} 条（每州 {unit_stats['per_state']} 个 × "
+        f"{actual['states']} 个州级区划）"
     )
 
 

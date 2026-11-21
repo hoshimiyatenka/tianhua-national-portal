@@ -1108,10 +1108,17 @@ const cases = [
         '天京的机关称名取区划名，不自行加级别字',
       );
 
-      // 市级不再写「机关名称尚未录入」
-      const body = await cdp.evaluate(`document.querySelector('.local-page').textContent`);
-      assert(!body.includes('尚未录入'), '机关名称已补全，市级不应再提示尚未录入');
-      assertIncludes(body, '内设机构、编制、职责与联系方式未录入', '机关节应说明内设机构仍未录入');
+      // 机关名已按体例补全，不再出现占位式的「机关名称尚未录入」
+      const noteOf = async hash => {
+        await cdp.open_(hash);
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-organ').length === 3`), { label: '机关节' });
+        return cdp.evaluate(`document.querySelector('.local-page').textContent`);
+      };
+      const cityBody = await noteOf(`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`);
+      assert(!cityBody.includes('尚未录入'), '机关名称已补全，市级不应再提示尚未录入');
+      assertIncludes(cityBody, '内设机构、编制、职责与联系方式未录入', '市页机关节应说明内设机构仍未录入');
+      const stateBody = await noteOf(`#/local-government/${ids.tz}`);
+      assertIncludes(stateBody, '下设机构见下节', '州页机关节应指向下设机构一节');
 
       // 425 像素下三张卡改单列，且不横向溢出
       await cdp.viewport(425, 890);
@@ -1234,6 +1241,82 @@ const cases = [
         assertEqual(view.levels, 1, `${w}px 下只应显示当前层级的标题`);
         assert(view.cities > 0, `${w}px 下应列出该省所属市`);
       }
+    },
+  },
+  {
+    name: 'local/subordinate-units',
+    async run(cdp) {
+      await cdp.viewport(1440, 1000);
+      await cdp.open_('#/local-government');
+      await waitFor(() => cdp.evaluate(`!!window.PORTAL_LOCAL`), { label: '地方名录已载入' });
+      const ids = await cdp.evaluate(`(() => {
+        const d = window.PORTAL_LOCAL;
+        const tz = d.states.find(s => s.name === '天州');
+        const jz = tz.provinces.find(p => p.name === '京兆省');
+        return { tz: tz.id, jz: jz.id, city: jz.cities.find(c => c[1] === '长安市')[0] };
+      })()`);
+
+      await cdp.open_(`#/local-government/${ids.tz}`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length > 0`), { label: '州页列出下设机构' });
+      const state = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.local-unit')];
+        return {
+          count: rows.length,
+          first: rows[0].querySelector('strong').textContent.trim(),
+          firstDuty: rows[0].querySelector('small').textContent.trim(),
+          kinds: [...document.querySelectorAll('.local-units-kind')].map(el => el.textContent.trim()),
+          branch: document.querySelector('.local-units-branch').textContent.replace(/\s+/g, ' ').trim(),
+          asset: (rows.find(row => row.textContent.includes('国家资产局')) || {}).textContent || '',
+        };
+      })()`);
+      // 22 个党务机构：18 个工作部门 + 3 个单列 + 经济事务委员会下设的国家资产局
+      assertEqual(state.count, 22, `州页应列出 22 个下设机构（实际 ${state.count}）`);
+      assertEqual(state.first, '帝国党天州办公室', `首行应按「体系前缀 + 区划称名 + 机构名」拼全称（实际 ${state.first}）`);
+      assertIncludes(state.firstDuty, '文书、会务、督办', '每行应写出该机构的职掌');
+      assertEqual(state.kinds.join(' / '), '工作部门 / 单列', '下设机构应分工作部门与单列两类');
+      assertIncludes(state.branch, '党务体系', '区块应标明所属体系');
+      assertIncludes(state.branch, '帝国党天州', '区块应标明全称共用的前缀');
+      assertIncludes(state.asset, '经济事务委员会下设', '国家资产局应写明其上级是经济事务委员会');
+
+      // 省、市两级尚无下设机构名单，不得凭空渲染空壳
+      for (const [hash, label] of [[`#/local-government/${ids.tz}/${ids.jz}`, '省页'], [`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`, '市页']]) {
+        await cdp.open_(hash);
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-organ').length === 3`), { label: `${label}列出机关` });
+        const count = await cdp.evaluate(`document.querySelectorAll('.local-unit').length`);
+        assertEqual(count, 0, `${label}暂无下设机构名单，不应渲染条目（实际 ${count}）`);
+      }
+
+      // 窄屏下一列显示，且不横向溢出
+      await cdp.viewport(425, 900);
+      await cdp.open_(`#/local-government/${ids.tz}`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length > 0`), { label: '窄屏列出下设机构' });
+      const narrow = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('.local-unit')];
+        const widths = rows.map(row => Math.round(row.getBoundingClientRect().width));
+        return { overflow: document.documentElement.scrollWidth - innerWidth, distinct: new Set(widths).size, count: rows.length };
+      })()`);
+      assert(narrow.overflow <= 1, `425px 下不应横向滚动（超出 ${narrow.overflow}）`);
+      assertEqual(narrow.distinct, 1, '425px 下设机构应单列排布');
+
+      // 机构全称可直接检索，结果落到所属区划，并标出它是下设机构
+      await cdp.viewport(1280, 900);
+      await cdp.open_(`#/search?q=${encodeURIComponent('帝国党天州军事委员会')}&type=local`);
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#search-results .search-hit')`), { label: '检索下设机构' });
+      const hit = await cdp.evaluate(`(() => {
+        const row = document.querySelector('#search-results .search-hit');
+        return {
+          title: row.querySelector('h3').textContent.trim(),
+          sub: row.querySelector('p').textContent.trim(),
+          small: row.querySelector('small').textContent.trim(),
+          href: row.getAttribute('href'),
+          count: document.querySelectorAll('#search-results .search-hit').length,
+        };
+      })()`);
+      assertEqual(hit.title, '帝国党天州军事委员会', `检索下设机构应给出全称（实际 ${hit.title}）`);
+      assertIncludes(hit.sub, '天州', '结果应写出所属区划');
+      assertIncludes(hit.small, '下设机构', '结果应标明这是下设机构而非三个地方机关');
+      assert(hit.href.startsWith('#/local-government/'), `结果应落到区划页（实际 ${hit.href}）`);
+      assertEqual(hit.count, 1, `下设机构全称应只回到一条区划结果（实际 ${hit.count} 条）`);
     },
   },
 ];

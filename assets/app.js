@@ -177,6 +177,10 @@
   const localById = new Map();
   let localStates = [];
   let ORGANS = null;
+  // 下设机构：名单在 data/local-government-units.json，全称同样按体例拼出，不逐条落盘
+  let UNITS = null;
+  const BRANCH_NAMES = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
+  const UNIT_KINDS = ['工作部门', '单列'];
   const CITY_RANK = name => (String(name).endsWith('县') ? '县' : '市');
 
   function localChain(node){
@@ -194,6 +198,7 @@
   function indexLocalGovernment(data){
     localStates = Array.isArray(data.states) ? data.states : [];
     ORGANS = (data.source && data.source.organs) || null;
+    UNITS = (data.source && data.source.units) || null;
     localById.clear();
     for (const raw of localStates) {
       const stateNode = {
@@ -276,7 +281,43 @@
       branch: spec.branch,
       label: spec.label,
       name: spec.prefix + localEntityName(node) + spec.suffix,
+      hitLabel: '地方机关',
     }));
+  }
+  // 下设机构：只给本层级有名单的区划拼，省、市暂无名单则为空
+  function localUnitsOf(node){
+    if (!UNITS) return [];
+    const rows = [];
+    for (const group of UNITS.groups || []) {
+      const spec = (group.organs || {})[node.level] || [];
+      if (!spec.length) continue;
+      const base = group.prefix + localEntityName(node);
+      for (const unit of spec) {
+        rows.push({
+          name: unit.name, duty: unit.duty || '', kind: unit.kind || '', parent: unit.parent || '',
+          branch: group.branch, branchLabel: BRANCH_NAMES[group.branch] || group.branch,
+          base, full: base + unit.name, hitLabel: '下设机构',
+        });
+      }
+    }
+    return rows;
+  }
+  function localUnitHit(node, token){
+    const lower = token.toLowerCase();
+    const units = localUnitsOf(node);
+    for (const unit of units) if (unit.full.toLowerCase() === lower) return unit;
+    for (const unit of units) if (token.length >= 5 && unit.full.toLowerCase().includes(lower)) return unit;
+    return null;
+  }
+  function localUnitNames(){
+    if (!UNITS) return [];
+    const values = new Set();
+    for (const group of UNITS.groups || []) {
+      for (const list of Object.values(group.organs || {})) {
+        for (const unit of list) if (unit && unit.name) values.add(unit.name);
+      }
+    }
+    return [...values];
   }
   // 检索用：把「天华帝国」「帝国党」「政府委员会」「人民议会」这类前后缀剥掉，剩下的才是区划名
   function organPrefixes(){
@@ -290,6 +331,8 @@
     if (!ORGANS) return [];
     const values = new Set(['人民政府', '政府', '人民议会', '议会', '委员会']);
     for (const spec of ORGANS.branches) values.add(spec.suffix);
+    // 下设机构名也当后缀剥：帝国党天州办公室 → 天州
+    for (const name of localUnitNames()) values.add(name);
     return [...values].sort((a, b) => b.length - a.length);
   }
   function localCoreName(token){
@@ -603,8 +646,8 @@
       const scope = [];
       if (hitAll(node.name.toLowerCase(), bare)) scope.push('名称');
       else scope.push('归属');
-      const hit = organ ? toks.map(token => localOrganHit(node, token)).find(Boolean) : null;
-      if (hit) scope.push('机关');
+      const hit = organ ? toks.map(token => localOrganHit(node, token) || localUnitHit(node, token)).find(Boolean) : null;
+      if (hit) scope.push(hit.hitLabel || '机关');
       rows.push({ node, scope, organ: hit });
     }
     const score = node => {
@@ -836,6 +879,9 @@
   function localOrgansHtml(node){
     const organs = localOrgansOf(node);
     if (!organs.length) return '';
+    const note = localUnitsOf(node).length
+      ? '机关全称依国家构词体例写成；下设机构见下节，编制、职数与联系方式未录入。'
+      : '机关全称依国家构词体例写成；内设机构、编制、职责与联系方式未录入。';
     return `<h3 class="local-subhead">机关</h3>
 <div class="local-organs">${organs
       .map(organ => `<article class="local-organ">
@@ -843,7 +889,57 @@
   <strong>${esc(organ.name)}</strong>
 </article>`)
       .join('')}</div>
-<p class="local-organ-note">机关全称依国家构词体例写成；内设机构、编制、职责与联系方式未录入。</p>`;
+<p class="local-organ-note">${esc(note)}</p>`;
+  }
+  function orderUnits(list){
+    // 上级排在下级之前；上级不在本组时下级仍按原顺序出现
+    const out = [];
+    const done = new Set();
+    const walk = unit => {
+      if (done.has(unit)) return;
+      const parent = unit.parent ? list.find(item => item.name === unit.parent) : null;
+      if (parent) walk(parent);
+      done.add(unit);
+      out.push(unit);
+    };
+    for (const unit of list) walk(unit);
+    return out;
+  }
+  function localUnitsHtml(node){
+    const units = localUnitsOf(node);
+    if (!units.length) return '';
+    const branches = [...new Set(units.map(unit => unit.branch))];
+    const blocks = branches.map(branch => {
+      const mine = units.filter(unit => unit.branch === branch);
+      const body = UNIT_KINDS
+        .map(kind => {
+          const list = mine.filter(unit => unit.kind === kind);
+          if (!list.length) return '';
+          const rows = orderUnits(list).map(unit => {
+            const nested = unit.parent && list.some(item => item.name === unit.parent);
+            const lead = unit.parent ? `${unit.parent}下设　` : '';
+            return `<div class="local-unit${nested ? ' local-unit-nested' : ''}">
+  <strong><span class="local-unit-prefix">${esc(unit.base)}</span>${esc(unit.name)}</strong>
+  <small>${esc(lead)}${esc(unit.duty)}</small>
+</div>`;
+          }).join('');
+          return `<h4 class="local-units-kind">${esc(kind)}</h4>
+<div class="local-units">${rows}</div>`;
+        })
+        .join('');
+      return `<div class="local-units-branch"><span class="tag tag-quiet">${esc(mine[0].branchLabel)}</span><span class="local-units-base">${esc(mine[0].base)}</span></div>
+${body}`;
+    }).join('');
+    // 哪些体系还只有机关、没有下设机构名单，按数据算，不写死
+    const listed = new Set(units.map(unit => unit.branch));
+    const missing = (ORGANS ? ORGANS.branches : [])
+      .map(spec => spec.branch)
+      .filter(branch => !listed.has(branch))
+      .map(branch => BRANCH_NAMES[branch] || branch);
+    const gap = missing.length ? `${missing.join('、')}的下设机构名录未列，` : '';
+    return `<h3 class="local-subhead">下设机构</h3>
+${blocks}
+<p class="local-unit-note">机构名称由体系前缀、区划称名与机构名拼成；${esc(gap)}编制、职数、任免与联系方式亦未录入。</p>`;
   }
   function localCityGrid(nodes){
     if (!nodes.length) return '<p class="detail-empty">名录未列下辖单位。</p>';
@@ -867,6 +963,7 @@
       return `${localFactsHtml(node)}
 ${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
 ${localOrgansHtml(node)}
+${localUnitsHtml(node)}
 <h3 class="local-subhead">州治</h3>
 ${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记州治。</p>'}
 <h3 class="local-subhead">下辖区划</h3>
@@ -878,6 +975,7 @@ ${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class
       return `${localFactsHtml(node)}
 ${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
 ${localOrgansHtml(node)}
+${localUnitsHtml(node)}
 <h3 class="local-subhead">行政中心</h3>
 ${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记行政中心。</p>'}
 <h3 class="local-subhead">所属市</h3>
@@ -887,6 +985,7 @@ ${localCityGrid(cities)}`;
     return `${localFactsHtml(node)}
 ${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
 ${localOrgansHtml(node)}
+${localUnitsHtml(node)}
 <h3 class="local-subhead">上级区划</h3>
 ${parent ? `<div class="local-list">${localRowHtml(parent, true)}</div>` : '<p class="detail-empty">直隶中央。</p>'}
 <h3 class="local-subhead">下辖单位</h3>
@@ -913,7 +1012,7 @@ ${parent ? `<div class="local-list">${localRowHtml(parent, true)}</div>` : '<p c
   ${missing}
   ${head}
   ${localBodyHtml(node)}
-  <p class="local-source">区划名称、层级与上下级依据《天华帝国行政区划名录（含辖市）》；机关全称按国家构词体例写成，内设机构、编制、职责、驻地与地图未录入。</p>
+  <p class="local-source">区划名称、层级与上下级依据《天华帝国行政区划名录（含辖市）》；机关与下设机构的全称按国家构词体例写成，编制、任免、驻地与地图未录入。</p>
 </div>`;
   }
   function applyLocalFilter(){
@@ -1228,13 +1327,13 @@ ${doc.chapters.map(chapterHtml).join('')}
 </a>`).join('');
     const localHits = locals.shown.map(({ node, scope: where, organ }) => {
       const parents = localChain(node).slice(0, -1).map(x => x.name).join(' / ') || '直隶中央';
-      const title = organ ? mark(organ.name, toks) : mark(node.name, toks);
+      const title = organ ? mark(organ.full || organ.name, toks) : mark(node.name, toks);
       const sub = organ ? `${esc(node.name)} · ${esc(parents)}` : esc(parents);
       return `<a class="search-hit" href="${localHref(node)}">
   <span class="hit-kind">地方</span>
   <h3>${title}</h3>
   <p>${sub}</p>
-  <small>${organ ? '地方机关' : '行政区划'} · ${esc(localTierLabel(node))} · ${mark(node.path, toks)}<span class="hit-scope">匹配于${esc(where.join('、'))}</span></small>
+  <small>${organ ? esc(organ.hitLabel || '地方机关') : '行政区划'} · ${esc(localTierLabel(node))} · ${mark(node.path, toks)}<span class="hit-scope">匹配于${esc(where.join('、'))}</span></small>
 </a>`;
     }).join('');
     const localMore = locals.total > locals.shown.length
