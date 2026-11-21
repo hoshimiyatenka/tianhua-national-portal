@@ -38,13 +38,14 @@ OVERVIEW_JS = ROOT / "assets" / "overview.js"
 
 SOURCE = "《天华帝国党政议机构职责名录》"
 BRANCH_FALLBACK_SECTOR = {"party": "中枢", "parliament": "中枢", "government": ""}
+# 层级名按目录深度给：中央机关整体高于地方，故一级即帝国级，往下依次为州、省、司局、处、科
 LEVEL_LABELS = {
-    0: "最高机关",
-    1: "直属大机关",
-    2: "司局级机构",
-    3: "处室级机构",
-    4: "基层处室",
-    5: "五级内设机构",
+    0: "帝国级",
+    1: "州级",
+    2: "省级",
+    3: "司局级",
+    4: "处级",
+    5: "科级",
 }
 
 
@@ -213,8 +214,11 @@ def make_id(branch, parent_id, name):
 
 
 def classify_type(depth, name):
-    if depth <= 1:
-        return LEVEL_LABELS[depth]
+    """机构类型与层级分开取词：层级可以随等级口径改名，类型不该跟着漂。"""
+    if depth == 0:
+        return "最高机关"
+    if depth == 1:
+        return "直属机关"
     if name.endswith(("处", "室", "科")):
         return "内设处室"
     if name.endswith(("局", "司", "厅", "署", "台", "馆", "中心", "站", "队")):
@@ -223,7 +227,7 @@ def classify_type(depth, name):
         return "委员会"
     if name.endswith(("部", "院", "行", "总府", "本部", "总局", "总署")):
         return "组成机构"
-    return LEVEL_LABELS[depth]
+    return "内设机构"
 
 
 def build_overview(records, duty_path, name_path):
@@ -416,17 +420,20 @@ def main():
     DATA_JS.write_text(
         "window.PORTAL_DATA = " + json.dumps([slim(r) for r in curated], ensure_ascii=False, indent=2) + ";\n",
         encoding="utf-8",
+        newline="\n",
     )
     DIRECTORY_JS.write_text(
         "/* 由 tools/build_directory.py 生成；来源：设计稿/源文件/天华帝国党政议机构职责名录.docx */\n"
         "window.PORTAL_DIRECTORY=" + json.dumps([slim(r) for r in records], ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
+        newline="\n",
     )
     overview = build_overview(records, duty_doc, name_doc)
     OVERVIEW_JS.write_text(
         "/* 由 tools/build_directory.py 生成；计数取自正式目录，不手工编辑。 */\n"
         "window.PORTAL_OVERVIEW=" + json.dumps(overview, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
+        newline="\n",
     )
     print(f"已写入 {DATA_JS.relative_to(ROOT)}（{len(curated)} 条）")
     print(f"已写入 {DIRECTORY_JS.relative_to(ROOT)}（{len(records)} 条）")

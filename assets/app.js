@@ -15,8 +15,9 @@
   const SECTORS = ['全部领域','中枢','对外','生产','民生','司法','国防'];
   const SUPREME = ['party','government','parliament'];
   const PICKED = ['state-council','science','audit','parliament','party-law','procuratorate'];
-  const LEVELS = ['最高机关','直属大机关','司局级','处室级','基层处室','五级内设机构'];
-  const LEVEL_FILTERS = [['all','全部层级'],['top','最高机关'],['major','直属大机关'],['bureau','司局级'],['division','处室级及以下']];
+  // 层级名按目录深度给：中央机关整体高于地方，故一级即帝国级，往下依次为州、省、司局、处、科
+  const LEVELS = ['帝国级','州级','省级','司局级','处级','科级'];
+  const LEVEL_FILTERS = [['all','全部层级'],['top','帝国级'],['major','州级'],['bureau','省级'],['division','司局级及以下']];
   const PUBLIC_TOPICS = [
     { label:'教育', sub:'学校、学政、考选', org:'education' },
     { label:'卫生与防疫', sub:'医政、防疫、药品', org:'health' },
@@ -48,7 +49,7 @@
     }
     return D.filter(d => d.parent === id);
   }
-  const parentName = d => d.parent ? (org(d.parent)?.name || '') : '国家最高机关 · 三者平级';
+  const parentName = d => d.parent ? (org(d.parent)?.name || '') : '三者平级';
   const shortName = d => d.short || d.name;
   const levelLabel = d => LEVELS[d.depth] || '机构';
   const presentationOf = d => PRESENTATION.items[d.id] || null;
@@ -764,7 +765,7 @@
 </details></aside>
 <section class="b-main" id="directory">
   <nav class="b-breadcrumb" aria-label="面包屑"><a href="#/">国家综合门户</a>　/　机构名录</nav>
-  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自最高机关至内设处室逐一收录。</p></div><div class="b-title-actions">${modeSwitch('institutions')}<a class="text-link" href="#/overview">机构概览 →</a></div></div>
+  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自帝国级至基层内设逐一收录。</p></div><div class="b-title-actions">${modeSwitch('institutions')}<a class="text-link" href="#/overview">机构概览 →</a></div></div>
   <div class="b-inline-detail" id="inline-detail" hidden></div>
   <div class="b-search"><form class="searchbox" data-search-form="directory" role="search">${searchIcon}<input class="query-input" type="search" aria-label="搜索机构名录" placeholder="搜索机构名称、简称、职责或所属路径"><button type="submit" class="primary">搜索</button></form>
     <div class="b-active-scope" id="active-scope" aria-live="polite"></div></div>
@@ -1088,7 +1089,7 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     if (list) list.innerHTML = rows.slice((state.page-1)*state.size, state.page*state.size).map(d => {
       const kids = childrenOf(d.id);
       const context = nameCounts.get(d.name) > 1 ? `<p class="org-context">${esc(d._path || pathOf(d))}</p>` : '';
-      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '国家最高机关 · 平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
+      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '三者平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
     }).join('') || emptyResultHtml();
     const start = Math.max(1, Math.min(state.page-2, pages-4));
     const nums = Array.from({ length:Math.min(5,pages) }, (_,i) => start+i);
@@ -1297,16 +1298,16 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   <div class="eyebrow">全站目录</div>
   <h1>机构概览</h1>
   <p class="lead-text">全部计数由两份机构源文档生成，与机构名录同源；每一行都可进入对应筛选结果。</p>
-  <div class="ov-total"><span>${o.total.toLocaleString('zh-CN')}</span><small>个机构，党政议三系自最高机关至内设处室</small></div>
+  <div class="ov-total"><span>${o.total.toLocaleString('zh-CN')}</span><small>个机构，党政议三系自帝国级至基层内设</small></div>
 </div>
 <div class="ov-cards">${cards}</div>
 <section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">01</span><h2>目录层级</h2><div class="eyebrow">DEPTH</div></div>
 <div class="chapter-body"><div class="ov-rows">${depths}</div>
-  <p class="intro-note">处室级、基层处室与五级内设机构同归「处室级及以下」筛选；层级为目录深度，不等同于现实行政级别。</p></div></section>
+  <p class="intro-note">司局级、处级与科级合并为「司局级及以下」一档筛选；层级按目录深度计算，不等同于现实行政级别。</p></div></section>
 <section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">02</span><h2>政府职能分组</h2><div class="eyebrow">SECTORS</div></div>
 <div class="chapter-body"><div class="ov-rows">${sectors}</div>
   <p class="intro-note">仅统计政府体系。深层机构的职能领域沿用最近一级有领域的上级，属浏览分组，不改变机构隶属；党务、议会不套用政府职能分类。</p></div></section>
-<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">03</span><h2>直属大机关</h2><div class="eyebrow">DIRECT</div></div>
+<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">03</span><h2>州级机关</h2><div class="eyebrow">DIRECT</div></div>
 <div class="chapter-body"><div class="ov-direct">${direct}</div></div></section>
 <section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>资料说明</h2></div>
 <div class="chapter-body"><dl class="ov-source">
