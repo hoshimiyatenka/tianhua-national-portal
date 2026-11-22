@@ -1101,11 +1101,11 @@ const cases = [
         '天华帝国帝国党长安市委员会 / 天华帝国长安市政府委员会 / 天华帝国长安市人民议会',
         '市页三个机关的全称应按市名拼接',
       );
-      // 天京按源文件为州级，机关称名不加「市」
+      // 天京按源文件为州级，但按市制称名，全称带「市」
       assertEqual(
         (await names(`#/local-government/${ids.tj}`, '天京页')).join(' / '),
-        '天华帝国帝国党天京委员会 / 天华帝国天京政府委员会 / 天华帝国天京人民议会',
-        '天京的机关称名取区划名，不自行加级别字',
+        '天华帝国帝国党天京市委员会 / 天华帝国天京市政府委员会 / 天华帝国天京市人民议会',
+        '天京的机关称名按体例表取「天京市」',
       );
 
       // 机关名已按体例补全，不再出现占位式的「机关名称尚未录入」
@@ -1116,7 +1116,7 @@ const cases = [
       };
       const cityBody = await noteOf(`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`);
       assert(!cityBody.includes('尚未录入'), '机关名称已补全，市级不应再提示尚未录入');
-      assertIncludes(cityBody, '内设机构、编制、职责与联系方式未录入', '市页机关节应说明内设机构仍未录入');
+      assertIncludes(cityBody, '下设机构见下节', '市页机关节应指向下设机构一节');
       const stateBody = await noteOf(`#/local-government/${ids.tz}`);
       assertIncludes(stateBody, '下设机构见下节', '州页机关节应指向下设机构一节');
 
@@ -1253,37 +1253,72 @@ const cases = [
         const d = window.PORTAL_LOCAL;
         const tz = d.states.find(s => s.name === '天州');
         const jz = tz.provinces.find(p => p.name === '京兆省');
-        return { tz: tz.id, jz: jz.id, city: jz.cities.find(c => c[1] === '长安市')[0] };
+        return { tz: tz.id, jz: jz.id, city: jz.cities.find(c => c[1] === '长安市')[0],
+          capital: d.states.find(s => s.name === '天京').id, seat: tz.seat[0],
+          county: (() => { for (const s of d.states) for (const p of s.provinces || []) { const c = (p.cities || []).find(x => x[1].endsWith('县')); if (c) return { s: s.id, p: p.id, c: c[0] }; } return null; })() };
       })()`);
 
       await cdp.open_(`#/local-government/${ids.tz}`);
       await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length > 0`), { label: '州页列出下设机构' });
       const state = await cdp.evaluate(`(() => {
         const rows = [...document.querySelectorAll('.local-unit')];
+        const find = name => rows.find(row => row.textContent.includes(name)) || {};
         return {
           count: rows.length,
-          first: rows[0].querySelector('strong').textContent.trim(),
-          firstDuty: rows[0].querySelector('small').textContent.trim(),
+          tier: document.querySelector('.local-subhead[data-unit-tier]').dataset.unitTier,
+          standing: (find('常务委员会').querySelector('strong') || {}).textContent || '',
+          office: (find('办公室').querySelector('strong') || {}).textContent || '',
+          officeDuty: (find('办公室').querySelector('small') || {}).textContent || '',
           kinds: [...document.querySelectorAll('.local-units-kind')].map(el => el.textContent.trim()),
           branch: document.querySelector('.local-units-branch').textContent.replace(/\s+/g, ' ').trim(),
+          branches: [...document.querySelectorAll('.local-units-branch')].map(el => el.textContent.replace(/\s+/g, ' ').trim()),
+          finance: (find('财政局').querySelector('strong') || {}).textContent || '',
+          court: (find('高等法院').querySelector('strong') || {}).textContent || '',
+          budget: (find('人民议会预算委员会').querySelector('strong') || {}).textContent || '',
+          allText: document.querySelector('.local-units-branch').parentElement.textContent,
+          note: document.querySelector('.local-unit-note').textContent.trim(),
           asset: (rows.find(row => row.textContent.includes('国家资产局')) || {}).textContent || '',
         };
       })()`);
-      // 22 个党务机构：18 个工作部门 + 3 个单列 + 经济事务委员会下设的国家资产局
-      assertEqual(state.count, 22, `州页应列出 22 个下设机构（实际 ${state.count}）`);
-      assertEqual(state.first, '帝国党天州办公室', `首行应按「体系前缀 + 区划称名 + 机构名」拼全称（实际 ${state.first}）`);
-      assertIncludes(state.firstDuty, '文书、会务、督办', '每行应写出该机构的职掌');
-      assertEqual(state.kinds.join(' / '), '工作部门 / 单列', '下设机构应分工作部门与单列两类');
-      assertIncludes(state.branch, '党务体系', '区块应标明所属体系');
-      assertIncludes(state.branch, '帝国党天州', '区块应标明全称共用的前缀');
+      // 82 个下设机构：党务 25（含常务机关），政府 35，议会 22（后两者无常委会）
+      assertEqual(state.count, 82, `州页应列出 82 个下设机构（实际 ${state.count}）`);
+      assertEqual(state.tier, 'state', '州页应按州级名单渲染');
+      assertEqual(state.standing, '帝国党天州常务委员会', '州级应设常务委员会');
+      assertEqual(state.office, '帝国党天州办公室', '党务全称应按「帝国党 + 区划称名 + 机构名」拼出');
+      assertIncludes(state.officeDuty, '文书、会务、督办', '每行应写出该机构的职掌');
+      assertEqual(state.kinds.join(' / '), '常务机关 / 工作部门 / 单列 / 工作部门 / 单列 / 工作部门 / 单列', '三体系各区块独立分栏，只党务有常务机关');
+      assertIncludes(state.branch, '党务体系', '首个区块应为党务体系');
+      assertIncludes(state.branch, '帝国党天州', '党务区块应标明全称共用的前缀');
+      assertEqual(state.branches.length, 3, '党务、政府、议会各占一个区块');
+      assert(state.branches.some(text => text.includes('政府体系') && text.includes('天华帝国天州')), '政府区块应标明前缀为天华帝国天州');
+      assert(state.branches.some(text => text.includes('议会体系') && text.includes('天华帝国天州')), '议会区块应标明前缀为天华帝国天州');
+      assertEqual(state.finance, '天华帝国天州财政局', '政府全称应按「天华帝国 + 区划称名 + 机构名」拼出');
+      assertEqual(state.court, '天华帝国天州高等法院', '政府单列机构也应带全称前缀');
+      assertEqual(state.budget, '天华帝国天州人民议会预算委员会', '议会全称自带「人民议会」');
+      assert(!state.allText.includes('人民议会常务委员会'), '议会侧不设常务委员会');
+      assert(!state.note.includes('名录未列'), '三系齐全时不再提示缺项');
       assertIncludes(state.asset, '经济事务委员会下设', '国家资产局应写明其上级是经济事务委员会');
 
-      // 省、市两级尚无下设机构名单，不得凭空渲染空壳
-      for (const [hash, label] of [[`#/local-government/${ids.tz}/${ids.jz}`, '省页'], [`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`, '市页']]) {
+      // 省、市两级沿用同一份名单；按区划实际等级取名单，不按所在容器：
+      // 天京（京、州级）取州级，州治市（省级市）与省取省级，其余市与县取市级。
+      for (const [hash, label, tier] of [
+        [`#/local-government/${ids.tz}/${ids.jz}`, '省页', 'province'],
+        [`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`, '市页', 'city'],
+        [`#/local-government/${ids.tz}/${ids.seat}`, '州治市页', 'province'],
+        [`#/local-government/${ids.capital}`, '天京页', 'state'],
+        ...(ids.county ? [[`#/local-government/${ids.county.s}/${ids.county.p}/${ids.county.c}`, '县页', 'city']] : []),
+      ]) {
         await cdp.open_(hash);
-        await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-organ').length === 3`), { label: `${label}列出机关` });
-        const count = await cdp.evaluate(`document.querySelectorAll('.local-unit').length`);
-        assertEqual(count, 0, `${label}暂无下设机构名单，不应渲染条目（实际 ${count}）`);
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length === 82`), { label: `${label}列出 82 个下设机构` });
+        const got = await cdp.evaluate(`(() => ({
+          count: document.querySelectorAll('.local-unit').length,
+          tier: document.querySelector('.local-subhead[data-unit-tier]').dataset.unitTier,
+          standing: document.querySelector('.local-unit strong').textContent.trim(),
+        }))()`);
+        assertEqual(got.count, 82, `${label}应列出 82 个下设机构（实际 ${got.count}）`);
+        assertEqual(got.tier, tier, `${label}应按${tier}名单渲染`);
+        assert(got.standing.includes('常务委员会'), `${label}也应设常务委员会`);
+        if (label === '天京页') assertEqual(got.standing, '帝国党天京市常务委员会', '天京的下设机构全称也应带「市」');
       }
 
       // 窄屏下一列显示，且不横向溢出
@@ -1317,6 +1352,23 @@ const cases = [
       assertIncludes(hit.small, '下设机构', '结果应标明这是下设机构而非三个地方机关');
       assert(hit.href.startsWith('#/local-government/'), `结果应落到区划页（实际 ${hit.href}）`);
       assertEqual(hit.count, 1, `下设机构全称应只回到一条区划结果（实际 ${hit.count} 条）`);
+
+      // 首都的称名被体例表覆盖为「天京市」，机关与下设机构全称检索也要命中
+      for (const [keyword, expected] of [
+        ['天华帝国帝国党天京市委员会', '天华帝国帝国党天京市委员会'],
+        ['帝国党天京市常务委员会', '帝国党天京市常务委员会'],
+        ['天华帝国天州财政局', '天华帝国天州财政局'],
+        ['天华帝国天州人民议会预算委员会', '天华帝国天州人民议会预算委员会'],
+      ]) {
+        await cdp.open_(`#/search?q=${encodeURIComponent(keyword)}&type=local`);
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('#search-results .search-hit')`), { label: `检索 ${keyword}` });
+        const found = await cdp.evaluate(`(() => {
+          const row = document.querySelector('#search-results .search-hit');
+          return { title: row.querySelector('h3').textContent.trim(), count: document.querySelectorAll('#search-results .search-hit').length };
+        })()`);
+        assertEqual(found.title, expected, `检索「${keyword}」应给出全称`);
+        assertEqual(found.count, 1, `检索「${keyword}」应只回到一条结果`);
+      }
     },
   },
 ];
