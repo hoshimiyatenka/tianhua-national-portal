@@ -501,19 +501,35 @@ def load_units():
         if not organs:
             raise SystemExit(f"机构名单分组没有层级：{group['key']}")
         for level, units in organs.items():
-            if level not in {"state", "province", "city"}:
+            if level not in {"state", "province", "city", "county"}:
                 raise SystemExit(f"机构名单层级非法：{level}")
             if not isinstance(units, list) or not units:
                 raise SystemExit(f"机构名单为空：{group['key']} / {level}")
-            names = set()
+            # tierNames 是本级改名：州总行/省分行/市中心支行/县支行、高等/中级/基层法院
+            applied = []
             for unit in units:
+                copy = json.loads(json.dumps(unit, ensure_ascii=False))
+                aliases = copy.pop("tierNames", None) or {}
+                if aliases:
+                    if not isinstance(aliases, dict):
+                        raise SystemExit(f"机构层级别名格式非法：{unit['name']}")
+                    if level != "state" and level not in aliases:
+                        raise SystemExit(f"机构缺少 {level} 层别名：{unit['name']}")
+                    if level in aliases and not aliases[level]:
+                        raise SystemExit(f"机构层级别名为空：{unit['name']} / {level}")
+                    if level in aliases:
+                        copy["name"] = aliases[level]
+                applied.append(copy)
+            organs[level] = applied
+            names = set()
+            for unit in applied:
                 for key in ("name", "duty", "kind"):
                     if not unit.get(key):
                         raise SystemExit(f"机构缺少 {key}：{unit.get('name')}")
                 if unit["name"] in names:
                     raise SystemExit(f"机构重名：{group['key']} / {level} / {unit['name']}")
                 names.add(unit["name"])
-            for unit in units:
+            for unit in applied:
                 parent = unit.get("parent") or ""
                 if parent:
                     if parent not in names:
@@ -527,21 +543,27 @@ def check_units(units, states):
     """按名单给三级区划拼全称，检查重名与计数。
 
     天京为州级、州治市为省级，所以「市」不能一概按最低一级取名单：
-    这里按区划的实际等级归到 state / province / city 三套名单。
+    这里按区划的实际等级归到 state / province / city / county 四套名单。
     同名市按完整归属路径区分，不当作重复。
     """
     groups = units.get("groups") or []
-    divisions = {"state": [], "province": [], "city": []}
+    divisions = {"state": [], "province": [], "city": [], "county": []}
+
+    def tier_of(name):
+        return "county" if name.endswith("县") else "city"
+
     for state in states:
         divisions["state"].append((state["name"],))
         if state.get("seat"):
-            divisions["city"].append((state["name"], state["seat"]))
+            divisions[tier_of(state["seat"])].append((state["name"], state["seat"]))
         for province in state.get("provinces") or []:
             divisions["province"].append((state["name"], province["name"]))
             if province.get("center"):
-                divisions["city"].append((state["name"], province["name"], province["center"]))
+                divisions[tier_of(province["center"])].append(
+                    (state["name"], province["name"], province["center"])
+                )
             for city in province.get("cities") or []:
-                divisions["city"].append((state["name"], province["name"], city))
+                divisions[tier_of(city)].append((state["name"], province["name"], city))
     total = 0
     by_level = {}
     owners = {}
@@ -661,7 +683,9 @@ def main():
         f"下设机构 {unit_stats['units']} 条（"
         + "、".join(
             f"{label} {unit_stats['by_level'].get(level, 0)}"
-            for level, label in (("state", "州级"), ("province", "省级"), ("city", "市县"))
+            for level, label in (
+                ("state", "州级"), ("province", "省级"), ("city", "市级"), ("county", "县级")
+            )
         )
         + f"；每州级区划 {unit_stats['per_state']} 个）"
     )
