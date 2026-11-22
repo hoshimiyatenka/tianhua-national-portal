@@ -7,5 +7,5 @@
     { "key": "parliament", "branch": "parliament", "label": "议会", "prefix": "天华帝国", "suffix": "人民议会" }
   ],
   "central": { "party": "中央", "government": "中央", "parliament": "最高" },
-  "entityNames": {}
+  "entityNames": { "s-c959854966": "天京市" }
 }

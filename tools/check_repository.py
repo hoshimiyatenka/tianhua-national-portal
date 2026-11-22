@@ -258,7 +258,7 @@ def check_local_units(local, directory):
                         isinstance(unit.get(key), str) and unit[key].strip(),
                         f"Unit is missing {key}: {group['key']}/{level}",
                     )
-                require(unit["kind"] in {"工作部门", "单列"}, f"Unknown unit kind: {unit['name']}")
+                require(unit["kind"] in {"常务机关", "工作部门", "单列"}, f"Unknown unit kind: {unit['name']}")
                 require(unit["name"] not in names, f"Duplicate unit: {group['key']}/{level}/{unit['name']}")
                 names.add(unit["name"])
                 central = unit.get("central") or ""

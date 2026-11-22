@@ -489,6 +489,15 @@ def load_units():
         if group["branch"] not in {"party", "government", "parliament"}:
             raise SystemExit(f"机构名单体系非法：{group['branch']}")
         organs = group.get("organs") or {}
+        shared = group.get("shared")
+        if shared is not None:
+            if organs:
+                raise SystemExit(f"机构名单同时写了 organs 与 shared：{group['key']}")
+            levels = group.get("levels") or []
+            if not isinstance(levels, list) or not levels:
+                raise SystemExit(f"共用名单缺少 levels：{group['key']}")
+            organs = {level: json.loads(json.dumps(shared, ensure_ascii=False)) for level in levels}
+            group["organs"] = organs
         if not organs:
             raise SystemExit(f"机构名单分组没有层级：{group['key']}")
         for level, units in organs.items():
@@ -515,22 +524,46 @@ def load_units():
 
 
 def check_units(units, states):
-    """按名单给每个州拼出下设机构，检查重名与计数。"""
+    """按名单给三级区划拼全称，检查重名与计数。
+
+    天京为州级、州治市为省级，所以「市」不能一概按最低一级取名单：
+    这里按区划的实际等级归到 state / province / city 三套名单。
+    同名市按完整归属路径区分，不当作重复。
+    """
     groups = units.get("groups") or []
-    divisions = [state for state in states]
+    divisions = {"state": [], "province": [], "city": []}
+    for state in states:
+        divisions["state"].append((state["name"],))
+        if state.get("seat"):
+            divisions["city"].append((state["name"], state["seat"]))
+        for province in state.get("provinces") or []:
+            divisions["province"].append((state["name"], province["name"]))
+            if province.get("center"):
+                divisions["city"].append((state["name"], province["name"], province["center"]))
+            for city in province.get("cities") or []:
+                divisions["city"].append((state["name"], province["name"], city))
     total = 0
+    by_level = {}
     owners = {}
     for group in groups:
-        spec = group["organs"].get("state") or []
-        for state in divisions:
-            for unit in spec:
-                full = group["prefix"] + state["name"] + unit["name"]
-                owners.setdefault(full, []).append(state["name"])
-                total += 1
-    duplicated = {full: names for full, names in owners.items() if len(names) > 1}
+        for level, paths in divisions.items():
+            spec = group["organs"].get(level) or []
+            if not spec:
+                continue
+            by_level[level] = by_level.get(level, 0) + len(spec) * len(paths)
+            for path in paths:
+                for unit in spec:
+                    full = group["prefix"] + path[-1] + unit["name"]
+                    owners.setdefault(full, []).append(" / ".join(path))
+                    total += 1
+    duplicated = {full: paths for full, paths in owners.items() if len(paths) != len(set(paths))}
     if duplicated:
-        raise SystemExit(f"地方机构全称重复：{sorted(duplicated)[:3]}")
-    return {"units": total, "per_state": sum(len(g["organs"].get("state") or []) for g in groups)}
+        raise SystemExit(f"同一区划内下设机构全称重复：{sorted(duplicated)[:3]}")
+    return {
+        "units": total,
+        "by_level": by_level,
+        "per_state": sum(len(g["organs"].get("state") or []) for g in groups),
+    }
 
 
 def emit(states, actual, organs, units, source: Path):
@@ -625,8 +658,12 @@ def main():
         + (f"；同名机关 {len(organ_stats['ambiguous'])} 组" if organ_stats["ambiguous"] else "")
     )
     print(
-        f"下设机构 {unit_stats['units']} 条（每州 {unit_stats['per_state']} 个 × "
-        f"{actual['states']} 个州级区划）"
+        f"下设机构 {unit_stats['units']} 条（"
+        + "、".join(
+            f"{label} {unit_stats['by_level'].get(level, 0)}"
+            for level, label in (("state", "州级"), ("province", "省级"), ("city", "市县"))
+        )
+        + f"；每州级区划 {unit_stats['per_state']} 个）"
     )
 
 

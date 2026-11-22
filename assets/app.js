@@ -180,7 +180,7 @@
   // 下设机构：名单在 data/local-government-units.json，全称同样按体例拼出，不逐条落盘
   let UNITS = null;
   const BRANCH_NAMES = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
-  const UNIT_KINDS = ['工作部门', '单列'];
+  const UNIT_KINDS = ['常务机关', '工作部门', '单列'];
   const CITY_RANK = name => (String(name).endsWith('县') ? '县' : '市');
 
   function localChain(node){
@@ -238,7 +238,8 @@
     }
     for (const node of localById.values()) {
       node.path = localPath(node);
-      node._search = (node.name + ' ' + node.path).toLowerCase();
+      // 称名可被 entityNames 覆盖（如天京 → 天京市），全称检索用覆盖后的名字也要命中
+      node._search = (node.name + ' ' + localEntityName(node) + ' ' + node.path).toLowerCase();
     }
   }
 
@@ -284,12 +285,19 @@
       hitLabel: '地方机关',
     }));
   }
-  // 下设机构：只给本层级有名单的区划拼，省、市暂无名单则为空
+  // 下设机构按区划的实际等级取名单，不按所在容器：天京为州级，州治市为省级，
+  // 其余市与县按市级。名单三套通用，见 data/local-government-units.json。
+  function unitTier(node){
+    if (node.level === 'state' || node.rank === '州级' || node.rank === '京') return 'state';
+    if (node.level === 'province' || node.rank === '省级市') return 'province';
+    return 'city';
+  }
   function localUnitsOf(node){
     if (!UNITS) return [];
     const rows = [];
+    const tier = unitTier(node);
     for (const group of UNITS.groups || []) {
-      const spec = (group.organs || {})[node.level] || [];
+      const spec = (group.organs || {})[tier] || [];
       if (!spec.length) continue;
       const base = group.prefix + localEntityName(node);
       for (const unit of spec) {
@@ -644,7 +652,7 @@
     for (const node of localById.values()) {
       if (!hitAll(node._search, bare)) continue;
       const scope = [];
-      if (hitAll(node.name.toLowerCase(), bare)) scope.push('名称');
+      if (hitAll(node.name.toLowerCase(), bare) || hitAll(localEntityName(node).toLowerCase(), bare)) scope.push('名称');
       else scope.push('归属');
       const hit = organ ? toks.map(token => localOrganHit(node, token) || localUnitHit(node, token)).find(Boolean) : null;
       if (hit) scope.push(hit.hitLabel || '机关');
@@ -937,7 +945,7 @@ ${body}`;
       .filter(branch => !listed.has(branch))
       .map(branch => BRANCH_NAMES[branch] || branch);
     const gap = missing.length ? `${missing.join('、')}的下设机构名录未列，` : '';
-    return `<h3 class="local-subhead">下设机构</h3>
+    return `<h3 class="local-subhead" data-unit-tier="${esc(unitTier(node))}">下设机构</h3>
 ${blocks}
 <p class="local-unit-note">机构名称由体系前缀、区划称名与机构名拼成；${esc(gap)}编制、职数、任免与联系方式亦未录入。</p>`;
   }
