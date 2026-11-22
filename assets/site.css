@@ -513,6 +513,12 @@ button,a { min-height:0; }
 .local-unit-prefix { color:var(--muted); font-weight:400; }
 .local-unit small { font-size:11px; color:var(--muted); line-height:1.7; overflow-wrap:anywhere; }
 .local-unit-nested { padding-left:16px; border-left:2px solid var(--line); }
+.local-unit-filter { display:flex; align-items:center; gap:6px 10px; flex-wrap:wrap; margin:14px 0 4px; font-size:11px; color:var(--muted); }
+.local-unit-filter button { min-height:32px; padding:6px 10px; border:1px solid var(--line); background:var(--surface); color:var(--muted); font-size:11px; cursor:pointer; }
+.local-unit-filter button:hover { color:var(--ink); }
+.local-unit-filter button[aria-pressed="true"] { border-color:var(--brand); color:var(--ink); }
+.local-unit-filter span:last-child { margin-left:auto; color:var(--action); }
+.local-unit[hidden], .local-units[hidden], .local-units-kind[hidden], .local-units-branch[hidden] { display:none; }
 .local-unit-note { font-size:11px; color:var(--muted); line-height:1.9; margin:14px 0 0; }
 .local-source { margin-top:32px; border-top:1px solid var(--line); padding-top:14px; }
 @media(max-width:720px){

@@ -161,7 +161,7 @@
   const state = {
     view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
     parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:'',
-    localId:'', badLocal:'', localQ:''
+    localId:'', badLocal:'', localQ:'', unitBranch:'all', unitKind:'all'
   };
   const store = {
     get(k){ try { return localStorage.getItem(k); } catch { return null; } },
@@ -179,6 +179,8 @@
   let ORGANS = null;
   // 下设机构：名单在 data/local-government-units.json，全称同样按体例拼出，不逐条落盘
   let UNITS = null;
+  // 机构短名索引：按档位存，搜「财政局」「支行」不必遍历一万多个区划
+  let UNIT_INDEX = null;
   const BRANCH_NAMES = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
   const UNIT_KINDS = ['常务机关', '工作部门', '单列'];
   const CITY_RANK = name => (String(name).endsWith('县') ? '县' : '市');
@@ -199,6 +201,21 @@
     localStates = Array.isArray(data.states) ? data.states : [];
     ORGANS = (data.source && data.source.organs) || null;
     UNITS = (data.source && data.source.units) || null;
+    UNIT_INDEX = {};
+    for (const group of UNITS ? UNITS.groups || [] : []) {
+      for (const [tier, list] of Object.entries(group.organs || {})) {
+        const bucket = UNIT_INDEX[tier] || (UNIT_INDEX[tier] = new Map());
+        for (const unit of list) {
+          const entry = {
+            name: unit.name, duty: unit.duty || '', kind: unit.kind || '', parent: unit.parent || '',
+            branch: group.branch, branchLabel: BRANCH_NAMES[group.branch] || group.branch,
+            prefix: group.prefix, hitLabel: '下设机构',
+          };
+          if (!bucket.has(unit.name)) bucket.set(unit.name, []);
+          bucket.get(unit.name).push(entry);
+        }
+      }
+    }
     localById.clear();
     for (const raw of localStates) {
       const stateNode = {
@@ -286,10 +303,11 @@
     }));
   }
   // 下设机构按区划的实际等级取名单，不按所在容器：天京为州级，州治市为省级，
-  // 其余市与县按市级。名单三套通用，见 data/local-government-units.json。
+  // 市与县分开取——银行、法院在县里的叫法不同，见 data/local-government-units.json。
   function unitTier(node){
     if (node.level === 'state' || node.rank === '州级' || node.rank === '京') return 'state';
     if (node.level === 'province' || node.rank === '省级市') return 'province';
+    if (node.rank === '县') return 'county';
     return 'city';
   }
   function localUnitsOf(node){
@@ -316,6 +334,18 @@
     for (const unit of units) if (unit.full.toLowerCase() === lower) return unit;
     for (const unit of units) if (token.length >= 5 && unit.full.toLowerCase().includes(lower)) return unit;
     return null;
+  }
+  // 短名检索：「财政局」在任一档位名单里就算，命中后给该区划的完整机构名
+  function localShortUnitOf(token, tier){
+    const bucket = UNIT_INDEX && UNIT_INDEX[tier];
+    const entries = bucket ? bucket.get(token) || [] : [];
+    return entries.length ? entries[0] : null;
+  }
+  function localShortUnitHit(node, token){
+    const entry = localShortUnitOf(token, unitTier(node));
+    if (!entry) return null;
+    const base = entry.prefix + localEntityName(node);
+    return { ...entry, base, full: base + entry.name };
   }
   function localUnitNames(){
     if (!UNITS) return [];
@@ -641,28 +671,52 @@
   }
   // 机关全称按体例拼出，检索时先剥掉前后缀回到区划名，再标出命中的是哪一套机关
   function searchLocal(toks, limit = 30){
-    if (!LOCAL) return { rows: [], total: 0, shown: [], organ: false };
-    let organ = false;
-    const bare = toks.map(token => {
+    if (!LOCAL) return { rows: [], total: 0, shown: [], organ: false, shortUnit: false };
+    // 三种词分开走：机构短名（财政局）、全称（天华帝国天州财政局）、普通地名
+    const terms = toks.map(token => {
+      const short = ['state', 'province', 'city', 'county'].some(tier => localShortUnitOf(token, tier));
+      if (short) return { kind:'unit', token };
       const core = localCoreName(token);
-      if (core && core !== token) { organ = true; return core; }
-      return token;
+      if (core && core !== token) return { kind:'organ', core, token };
+      return { kind:'text', core: token, token };
     });
+    const organ = terms.some(t => t.kind === 'organ');
+    const shortUnit = terms.some(t => t.kind === 'unit');
     const rows = [];
     for (const node of localById.values()) {
-      if (!hitAll(node._search, bare)) continue;
       const scope = [];
-      if (hitAll(node.name.toLowerCase(), bare) || hitAll(localEntityName(node).toLowerCase(), bare)) scope.push('名称');
-      else scope.push('归属');
-      const hit = organ ? toks.map(token => localOrganHit(node, token) || localUnitHit(node, token)).find(Boolean) : null;
-      if (hit) scope.push(hit.hitLabel || '机关');
+      const cores = [];
+      let hit = null;
+      let ok = true;
+      for (const term of terms) {
+        if (term.kind === 'unit') {
+          const u = localShortUnitHit(node, term.token);
+          if (!u) { ok = false; break; }
+          hit = u;
+          scope.push('下设机构');
+          continue;
+        }
+        if (!hitAll(node._search, [term.core])) { ok = false; break; }
+        cores.push(term.core);
+        if (term.kind === 'organ') {
+          const h = localOrganHit(node, term.token) || localUnitHit(node, term.token);
+          if (h) hit = h;
+        }
+      }
+      if (!ok) continue;
+      if (cores.length) {
+        const named = hitAll(node.name.toLowerCase(), cores) || hitAll(localEntityName(node).toLowerCase(), cores);
+        scope.unshift(named ? '名称' : '归属');
+      }
       rows.push({ node, scope, organ: hit });
     }
     const score = node => {
+      if (shortUnit) return { state:4, province:3, city:2, county:1 }[node.level] || 0;
       const name = node.name.toLowerCase();
-      if (bare.length === 1) {
-        if (name === bare[0]) return 5;
-        if (name.startsWith(bare[0])) return 4;
+      if (terms.length === 1 && terms[0].kind !== 'unit') {
+        const core = terms[0].core.toLowerCase();
+        if (name === core) return 5;
+        if (name.startsWith(core)) return 4;
       }
       return 1;
     };
@@ -670,7 +724,7 @@
     // 输入的是机关全称时，只保留名称命中：同省下辖的市都「在」这个省里，但用户要的是那一级机关
     const named = rows.filter(row => row.scope.includes('名称'));
     const rows2 = organ && named.length ? named : rows;
-    return { rows: rows2, total: rows2.length, shown: rows2.slice(0, limit), organ };
+    return { rows: rows2, total: rows2.length, shown: rows2.slice(0, limit), organ, shortUnit };
   }
 
   /* ---------------- 查询 ---------------- */
@@ -926,7 +980,7 @@
           const rows = orderUnits(list).map(unit => {
             const nested = unit.parent && list.some(item => item.name === unit.parent);
             const lead = unit.parent ? `${unit.parent}下设　` : '';
-            return `<div class="local-unit${nested ? ' local-unit-nested' : ''}">
+            return `<div class="local-unit${nested ? ' local-unit-nested' : ''}" data-branch="${esc(unit.branch)}" data-kind="${esc(unit.kind)}">
   <strong><span class="local-unit-prefix">${esc(unit.base)}</span>${esc(unit.name)}</strong>
   <small>${esc(lead)}${esc(unit.duty)}</small>
 </div>`;
@@ -945,7 +999,20 @@ ${body}`;
       .filter(branch => !listed.has(branch))
       .map(branch => BRANCH_NAMES[branch] || branch);
     const gap = missing.length ? `${missing.join('、')}的下设机构名录未列，` : '';
+    const filterButton = (key, value, text) =>
+      `<button type="button" data-unit-filter="${esc(key)}:${esc(value)}" aria-pressed="false">${esc(text)}</button>`;
+    const branchChoices = [
+      ['all', '全部'], ...branches.map(branch => [branch, BRANCH_NAMES[branch] || branch]),
+    ];
+    const kindChoices = ['all', ...UNIT_KINDS.filter(kind => units.some(unit => unit.kind === kind))]
+      .map(kind => [kind, kind === 'all' ? '全部' : kind]);
+    const filter = `<div class="local-unit-filter" role="group" aria-label="筛选下设机构">
+  <span>体系</span>${branchChoices.map(item => filterButton('branch', item[0], item[1])).join('')}
+  <span>类别</span>${kindChoices.map(item => filterButton('kind', item[0], item[1])).join('')}
+  <span id="unit-filter-note" role="status" aria-live="polite"></span>
+</div>`;
     return `<h3 class="local-subhead" data-unit-tier="${esc(unitTier(node))}">下设机构</h3>
+${filter}
 ${blocks}
 <p class="local-unit-note">机构名称由体系前缀、区划称名与机构名拼成；${esc(gap)}编制、职数、任免与联系方式亦未录入。</p>`;
   }
@@ -1025,16 +1092,50 @@ ${parent ? `<div class="local-list">${localRowHtml(parent, true)}</div>` : '<p c
   }
   function applyLocalFilter(){
     const box = $('#local-rows');
-    if (!box) return;
-    const query = state.localQ.trim().toLowerCase();
-    let shown = 0;
-    for (const row of box.querySelectorAll('.local-row')) {
-      const hit = !query || (row.dataset.name || '').includes(query);
-      row.hidden = !hit;
-      if (hit) shown += 1;
+    if (box) {
+      const query = state.localQ.trim().toLowerCase();
+      let shown = 0;
+      for (const row of box.querySelectorAll('.local-row')) {
+        const hit = !query || (row.dataset.name || '').includes(query);
+        row.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      const note = $('#local-filter-note');
+      if (note) note.textContent = query ? `命中 ${shown} 条` : '';
     }
-    const note = $('#local-filter-note');
-    if (note) note.textContent = query ? `命中 ${shown} 条` : '';
+    // 下设机构按体系与类别筛，不发请求、不改地址；切换区划后仍沿用当前选择
+    const units = $$('.local-unit');
+    if (!units.length) return;
+    if (state.unitKind !== 'all' && !units.some(row => row.dataset.kind === state.unitKind)) state.unitKind = 'all';
+    let visible = 0;
+    for (const row of units) {
+      const hit = (state.unitBranch === 'all' || row.dataset.branch === state.unitBranch)
+        && (state.unitKind === 'all' || row.dataset.kind === state.unitKind);
+      row.hidden = !hit;
+      if (hit) visible += 1;
+    }
+    for (const grid of $$('.local-units')) {
+      const any = [...grid.querySelectorAll('.local-unit')].some(row => !row.hidden);
+      grid.hidden = !any;
+      const heading = grid.previousElementSibling;
+      if (heading && heading.matches('.local-units-kind')) heading.hidden = !any;
+    }
+    for (const block of $$('.local-units-branch')) {
+      let node = block.nextElementSibling;
+      let any = false;
+      while (node && !node.matches('.local-units-branch')) {
+        if (node.matches('.local-unit') && !node.hidden) any = true;
+        node = node.nextElementSibling;
+      }
+      block.hidden = !any;
+    }
+    for (const btn of $$('[data-unit-filter]')) {
+      const [key, value] = btn.dataset.unitFilter.split(':');
+      const active = key === 'branch' ? state.unitBranch : state.unitKind;
+      btn.setAttribute('aria-pressed', String(active === value));
+    }
+    const note = $('#unit-filter-note');
+    if (note) note.textContent = `显示 ${visible} / ${units.length}`;
   }
   function renderLocal(){
     const view = $('#view');
@@ -1347,9 +1448,11 @@ ${doc.chapters.map(chapterHtml).join('')}
     const localMore = locals.total > locals.shown.length
       ? `<p class="search-more">共 ${locals.total.toLocaleString('zh-CN')} 条地方区划命中，已列前 ${locals.shown.length} 条；缩小关键词可看到其余条目。</p>`
       : '';
-    const organNote = locals.organ
-      ? '<p class="search-more">按机关全称检索时，结果落到该机关所属的区划。</p>'
-      : '';
+    const organNote = locals.shortUnit
+      ? '<p class="search-more">按机构名检索时，各区划的同名机构分别列出，先列州级；结果落到该机构所属的区划。</p>'
+      : locals.organ
+        ? '<p class="search-more">按机关全称检索时，结果落到该机关所属的区划。</p>'
+        : '';
     const more = orgs.total > orgs.shown.length
       ? `<p class="search-more"><a class="text-link" href="#/institutions?q=${encodeURIComponent(state.q)}">在机构名录中查看其余 ${orgs.total - orgs.shown.length} 条 ${arrow}</a></p>` : '';
     box.innerHTML = `<div class="result-line"><span>共 <strong>${total.toLocaleString('zh-CN')}</strong> 条结果　/　机构 ${orgs.total.toLocaleString('zh-CN')} · 地方 ${locals.total.toLocaleString('zh-CN')} · 制度与专题 ${docs.length}</span><span class="search-note">结果同时包含这些词</span></div>
@@ -1739,6 +1842,12 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retryLocal) { localPromise = null; LOCAL = null; render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.unitFilter) {
+      const [key, value] = btn.dataset.unitFilter.split(':');
+      if (key === 'branch') state.unitBranch = value; else state.unitKind = value;
+      applyLocalFilter();
+      return;
+    }
     if (btn.dataset.drop) {
       const at = $$('#active-scope [data-drop]').indexOf(btn);
       dropCondition(btn.dataset.drop);

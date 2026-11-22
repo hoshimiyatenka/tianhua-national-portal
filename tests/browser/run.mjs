@@ -1278,6 +1278,10 @@ const cases = [
           allText: document.querySelector('.local-units-branch').parentElement.textContent,
           note: document.querySelector('.local-unit-note').textContent.trim(),
           asset: (rows.find(row => row.textContent.includes('国家资产局')) || {}).textContent || '',
+          courtBranch: (find('高等法院').dataset || {}).branch || '',
+          procurator: (find('检察院').querySelector('strong') || {}).textContent || '',
+          procuratorBranch: (find('检察院').dataset || {}).branch || '',
+          noOldProcurator: !document.querySelector('.local-page').textContent.includes('检察署'),
         };
       })()`);
       // 82 个下设机构：党务 25（含常务机关），政府 35，议会 22（后两者无常委会）
@@ -1298,6 +1302,10 @@ const cases = [
       assert(!state.allText.includes('人民议会常务委员会'), '议会侧不设常务委员会');
       assert(!state.note.includes('名录未列'), '三系齐全时不再提示缺项');
       assertIncludes(state.asset, '经济事务委员会下设', '国家资产局应写明其上级是经济事务委员会');
+      assertEqual(state.courtBranch, 'parliament', '法院应归议会体系，对议会负责');
+      assertEqual(state.procurator, '天华帝国天州检察院', '检察署已改称检察院');
+      assertEqual(state.procuratorBranch, 'parliament', '检察院应归议会体系单列，不属政府');
+      assert(state.noOldProcurator, '页面不应再出现旧名检察署');
 
       // 省、市两级沿用同一份名单；按区划实际等级取名单，不按所在容器：
       // 天京（京、州级）取州级，州治市（省级市）与省取省级，其余市与县取市级。
@@ -1306,19 +1314,35 @@ const cases = [
         [`#/local-government/${ids.tz}/${ids.jz}/${ids.city}`, '市页', 'city'],
         [`#/local-government/${ids.tz}/${ids.seat}`, '州治市页', 'province'],
         [`#/local-government/${ids.capital}`, '天京页', 'state'],
-        ...(ids.county ? [[`#/local-government/${ids.county.s}/${ids.county.p}/${ids.county.c}`, '县页', 'city']] : []),
+        ...(ids.county ? [[`#/local-government/${ids.county.s}/${ids.county.p}/${ids.county.c}`, '县页', 'county']] : []),
       ]) {
         await cdp.open_(hash);
         await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length === 82`), { label: `${label}列出 82 个下设机构` });
-        const got = await cdp.evaluate(`(() => ({
-          count: document.querySelectorAll('.local-unit').length,
-          tier: document.querySelector('.local-subhead[data-unit-tier]').dataset.unitTier,
-          standing: document.querySelector('.local-unit strong').textContent.trim(),
-        }))()`);
+        const got = await cdp.evaluate(`(() => {
+          const names = [...document.querySelectorAll('.local-unit strong')].map(el => el.textContent.trim());
+          return {
+            count: names.length,
+            tier: document.querySelector('.local-subhead[data-unit-tier]').dataset.unitTier,
+            standing: names[0] || '',
+            bank: names.find(name => /总行|分行|支行/.test(name)) || '',
+            court: names.find(name => name.includes('法院')) || '',
+          };
+        })()`);
         assertEqual(got.count, 82, `${label}应列出 82 个下设机构（实际 ${got.count}）`);
         assertEqual(got.tier, tier, `${label}应按${tier}名单渲染`);
         assert(got.standing.includes('常务委员会'), `${label}也应设常务委员会`);
         if (label === '天京页') assertEqual(got.standing, '帝国党天京市常务委员会', '天京的下设机构全称也应带「市」');
+        const expected = {
+          '省页': ['天华帝国京兆省分行', '天华帝国京兆省中级法院'],
+          '市页': ['天华帝国长安市市中心支行', '天华帝国长安市基层法院'],
+          '州治市页': ['天华帝国朝歌市分行', '天华帝国朝歌市中级法院'],
+          '天京页': ['天华帝国天京市州总行', '天华帝国天京市高等法院'],
+          '县页': ['天华帝国滦平县支行', '天华帝国滦平县基层法院'],
+        }[label];
+        if (expected) {
+          assertEqual(got.bank, expected[0], `${label}银行应按层级改名（实际 ${got.bank}）`);
+          assertEqual(got.court, expected[1], `${label}法院应按层级改名（实际 ${got.court}）`);
+        }
       }
 
       // 窄屏下一列显示，且不横向溢出
@@ -1369,6 +1393,49 @@ const cases = [
         assertEqual(found.title, expected, `检索「${keyword}」应给出全称`);
         assertEqual(found.count, 1, `检索「${keyword}」应只回到一条结果`);
       }
+      // 下设机构筛选：按体系、按类别切换，不发请求也不改地址
+      await cdp.viewport(1440, 1000);
+      await cdp.open_(`#/local-government/${ids.tz}`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length === 82`), { label: '筛选前' });
+      const totals = await cdp.evaluate(`(() => { const rows = [...document.querySelectorAll('.local-unit')]; return {
+        party: rows.filter(r => r.dataset.branch === 'party').length,
+        single: rows.filter(r => r.dataset.kind === '单列').length,
+      }; })()`);
+      assertEqual(totals.party, 25, '党务体系应有 25 项');
+      const visibleCount = () => cdp.evaluate(`[...document.querySelectorAll('.local-unit')].filter(r => !r.hidden).length`);
+      await tap(cdp, '[data-unit-filter="branch:party"]');
+      assertEqual(await visibleCount(), totals.party, '按体系筛选应只留党务');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-unit-filter="branch:party"]').getAttribute('aria-pressed')`), 'true', '筛选按钮应标出当前选择');
+      await tap(cdp, '[data-unit-filter="kind:单列"]');
+      assertEqual(await visibleCount(), 3, '党务 + 单列只剩纪律检查委员会、军事委员会、经济事务委员会');
+      await tap(cdp, '[data-unit-filter="branch:all"]');
+      assertEqual(await visibleCount(), totals.single, '按类别筛选应跨体系保留所有单列机构');
+      const filteredNote = await cdp.evaluate(`document.querySelector('#unit-filter-note').textContent.trim()`);
+      assertIncludes(filteredNote, '/ 82', '筛选栏应给出命中数与总数');
+      await cdp.open_(`#/local-government/${ids.tz}/${ids.jz}`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('.local-unit').length === 82`), { label: '筛选后的省页' });
+      assertEqual(await visibleCount(), totals.single, '筛选选择应跨区划保留');
+
+      // 机构短名检索：不必先背全称
+      await cdp.open_(`#/search?q=${encodeURIComponent('财政局')}&type=local`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length > 0`), { label: '短名检索财政局' });
+      const short = await cdp.evaluate(`(() => {
+        const rows = [...document.querySelectorAll('#search-results .search-hit')];
+        return {
+          title: rows[0].querySelector('h3').textContent.trim(),
+          small: rows[0].querySelector('small').textContent.trim(),
+          count: rows.length,
+          text: document.querySelector('#search-results').textContent,
+        };
+      })()`);
+      assertEqual(short.title, '天华帝国天京市财政局', '短名检索首条应是州级区划中的机构全称');
+      assertIncludes(short.small, '下设机构', '短名结果应标为下设机构');
+      assert(short.count > 1, `同名机构应逐区划列出（实际 ${short.count} 条）`);
+      assertIncludes(short.text, '按机构名检索时', '检索说明应告知同名机构分列');
+      await cdp.open_(`#/search?q=${encodeURIComponent('支行')}&type=local`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length > 0`), { label: '短名检索支行' });
+      const countyHit = await cdp.evaluate(`document.querySelector('#search-results .search-hit h3').textContent.trim()`);
+      assertEqual(countyHit, '天华帝国滦平县支行', '县级银行应按支行检索');
     },
   },
 ];

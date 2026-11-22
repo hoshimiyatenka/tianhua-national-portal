@@ -227,7 +227,12 @@ def check_local_units(local, directory):
     groups = units.get("groups")
     require(isinstance(groups, list) and groups, "Local units are missing")
     counts = source.get("counts") or {}
-    sizes = {"state": counts.get("states"), "province": counts.get("provinces"), "city": counts.get("cities")}
+    sizes = {
+        "state": counts.get("states"),
+        "province": counts.get("provinces"),
+        "city": counts.get("cities") - counts.get("counties", 0),
+        "county": counts.get("counties"),
+    }
     directory_names = {item.get("name") for item in directory}
     branch_prefixes = {item.get("prefix") for item in organs.get("branches") or []}
     require(branch_prefixes, "Local units need the organ template to compose names")
