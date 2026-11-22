@@ -1438,6 +1438,60 @@ const cases = [
       assertEqual(countyHit, '天华帝国滦平县支行', '县级银行应按支行检索');
     },
   },
+  {
+    name: 'device/huawei-nine-forms',
+    async run(cdp) {
+      // 按适配基线的九种华为形态跑关键页面；这里只能模拟 CSS 视口，不能替代真机手势与浏览器实现
+      for (const device of DEVICES) {
+        const [w, h] = device.viewport;
+        const label = `${device.model} ${device.form}`;
+        await cdp.viewport(w, h);
+
+        await cdp.open_('#/');
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('#view')`), { label: `${label} 首页` });
+        const homeOverflow = await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`);
+        assert(homeOverflow <= 1, `${label} 首页横向溢出 ${homeOverflow}px`);
+
+        await cdp.open_('#/institutions');
+        await waitFor(() => cdp.evaluate(`document.querySelectorAll('#org-list .org-row').length > 0`), { label: `${label} 名录` });
+        await tap(cdp, '#org-list .org-row');
+        await waitFor(() => cdp.evaluate(`(() => {
+          const host = document.querySelector('#inline-detail:not([hidden]), #inspector:not([hidden])');
+          return !!host && !!host.querySelector('h2');
+        })()`), { label: `${label} 详情` });
+        const detail = await cdp.evaluate(`(() => {
+          const host = document.querySelector('#inline-detail:not([hidden]), #inspector:not([hidden])');
+          const title = host.querySelector('h2');
+          const rect = title.getBoundingClientRect();
+          return {
+            visible: rect.top >= 0 && rect.bottom <= innerHeight,
+            focused: document.activeElement === title,
+            name: title.textContent.trim(),
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          };
+        })()`);
+        assert(detail.visible, `${label} 详情标题未进入视口：${JSON.stringify(detail)}`);
+        if (w >= 961) {
+          // 并列档不抢焦点：留在被点的列表行，标题只保证看得见
+          const onRow = await cdp.evaluate(`document.activeElement?.classList?.contains('org-row') === true`);
+          assert(detail.focused || onRow, `${label} 并列档焦点既不在标题也不在原行：${detail.name}`);
+        } else {
+          assert(detail.focused, `${label} 打开详情后焦点未落在标题：${detail.name}`);
+        }
+        assert(detail.overflow <= 1, `${label} 名录横向溢出 ${detail.overflow}px`);
+
+        await cdp.open_('#/governance');
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('.reading-toc-list')`), { label: `${label} 阅读页` });
+        const toc = await cdp.evaluate(`(() => {
+          const list = document.querySelector('.reading-toc-list');
+          return { open: list.open === true, compact: matchMedia('(max-width:720px)').matches };
+        })()`);
+        assertEqual(toc.open, !toc.compact, `${label} 的目录折叠状态与所属断点不符：${JSON.stringify(toc)}`);
+        const readOverflow = await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`);
+        assert(readOverflow <= 1, `${label} 阅读页横向溢出 ${readOverflow}px`);
+      }
+    },
+  },
 ];
 
 async function main() {

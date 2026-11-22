@@ -1808,8 +1808,17 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (state.view === 'directory') revealInTree(id);
     updateDetail();
     syncUrl(true);
-    // ≤960px 详情在列表之外，打开后把标题带进视野并取得焦点；≥961px 右侧并列，列表不动
-    if (scroll && innerWidth <= 960) revealDetailTitle(true);
+    // ≤960px 详情在列表之外，打开后把标题带进视野并取得焦点。
+    // ≥961px 两侧并列，列表不跟着跳；但点靠下的行时页面已滚过，右栏不吸附，
+    // 标题会跟着滚出视口——短屏上校正一次，只滚动不抢焦点。
+    if (scroll) {
+      if (innerWidth <= 960) revealDetailTitle(true);
+      else {
+        const title = detailTitle();
+        const rect = title && title.getBoundingClientRect();
+        if (rect && (rect.top < 0 || rect.bottom > innerHeight)) revealDetailTitle(false);
+      }
+    }
   }
   function reset(){
     Object.assign(state, { branch:'all', sector:'全部领域', level:'all', q:'', page:1, parent:'', badOrg:'', missing:'' });
