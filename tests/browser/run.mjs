@@ -360,8 +360,9 @@ const cases = [
       await cdp.viewport(390, 844);
       await cdp.open_('#/institutions');
       const links = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].filter(a => a.offsetParent !== null).map(a => a.textContent)`);
-      assertEqual(links.length, 4, '窄屏主导航应保留四项');
+      assertEqual(links.length, 5, '窄屏主导航应保留五项');
       assert(links.includes('国家制度') && links.includes('专题公开'), '窄屏主导航缺少制度或专题');
+      assert(links.includes('设置'), '窄屏主导航缺少设置入口');
     },
   },
   {
@@ -706,6 +707,8 @@ const cases = [
         source: `Object.defineProperty(window, 'localStorage', { get() { throw new Error('storage disabled'); } });`,
       });
       try {
+        // 先落到空页再进目标，确保是一次全新文档加载，注入的 localStorage 封锁脚本才会执行
+        await cdp.send('Page.navigate', { url: 'about:blank' });
         await cdp.send('Page.navigate', { url: `${BASE}/?blocked=1#/institutions/education` });
         await waitFor(() => cdp.evaluate(`!!document.querySelector('#detail-content [data-fav]')`), { label: 'blocked detail' });
         await cdp.click('#detail-content [data-fav]');
@@ -1489,6 +1492,81 @@ const cases = [
         assertEqual(toc.open, !toc.compact, `${label} 的目录折叠状态与所属断点不符：${JSON.stringify(toc)}`);
         const readOverflow = await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`);
         assert(readOverflow <= 1, `${label} 阅读页横向溢出 ${readOverflow}px`);
+      }
+    },
+  },
+  {
+    name: 'settings/theme-page',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/settings');
+      const initial = await cdp.evaluate(`(() => ({
+        cards: document.querySelectorAll('.theme-card').length,
+        pressed: [...document.querySelectorAll('.theme-card')].findIndex(b => b.getAttribute('aria-pressed') === 'true'),
+        value: document.querySelector('#settings-current-theme')?.textContent.trim() || '',
+        navCurrent: document.querySelector('[data-nav="settings"]')?.getAttribute('aria-current'),
+        footerThemes: document.querySelectorAll('.footer [data-theme-button]').length,
+      }))()`);
+      assertEqual(initial.cards, 3, '设置页应列三套主题');
+      assert(initial.pressed >= 0, '应有一套主题标为当前');
+      assert(initial.value, '设置页应写出当前配色名');
+      assertEqual(initial.navCurrent, 'page', '主导航应高亮设置');
+      assertEqual(initial.footerThemes, 0, '主题入口只留在设置页，页脚不再重复');
+
+      const target = await cdp.evaluate(`(() => {
+        const buttons = [...document.querySelectorAll('.theme-card')];
+        const i = buttons.findIndex(b => b.getAttribute('aria-pressed') !== 'true');
+        return { index: i, id: buttons[i].dataset.themeButton, name: buttons[i].querySelector('strong').textContent.trim() };
+      })()`);
+      await tap(cdp, `.theme-card[data-theme-button="${target.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('.theme-card[data-theme-button="${target.id}"]').getAttribute('aria-pressed') === 'true'`), { label: '切换主题' });
+      const after = await cdp.evaluate(`(() => ({
+        value: document.querySelector('#settings-current-theme').textContent.trim(),
+        brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(),
+      }))()`);
+      assertEqual(after.value, target.name, '当前配色名应随选择更新');
+      assert(after.brand, '主题变量应写到根元素');
+
+      // 刷新后保持；从其他页面仍可进入
+      await cdp.open_('#/settings');
+      const kept = await cdp.evaluate(`document.querySelector('.theme-card[data-theme-button="${target.id}"]')?.getAttribute('aria-pressed')`);
+      assertEqual(kept, 'true', '刷新后主题应保持');
+      await cdp.open_('#/');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-nav="settings"]')?.getAttribute('href')`), '#/settings', '首页导航应有设置入口');
+    },
+  },
+  {
+    name: 'directory/abbr-search',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/search?q=%E7%BB%84%E7%BB%87%E9%83%A8&type=org');
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length > 0`), { label: '按简称检索' });
+      const hits = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit h3')].map(h => h.textContent.trim())`);
+      assert(hits.some(name => name.includes('帝国党中央组织部')), `按简称「组织部」应命中中央组织部（实际 ${hits.slice(0, 8).join('、')}）`);
+      await cdp.open_('#/search?q=%E5%AE%A1%E8%AE%A1%E7%BD%B2&type=org');
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length > 0`), { label: '按简称检索审计署' });
+      const audit = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit h3')].map(h => h.textContent.trim())`);
+      assert(audit.includes('帝国国家审计署'), `按简称「审计署」应命中审计署（实际 ${audit.slice(0, 8).join('、')}）`);
+    },
+  },
+  {
+    name: 'footer/narrow-wrap',
+    async run(cdp) {
+      for (const [w, h] of [[360, 740], [336, 700], [425, 890]]) {
+        await cdp.viewport(w, h);
+        await cdp.open_('#/');
+        const info = await cdp.evaluate(`(() => {
+          const box = document.querySelector('.footer-links');
+          const links = [...box.querySelectorAll('a')];
+          const right = Math.max(...links.map(a => a.getBoundingClientRect().right));
+          return { count: links.length, wrap: getComputedStyle(box).flexWrap, right: Math.round(right), width: innerWidth, overflow: document.documentElement.scrollWidth - innerWidth };
+        })()`);
+        assertEqual(info.count, 7, '页脚应有七个入口');
+        // 断言换行机制而非实际行数：CI 与本机字体度量不同，七个链接在 360px 下可能刚好排在一行，
+        // 只要 flex-wrap 生效且没有链接越界/横向滚动，就没有被裁掉。
+        if (w <= 390) assertEqual(info.wrap, 'wrap', `${w}px 下页脚应允许换行`);
+        assert(info.right <= info.width + 1, `${w}px 下页脚链接超出视口：${info.right} > ${info.width}`);
+        assert(info.overflow <= 1, `${w}px 下不应横向滚动（超出 ${info.overflow}）`);
       }
     },
   },

@@ -38,6 +38,24 @@ OVERVIEW_JS = ROOT / "assets" / "overview.js"
 
 SOURCE = "《天华帝国党政议机构职责名录》"
 BRANCH_FALLBACK_SECTOR = {"party": "中枢", "parliament": "中枢", "government": ""}
+# 检索简称：只剥国号与党名冠前缀，得到机构本名。short 字段是人工登记的显示简称，二者互不影响。
+# 顺序按前缀长度降序；不把「天华帝国帝国党」单列，否则「中央委员会」过泛。
+ABBR_PREFIXES = (
+    "天华帝国最高人民议会",
+    "天华帝国中央政府",
+    "天华帝国中央军事",
+    "天华帝国",
+    "帝国党中央",
+    "帝国",
+)
+
+
+def abbr_of(name: str) -> str:
+    """从机构全称确定性抽出检索简称；剥不动或只剩一字时用全称。"""
+    for prefix in ABBR_PREFIXES:
+        if name.startswith(prefix) and len(name) - len(prefix) > 1:
+            return name[len(prefix):]
+    return name
 # 层级名按目录深度给：中央机关整体高于地方，故一级即帝国级，往下依次为州、省、司局、处、科
 LEVEL_LABELS = {
     0: "帝国级",
@@ -344,6 +362,7 @@ def main():
             "duty": raw["duty"],
             "sector": sector,
             "short": (old_rec.get("short") or raw["name"]) if old_rec else raw["name"],
+        "abbr": abbr_of(raw["name"]),
             "alias": old_rec.get("alias", "") if old_rec else "",
             "type": old_rec.get("type") if old_rec else classify_type(raw["depth"], raw["name"]),
             "tags": list(old_rec.get("tags") or []) if old_rec else [],
@@ -406,6 +425,8 @@ def main():
         }
         if record["short"] != record["name"]:
             out["short"] = record["short"]
+        if record["abbr"] != record["name"]:
+            out["abbr"] = record["abbr"]
         for key in ("alias", "name_outer", "name_inner", "updated", "region", "leader", "contact"):
             if record[key]:
                 out[key] = record[key]
