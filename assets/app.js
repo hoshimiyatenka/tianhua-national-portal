@@ -146,7 +146,7 @@
           d._order = order;
           d._path = pathOf(d);
           d._search = [
-            d.name, d.short, d.alias, d.name_outer, d.name_inner,
+            d.name, d.short, d.abbr, d.alias, d.name_outer, d.name_inner,
             d.duty, d.type, d.sector, levelLabel(d), d._path, ...(d.tags || [])
           ].filter(Boolean).join(' ').toLowerCase();
         }
@@ -522,13 +522,14 @@
       if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))
         document.documentElement.style.setProperty('--' + k.replaceAll('_','-'), v);
     $$('[data-theme-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeButton === t.id)));
-    const label = $('#theme-label'); if (label) label.textContent = t.name;
+    const label = $('#settings-current-theme'); if (label) label.textContent = t.name;
     store.set('tiangong.portal.theme', t.id);
   }
 
   /* ---------------- URL 状态 ---------------- */
   function buildHash(){
     if (state.view === 'home') return '#/';
+    if (state.view === 'settings') return '#/settings';
     if (state.view === 'overview') return '#/overview';
     if (state.view === 'favorites') return '#/favorites';
     if (state.view === 'topics') return '#/topics';
@@ -595,6 +596,8 @@
       next.localQ = p.get('q') || '';
     } else if (seg[0] === 'overview') {
       next.view = 'overview';
+    } else if (seg[0] === 'settings') {
+      next.view = 'settings';
     } else if (seg[0] === 'favorites') {
       next.view = 'favorites';
     } else if (seg[0] === 'search') {
@@ -655,7 +658,7 @@
     const src = DIR || D;
     const rows = [];
     for (const d of src) {
-      const name = [d.name, d.short, d.alias, d.name_outer, d.name_inner].filter(Boolean).join(' ').toLowerCase();
+      const name = [d.name, d.short, d.abbr, d.alias, d.name_outer, d.name_inner].filter(Boolean).join(' ').toLowerCase();
       const duty = (d.duty || '').toLowerCase();
       const path = (d._path || pathOf(d)).toLowerCase();
       const hay = d._search || [name, duty, d.type, d.sector, path, ...(d.tags || [])].join(' ').toLowerCase();
@@ -731,9 +734,10 @@
   function matchScore(d, q){
     const name = d.name.toLowerCase();
     const short = (d.short || '').toLowerCase();
+    const abbr = (d.abbr || '').toLowerCase();
     const alias = (d.alias || '').toLowerCase();
-    if (name === q || short === q || alias === q) return 5;
-    if (short.startsWith(q) || alias.startsWith(q)) return 4.5;
+    if (name === q || short === q || abbr === q || alias === q) return 5;
+    if (short.startsWith(q) || abbr.startsWith(q) || alias.startsWith(q)) return 4.5;
     if (name.startsWith(q)) return 4;
     if (name.includes(q)) return 1;
     return 0;
@@ -1490,6 +1494,31 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (depth === 2) return '#/institutions?level=bureau';
     return '#/institutions?level=division';
   }
+  function settingsHtml(){
+    const cards = T.map(t => `<button type="button" class="theme-card" data-theme-button="${esc(t.id)}" aria-pressed="${t.id === state.theme}" style="--swatch:${esc(t.brand)}">
+  <i class="theme-card-swatch" aria-hidden="true"></i>
+  <span class="theme-card-main"><strong>${esc(t.name)}</strong><small>${esc(t.label)} · ${esc(t.subtitle)}</small></span>
+  <span class="theme-card-tag">${esc(t.recommend)}</span>
+  <span class="theme-card-check" aria-hidden="true">当前</span>
+</button>`).join('');
+    return `<div class="wrap" id="main">
+<div class="search-head ov-head">
+  <div class="eyebrow">SETTINGS</div>
+  <h1>站点设置</h1>
+  <p class="lead-text">这里的设置只存放在本机浏览器，不写入国家设定，也不随检索地址分享。</p>
+</div>
+<section class="settings-section">
+  <h2>界面配色</h2>
+  <p class="settings-note">三套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
+  <div class="theme-cards" role="group" aria-label="站点配色">${cards}</div>
+  <p class="settings-value">当前配色：<strong id="settings-current-theme">${esc((T.find(x => x.id === state.theme) || T[0]).name)}</strong></p>
+</section>
+<section class="settings-section">
+  <h2>关于资料来源</h2>
+  <p class="settings-note">机构名称、职掌与组织关系依据《天华帝国党政议机构职责名录》《天华帝国党政议机构名录》；区划名称依据《天华帝国行政区划名录（含辖市）》。未收录的公报、统计发布、负责人及联系资料不设栏目。</p>
+</section>
+</div>`;
+  }
   function overviewHtml(){
     const o = OV;
     const branchName = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
@@ -1622,13 +1651,14 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function render(){
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
     if (state.view === 'home') { view.innerHTML = homeHtml(); document.title = '天华帝国 · 国家综合门户'; }
+    else if (state.view === 'settings') { view.innerHTML = settingsHtml(); document.title = '站点设置 — 天华帝国 · 国家综合门户'; }
     else if (state.view === 'directory') {
       if (!DIR) {
         renderLoading();
@@ -1988,8 +2018,6 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       scrollMemo.set(key, { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
     });
   }, { passive:true });
-  $$('[data-theme-button]').forEach(b => b.addEventListener('keydown', ev => { /* 原生 button 已支持键盘 */ void ev; }));
-
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
   applyRoute();
 })();

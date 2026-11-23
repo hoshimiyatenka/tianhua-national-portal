@@ -9,6 +9,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "最高机关",
     "short": "党中央委员会",
+    "abbr": "帝国党中央委员会",
     "tags": [
       "中枢"
     ],
@@ -30,6 +31,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "最高机关",
     "short": "中央政府委员会",
+    "abbr": "委员会",
     "tags": [
       "中枢"
     ],
@@ -51,6 +53,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "最高机关",
     "short": "最高人民议会",
+    "abbr": "最高人民议会",
     "alias": "帝国议会",
     "name_outer": "帝国议会",
     "tags": [
@@ -74,6 +77,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "常设机关",
     "short": "党中央常委会",
+    "abbr": "常务委员会",
     "tags": [
       "中枢"
     ]
@@ -87,6 +91,7 @@ window.PORTAL_DATA = [
     "duty": "负责事务承办、机要文书、密件往来。管理党的机要通信与密码，承办中央文件的印制、分发与归档。下设机要文书局、密件交换局、密码管理局。",
     "sector": "中枢",
     "type": "常委会下设机关",
+    "abbr": "机要处",
     "tags": [
       "中枢"
     ]
@@ -101,6 +106,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "常委会下设机关",
     "short": "组织部",
+    "abbr": "组织部",
     "tags": [
       "中枢"
     ]
@@ -115,6 +121,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "常委会下设机关",
     "short": "宣传部",
+    "abbr": "宣传部",
     "tags": [
       "中枢"
     ]
@@ -129,6 +136,7 @@ window.PORTAL_DATA = [
     "sector": "对外",
     "type": "常委会下设机关",
     "short": "对外联络部",
+    "abbr": "对外联络部",
     "tags": [
       "对外"
     ]
@@ -143,6 +151,7 @@ window.PORTAL_DATA = [
     "sector": "司法",
     "type": "常委会下设机关",
     "short": "政法委",
+    "abbr": "政法委员会",
     "tags": [
       "司法"
     ],
@@ -184,6 +193,7 @@ window.PORTAL_DATA = [
     "sector": "国防",
     "type": "党中央委员会下设委员会",
     "short": "党军委",
+    "abbr": "军事委员会",
     "tags": [
       "国防"
     ],
@@ -205,6 +215,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "党中央委员会下设委员会",
     "short": "经济事务委员会",
+    "abbr": "经济事务委员会",
     "tags": [
       "中枢"
     ]
@@ -219,6 +230,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "委员会下设机关",
     "short": "审计署",
+    "abbr": "国家审计署",
     "tags": [
       "中枢"
     ]
@@ -233,6 +245,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "委员会下设机关",
     "short": "国家资产委员会",
+    "abbr": "国家资产委员会",
     "tags": [
       "中枢"
     ]
@@ -247,6 +260,7 @@ window.PORTAL_DATA = [
     "sector": "对外",
     "type": "党中央委员会下设委员会",
     "short": "外事委员会",
+    "abbr": "外事委员会",
     "tags": [
       "对外"
     ]
@@ -261,6 +275,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "党中央委员会下设委员会",
     "short": "改革委员会",
+    "abbr": "改革委员会",
     "tags": [
       "中枢"
     ]
@@ -275,6 +290,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "常设机关",
     "short": "议会常委会",
+    "abbr": "常务委员会",
     "tags": [
       "中枢"
     ]
@@ -289,6 +305,7 @@ window.PORTAL_DATA = [
     "sector": "国防",
     "type": "政府军事机关",
     "short": "政府军委",
+    "abbr": "委员会",
     "tags": [
       "国防"
     ],
@@ -310,6 +327,7 @@ window.PORTAL_DATA = [
     "sector": "中枢",
     "type": "最高行政机关下设机关",
     "short": "国务院",
+    "abbr": "国务院",
     "tags": [
       "中枢"
     ]
@@ -519,6 +537,7 @@ window.PORTAL_DATA = [
     "duty": "拟订卫生健康政策与规划；管理医疗服务、疾病预防控制、基层卫生与妇幼健康；负责药品与医疗器械监管、卫生应急与食品安全标准。",
     "sector": "民生",
     "type": "国务院下设机构",
+    "abbr": "卫生总局",
     "tags": [
       "民生"
     ]
@@ -623,6 +642,7 @@ window.PORTAL_DATA = [
     "duty": "国家最高检察机关；领导地方各级检察院与专门检察院工作；行使公诉、侦查监督、公益诉讼与法律监督职权。",
     "sector": "司法",
     "type": "国务院下设机构",
+    "abbr": "中央检察院",
     "tags": [
       "司法"
     ]
@@ -650,6 +670,7 @@ window.PORTAL_DATA = [
     "sector": "生产",
     "type": "部属机构",
     "short": "科学院",
+    "abbr": "科学院",
     "tags": [
       "生产"
     ]
@@ -664,6 +685,7 @@ window.PORTAL_DATA = [
     "sector": "生产",
     "type": "部属机构",
     "short": "工程院",
+    "abbr": "工程院",
     "tags": [
       "生产"
     ]

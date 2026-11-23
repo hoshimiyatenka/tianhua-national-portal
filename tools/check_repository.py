@@ -35,6 +35,24 @@ def require(condition, message):
         raise ValueError(message)
 
 
+# 与 tools/build_directory.py 的 abbr_of 保持一致：只剥国号与党名冠前缀。
+ABBR_PREFIXES = (
+    "天华帝国最高人民议会",
+    "天华帝国中央政府",
+    "天华帝国中央军事",
+    "天华帝国",
+    "帝国党中央",
+    "帝国",
+)
+
+
+def derive_abbr(name):
+    for prefix in ABBR_PREFIXES:
+        if name.startswith(prefix) and len(name) - len(prefix) > 1:
+            return name[len(prefix):]
+    return name
+
+
 def run(command, cwd=ROOT):
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     require(result.returncode == 0, f"Command failed: {command[0]} {command[1]}\n{result.stderr[-3000:]}\n{result.stdout[-1000:]}")
@@ -83,6 +101,12 @@ def check_records(directory, curated):
         require(item["branch"] in {"party", "government", "parliament"}, f"Unknown branch: {item['id']}")
         require(isinstance(item.get("depth"), int) and item["depth"] >= 0, f"Invalid depth: {item['id']}")
         require("parent" in item, f"Missing parent field: {item['id']}")
+        # 检索简称必须能从全称确定性抽出，且不能改 ID、改名或塞进别的内容
+        expected_abbr = derive_abbr(item["name"])
+        require(
+            item.get("abbr", item["name"]) == expected_abbr,
+            f"Invalid search abbr: {item['id']} ({item.get('abbr')} vs {expected_abbr})",
+        )
         by_id[item["id"]] = item
     roots = [item for item in directory if item["parent"] is None]
     require({item["id"] for item in roots} == {"party", "government", "parliament"}, "The three root institution IDs must remain distinct")
