@@ -530,6 +530,8 @@
   function buildHash(){
     if (state.view === 'home') return '#/';
     if (state.view === 'settings') return '#/settings';
+    if (state.view === 'leader') return '#/leader' + (state.person ? '/' + encodeURIComponent(state.person) : '');
+    if (state.view === 'standards') return '#/standards';
     if (state.view === 'overview') return '#/overview';
     if (state.view === 'favorites') return '#/favorites';
     if (state.view === 'topics') return '#/topics';
@@ -578,7 +580,7 @@
     const [path, qs] = raw.split('?');
     const seg = path.split('/').filter(Boolean);
     const p = new URLSearchParams(qs || '');
-    const next = { view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', localId:'', badLocal:'' };
+    const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', localId:'', badLocal:'' };
     if (seg[0] === 'institutions') {
       next.view = 'directory';
       next.org = seg[1] ? safeDecode(seg[1]) : '';
@@ -606,6 +608,12 @@
       next.searchType = ['all','org','local','doc'].includes(p.get('type')) ? p.get('type') : 'all';
     } else if (seg[0] === 'governance') {
       next.view = 'reading'; next.doc = 'governance';
+    } else if (seg[0] === 'leader') {
+      next.view = 'leader';
+      next.person = seg[1] ? safeDecode(seg[1]) : '';
+      if (next.person && !(window.leaderPersonTitle && window.leaderPersonTitle(next.person))) next.person = '';
+    } else if (seg[0] === 'standards') {
+      next.view = 'standards';
     } else if (seg[0] === 'topics') {
       const slug = seg[1] ? safeDecode(seg[1]) : '';
       if (slug && DOCS.topics.some(t => t.slug === slug)) { next.view = 'reading'; next.doc = slug; }
@@ -788,7 +796,7 @@
   <p>查阅机关职责、组织关系和公共事务主管机关。</p>
   <form class="searchbox" data-search-form="home" role="search">${searchIcon}<input type="search" class="query-input" aria-label="全站搜索" placeholder="输入机构名称、职责或专题关键词"><button type="submit" class="primary">搜索</button></form>
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
-  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/topics">专题公开</a></div>
+  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">国家领导层</a><a href="#/topics">专题公开</a></div>
 </div></section>
 <section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
@@ -1651,9 +1659,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function render(){
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-a', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', leader:'leader', standards:'standards', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -1683,6 +1691,21 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       view.innerHTML = readingHtml(doc); document.title = `${doc.title} — 天华帝国 · 国家综合门户`;
       const toc = $('.reading-toc-list');
       if (toc instanceof HTMLDetailsElement) toc.open = doc.chapters.length <= 1 || !matchMedia('(max-width:720px)').matches;
+    } else if (state.view === 'leader') {
+      const personHtml = state.person ? window.leaderPersonHtml(state.person) : '';
+      if (personHtml) {
+        view.innerHTML = personHtml;
+        document.title = `${window.leaderPersonTitle(state.person)} — 国家领导层 — 天华帝国 · 国家综合门户`;
+      } else {
+        // 地址里的姓名段已失效时退回总览，不让空页面留在历史里
+        state.person = '';
+        view.innerHTML = window.leaderHtml();
+        document.title = '国家领导层 — 天华帝国 · 国家综合门户';
+      }
+    } else if (state.view === 'standards') {
+      view.innerHTML = window.standardsHtml();
+      document.title = '国家标准 — 天华帝国 · 国家综合门户';
+      if (window.standardsMount) window.standardsMount();
     } else if (state.view === 'search') {
       renderSearch();
     } else if (state.view === 'local') {

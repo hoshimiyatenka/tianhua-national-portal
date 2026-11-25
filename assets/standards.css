@@ -1,0 +1,235 @@
+/* 天华帝国 · 国家标准栏目
+   取自 11_国家标准版面/国家标准版面.html 的版面样式，与 site.css 同层加载。
+   仅保留栏目自身模块（std-*），刊头、分册条、分节、样张墙均在此。 */
+
+/* ============================================================
+   国家标准版面（设计稿）
+   复用门户 layouts.css / site.css 的变量与组件；此处只定义本版面独有模块。
+   原则：直角、细线、无阴影；数字用 Georgia；不引入绿色与青绿。
+   ============================================================ */
+
+/* ---------- 刊头 ---------- */
+.std-cover{background:var(--hero);border-bottom:1px solid var(--line)}
+.std-cover .wrap{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:44px;align-items:center;padding:30px 0 26px}
+.std-cover .eyebrow{color:var(--hero-muted)}
+.std-cover h1{font-family:"SimSun","Songti SC",serif;font-size:36px;font-weight:600;letter-spacing:5px;line-height:1.25;color:var(--brand);margin:14px 0 10px}
+.std-cover .lede{font-size:12.5px;line-height:1.95;color:var(--hero-muted);max-width:52em;margin:0}
+.std-meta{display:flex;flex-wrap:wrap;gap:0;margin-top:18px;border-top:1px solid var(--arch-stroke)}
+.std-meta div{padding:9px 22px 0 0;margin-right:22px;border-right:1px solid var(--arch-stroke)}
+.std-meta div:last-child{border-right:0;margin-right:0;padding-right:0}
+.std-meta dt{font-size:10px;letter-spacing:1.5px;color:var(--hero-muted);margin-bottom:4px}
+.std-meta dd{margin:0;font-size:12px;color:var(--brand)}
+.std-meta dd em{font-family:Georgia,serif;font-style:normal}
+
+/* 刊头右侧：文书版式线稿 */
+.std-sheet{background:var(--surface);border:1px solid var(--arch-stroke);padding:15px 15px 0;margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}
+.std-sheet svg{width:100%;height:auto;display:block}
+.std-sheet figcaption{font-size:9px;color:var(--muted);letter-spacing:.5px;padding:9px 0 10px;border-top:1px solid var(--line);margin-top:11px;text-align:center}
+
+/* ---------- 分册导航 ---------- */
+.std-plates{background:var(--surface);border-bottom:1px solid var(--line)}
+.std-plates .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
+.std-plate{display:block;text-align:left;padding:15px 22px 15px 0;border-right:1px solid var(--line);background:none;border-top:0;border-bottom:0;border-left:0;color:inherit;position:relative}
+.std-plate:not(:first-child){padding-left:22px}
+.std-plate:last-child{border-right:0}
+.std-plate .n{font:12px Georgia,serif;color:var(--accent);letter-spacing:1px}
+.std-plate .t{display:block;font-size:15px;margin:6px 0 5px;font-weight:500;color:var(--ink)}
+.std-plate .d{display:block;font-size:10.5px;color:var(--muted);line-height:1.7}
+.std-plate[aria-current="step"]{background:var(--soft)}
+.std-plate[aria-current="step"] .t{color:var(--action)}
+.std-plate[aria-current="step"]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--action)}
+.std-plate.is-pending .t{color:var(--muted)}
+.std-plate.is-pending .n{color:var(--muted)}
+
+/* ---------- 主体两栏：宽刊头 + 窄版心，收成出版物内页的比例 ---------- */
+.std-shell{display:none;grid-template-columns:186px minmax(0,700px);gap:64px;justify-content:center;padding:28px 0 10px;align-items:start}
+.std-shell.is-on{display:grid}
+.std-toc{position:sticky;top:26px;border-top:2px solid var(--brand);padding-top:14px}
+.std-toc .eyebrow{font-size:9px;margin-bottom:14px}
+.std-toc ol{list-style:none;margin:0;padding:0}
+.std-toc li{border-bottom:1px solid var(--line)}
+.std-toc a{display:flex;gap:9px;padding:9px 0;font-size:11.5px;color:var(--muted);line-height:1.6}
+.std-toc a span{font-family:Georgia,serif;color:var(--accent);flex:none}
+.std-toc a:hover,.std-toc a[aria-selected="true"]{color:var(--action)}
+.std-toc a[aria-selected="true"] span{color:var(--action)}
+.std-toc .toc-note{font-size:10px;line-height:1.9;color:var(--muted);margin-top:16px}
+
+/* ---------- 条文 ---------- */
+.std-clause{display:none;border-top:2px solid var(--brand);padding:24px 0 26px;grid-template-columns:112px minmax(0,1fr);gap:28px}
+.std-clause.is-on{display:grid}
+.std-clause>header .cn{display:block;font:15px Georgia,serif;color:var(--accent);letter-spacing:2px}
+.std-clause>header h2{font-size:19px;margin:7px 0 0;letter-spacing:1px;font-weight:500}
+.std-clause>div{min-width:0}
+.std-clause p{font-size:13px;line-height:2.1;color:var(--ink);margin:0 0 12px;text-wrap:pretty}
+.std-clause p:last-child{margin-bottom:0}
+.std-clause p .k{color:var(--muted)}
+.std-note{font-size:11px;line-height:1.95;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 2px 14px;margin:16px 0 0}
+
+/* ---------- 字体规范表 ---------- */
+.type-table{margin-top:20px;border-top:1px solid var(--line)}
+.type-row{display:grid;grid-template-columns:86px 132px 56px minmax(0,1fr);gap:16px;align-items:baseline;
+  padding:14px 0;border-bottom:1px solid var(--line)}
+.type-row.head{padding:8px 0;font-size:10px;letter-spacing:1.5px;color:var(--muted);border-bottom:1px solid var(--ink)}
+.type-row.head span:last-child{letter-spacing:.5px}
+.ty-part{font-size:12px;color:var(--ink);line-height:1.6}
+.ty-face{font-size:11.5px;color:var(--muted);line-height:1.6}
+.ty-size{font:12px Georgia,serif;color:var(--accent);white-space:nowrap}
+.ty-sample{color:var(--ink);line-height:1.25;text-align:left;white-space:nowrap}
+.ty-sample.lg{line-height:1.1}
+.type-foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);padding:12px 0 0}
+.type-foot span:last-child{font-family:Georgia,serif}
+
+/* ---------- 层次序数 ---------- */
+.levels{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line);margin-top:18px}
+.levels div{padding:16px 18px 16px 0;border-right:1px solid var(--line)}
+.levels div:not(:first-child){padding-left:18px}
+.levels div:last-child{border-right:0}
+.levels b{display:block;font-family:"FangSong","仿宋","STFangsong",serif;font-size:19px;font-weight:400;margin-bottom:7px}
+.levels small{font-size:10.5px;color:var(--muted);line-height:1.7;display:block}
+
+/* ---------- 色彩 ---------- */
+.colors{display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--line);margin-top:18px}
+.color{display:flex;gap:14px;align-items:flex-start;padding:16px 30px 16px 0;margin-right:30px;border-right:1px solid var(--line)}
+.color:last-child{border-right:0;margin-right:0;padding-right:0}
+.chip{width:42px;height:42px;flex:none;border:1px solid #0000001a}
+.color b{display:block;font-size:12.5px;font-weight:500;margin-bottom:3px}
+.color code{font:11px Georgia,serif;color:var(--accent);letter-spacing:.5px}
+.color small{display:block;font-size:10.5px;color:var(--muted);margin-top:4px;max-width:16em;line-height:1.7}
+
+/* ---------- 文书种类：大图 + 缩略导航 ---------- */
+.gal{display:grid;gap:10px;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.gal-stage{margin:0;border:1px solid var(--line);background:#fff;padding:12px;text-align:center}
+.gal-stage img{display:block;width:100%;max-width:470px;height:auto;margin:0 auto}
+.gal-meta{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding-bottom:2px}
+.gal-meta .no{font:13px Georgia,serif;color:var(--accent)}
+.gal-meta b{font-size:14px;font-weight:500}
+.gal-meta small{font-size:11px;color:var(--muted)}
+.gal-meta a{margin-left:auto;font-size:11px;color:var(--action)}
+.gal-meta a:hover{text-decoration:underline}
+.gal-thumbs{display:flex;gap:5px;justify-content:flex-start;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.gal-thumbs::-webkit-scrollbar{height:4px}
+.gal-thumbs::-webkit-scrollbar-thumb{background:var(--line)}
+.gal-thumbs button{flex:none;width:40px;padding:0;border:1px solid var(--line);background:var(--surface);cursor:pointer;position:relative}
+.gal-thumbs button img{display:block;width:100%;height:auto;opacity:.7;transition:opacity .16s}
+.gal-thumbs button span{display:block;font:9px/1.7 Georgia,serif;text-align:center;color:var(--muted)}
+.gal-thumbs button:hover img{opacity:1}
+.gal-thumbs button[aria-current="true"]{border-color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
+.gal-thumbs button[aria-current="true"] img{opacity:1}
+.gal-thumbs button[aria-current="true"] span{color:var(--action)}
+
+/* ---------- 样张 ---------- */
+.specimen{border:1px solid var(--arch-stroke);background:#FFFFFF;padding:34px 46px 30px;margin-top:18px;max-width:700px;
+  font-family:"FangSong","仿宋","STFangsong",serif;color:#1b1b1b;position:relative}
+.specimen .sp-line{height:1px;background:#E60000;margin:13px 0 11px}
+.specimen .sp-org{font-family:"FZXiaoBiaoSong-B05S","方正小标宋简体","SimSun",serif;font-weight:700;color:#E60000;
+  font-size:23px;letter-spacing:2px;text-align:center;line-height:1.25}
+.specimen .sp-wno{font-size:11px;text-align:center;color:#444;margin:12px 0 16px;letter-spacing:.5px}
+.specimen .sp-title{font-family:"SimSun",serif;font-size:18px;text-align:center;line-height:1.5;margin:0 0 16px}
+.specimen .sp-body{font-size:13.5px;line-height:2.05;margin:0 0 10px}
+.specimen .sp-h{font-family:"SimHei","黑体",sans-serif;font-size:13.5px;margin:14px 0 6px}
+.specimen .sp-sign{text-align:right;font-size:13px;line-height:2;margin-top:18px;color:#222}
+.specimen .sp-rule{height:1px;background:#B9CDCA;margin:16px 0 10px}
+.specimen .sp-foot{font-size:10px;color:#555;line-height:1.9}
+.sp-tag{position:absolute;top:-1px;right:-1px;background:var(--brand);color:#fff;font:9px/1 "Segoe UI",sans-serif;letter-spacing:1px;padding:5px 8px}
+
+/* ---------- 待编分册：各自成面，切换显示，不再堆在页尾 ---------- */
+.std-book{display:none;background:var(--surface);border-bottom:1px solid var(--line);min-height:400px}
+.std-book.is-on{display:block}
+.std-book .wrap{max-width:950px;padding:32px 0 56px}
+.book-head{position:relative;border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:20px}
+.book-head .eyebrow{margin-bottom:6px}
+.book-head h2{font-size:24px;margin:0;font-weight:500;letter-spacing:1px}
+.book-head .no{position:absolute;right:0;bottom:16px;font:12px Georgia,serif;color:var(--accent);letter-spacing:1px}
+.book-body p{font-size:13px;line-height:2.05;margin:0 0 14px;max-width:46em;text-wrap:pretty}
+.book-body .state{display:inline-block;font-size:10px;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);padding:3px 9px;margin-bottom:16px}
+.book-body .scope{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 18px}
+.book-body .scope span{font-size:11px;color:var(--muted);border:1px dashed var(--line);padding:4px 10px}
+.book-body .std-note{margin-top:18px}
+
+/* ---------- 页脚补充 ---------- */
+.std-foot-note{font-size:10px;color:var(--muted);line-height:1.9;margin-top:10px}
+
+@media (max-width:1150px){
+  .std-cover .wrap{grid-template-columns:minmax(0,1fr) 240px;gap:34px}
+  .std-shell{grid-template-columns:160px minmax(0,640px);gap:38px}
+  .type-row{grid-template-columns:80px 128px 60px minmax(0,1fr);gap:14px}
+}
+@media (max-width:960px){
+  .std-cover .wrap{grid-template-columns:1fr;gap:26px;align-items:start}
+  .std-sheet{max-width:320px}
+  .std-shell{grid-template-columns:1fr;gap:0}
+  .std-toc{position:static;border-top:0;border-bottom:1px solid var(--line);padding:0 0 12px;margin-bottom:6px;min-width:0;overflow:hidden}
+  .std-toc ol{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;scrollbar-width:none;padding-bottom:2px;min-width:0}
+  .std-toc ol::-webkit-scrollbar{display:none}
+  .std-toc li{border-bottom:0;flex:none}
+  .std-toc a{border:1px solid var(--line);padding:6px 12px;font-size:11px;white-space:nowrap;gap:7px}
+  .std-toc a[aria-selected="true"]{border-color:var(--action);background:var(--soft)}
+  .std-toc a:hover{border-color:var(--action)}
+  .std-toc .toc-note{display:none}
+  .std-clause{grid-template-columns:1fr;gap:10px}
+  .std-clause>header .cn{display:inline;margin-right:10px}
+  .std-clause>header h2{display:inline;font-size:18px}
+  .docs{grid-template-columns:1fr}
+  .levels{grid-template-columns:1fr 1fr}
+  .levels div:nth-child(2){border-right:0}
+  .std-book .wrap{max-width:none}
+  .gal-stage img{max-width:100%}
+  .gal-thumbs button{width:38px}
+}
+@media (max-width:720px){
+  .std-meta{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;border-top:0}
+  .std-meta div{border-right:0;margin-right:0;padding:11px 0 12px;border-top:1px solid var(--arch-stroke)}
+  .std-cover .std-sheet{display:none}
+  .std-cover .wrap{padding:26px 0 22px}
+  .std-cover h1{font-size:29px;letter-spacing:5px;margin:15px 0 11px}
+  .std-cover .lede{font-size:11.5px;line-height:1.95}
+  .std-meta div{padding:10px 16px 0 0;margin-right:16px}
+  .std-meta dd{font-size:11px}
+  .std-plates .wrap{grid-template-columns:1fr 1fr}
+  .std-plate{padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
+  .std-plate:not(:first-child){padding-left:12px}
+  .std-plate:nth-child(2n){border-right:0}
+  .std-plate .d{display:none}
+  .std-shell{padding-top:26px}
+  .type-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 0}
+  .type-row.head{display:none}
+  .ty-part{grid-column:1}
+  .ty-size{grid-column:2;text-align:right}
+  .ty-face{grid-column:1;font-size:10px}
+  .ty-sample{grid-column:1/-1;margin-top:6px;white-space:normal}
+  .levels{grid-template-columns:1fr}
+  .levels div{border-right:0;border-bottom:1px solid var(--line);padding:12px 0}
+  .levels div:not(:first-child){padding-left:0}
+  .color{border-right:0;margin-right:0;padding:12px 0;width:100%;border-bottom:1px solid var(--line)}
+  .specimen{padding:20px 18px}
+  .specimen .sp-org{font-size:19px}
+  .specimen .sp-title{font-size:16px}
+}
+
+@media print{
+  @page{size:A4;margin:20mm}
+  .footer-links,.footer .brand{display:none}
+  body{background:#fff;color:#000}
+  .masthead{background:#fff}
+  .masthead .wrap{min-height:auto;padding:0 0 6mm;border-bottom:1px solid #000;display:block;text-align:center}
+  .layout-a .masthead .brand{font-size:20pt;letter-spacing:6px;margin:0;padding:0}
+  .layout-a .masthead .subbrand{display:block;margin-top:2mm}
+  .std-cover{background:#fff;border-bottom:2px solid #000}
+  .std-cover .wrap{grid-template-columns:1fr;padding:0 0 10mm}
+  .std-shell{grid-template-columns:1fr;gap:0;padding:0;justify-content:stretch}
+  .std-article{min-width:0;max-width:none}
+  /* 分册与分节在纸面上必须全部展开，否则只打当前一节 */
+  .std-shell{display:grid!important}
+  .std-clause{display:grid!important}
+  .std-book{display:block!important}
+  .gal-thumbs{display:none}
+  .gal-stage img{max-width:72%}
+  .std-clause{page-break-inside:avoid;padding:6mm 0}
+  .std-clause:first-of-type{border-top:0}
+  .specimen{border-color:#999;max-width:none}
+  .std-book{page-break-before:always;background:#fff;min-height:0}
+  .footer{background:#fff;color:#000;border-top:1px solid #ccc;padding:6mm 0 0}
+  .footer-bottom{border-top:0;margin-top:0;padding-top:0;opacity:1}
+  .footer-bottom .foot-source{display:none}
+  a{color:#000;text-decoration:none}
+}
