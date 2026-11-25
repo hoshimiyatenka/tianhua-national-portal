@@ -360,8 +360,9 @@ const cases = [
       await cdp.viewport(390, 844);
       await cdp.open_('#/institutions');
       const links = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].filter(a => a.offsetParent !== null).map(a => a.textContent)`);
-      assertEqual(links.length, 5, '窄屏主导航应保留五项');
+      assertEqual(links.length, 7, '窄屏主导航应保留七项');
       assert(links.includes('国家制度') && links.includes('专题公开'), '窄屏主导航缺少制度或专题');
+      assert(links.includes('国家标准') && links.includes('国家领导层'), '窄屏主导航缺少标准或领导层');
       assert(links.includes('设置'), '窄屏主导航缺少设置入口');
     },
   },
@@ -960,7 +961,7 @@ const cases = [
         }
         return out;
       })()`);
-      assert(hits.length === 6, `快捷链接应有 6 个入口（实际 ${hits.length}）`);
+      assert(hits.length === 7, `快捷链接应有 7 个入口（实际 ${hits.length}）`);
       for (const row of hits) assert(row.mid && row.top && row.bottom, `快捷链接「${row.text}」的可点区域不足 44px（${JSON.stringify(row)}）`);
     },
   },
@@ -1561,8 +1562,8 @@ const cases = [
           const right = Math.max(...links.map(a => a.getBoundingClientRect().right));
           return { count: links.length, wrap: getComputedStyle(box).flexWrap, right: Math.round(right), width: innerWidth, overflow: document.documentElement.scrollWidth - innerWidth };
         })()`);
-        assertEqual(info.count, 7, '页脚应有七个入口');
-        // 断言换行机制而非实际行数：CI 与本机字体度量不同，七个链接在 360px 下可能刚好排在一行，
+        assertEqual(info.count, 8, '页脚应有八个入口');
+        // 断言换行机制而非实际行数：CI 与本机字体度量不同，八个链接在 360px 下可能刚好排在一行，
         // 只要 flex-wrap 生效且没有链接越界/横向滚动，就没有被裁掉。
         if (w <= 390) assertEqual(info.wrap, 'wrap', `${w}px 下页脚应允许换行`);
         assert(info.right <= info.width + 1, `${w}px 下页脚链接超出视口：${info.right} > ${info.width}`);
