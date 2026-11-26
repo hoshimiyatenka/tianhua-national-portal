@@ -2074,9 +2074,13 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   const navLabels = $$('.main-nav .nav-label, .pill-entry .nav-label');
   const sizeNavLabels = () => {
     navLabels.forEach((label) => {
+      /* 按当前页的高亮字重（600）量，避免切换页面时展开宽度差一两个像素 */
+      const own = label.style.fontWeight;
+      label.style.fontWeight = '600';
       const range = document.createRange();
       range.selectNodeContents(label);
       const w = Math.ceil(range.getBoundingClientRect().width) || label.scrollWidth;
+      label.style.fontWeight = own;
       if (w) label.style.setProperty('--w', w + 'px');
     });
   };
