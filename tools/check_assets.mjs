@@ -57,8 +57,8 @@ for (const file of ['assets/themes.js', 'assets/content.js']) {
   vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
 }
 const themes = context.window.PORTAL_THEMES;
-assert.equal(themes.length, 3, 'Keep the three approved themes');
-assert.deepEqual(Array.from(themes, t => t.id), ['01-navy', '02-plum', '03-burgundy']);
+assert.equal(themes.length, 4, 'Keep the four approved themes');
+assert.deepEqual(Array.from(themes, t => t.id), ['01-navy', '02-plum', '03-burgundy', '04-modern']);
 function green(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   const hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
@@ -144,4 +144,4 @@ assert(referenced.size >= 79, `Distinct referenced institutions dropped below th
 for (const org of directory.filter(item => item.depth === 1)) {
   assert(referenced.has(org.id), `Direct-level institution lost its reading entry: ${org.name} (${org.id})`);
 }
-console.log(`Themes/content: passed (3 themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);
+console.log(`Themes/content: passed (4 themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);
