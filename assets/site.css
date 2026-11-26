@@ -10,6 +10,8 @@ html { scroll-padding-top:96px; }
 body { font-size:16px; overflow-x:hidden; }
 h1,h2,h3,p,li,dd,dt { overflow-wrap:anywhere; }
 button,a { min-height:0; }
+/* 刊头搜索入口：只在第五主题的浮岛胶囊里出现，其余主题保持隐藏 */
+.pill-entry { display:none; }
 
 /* ---------- 操作反馈 ---------- */
 #view .searchbox:focus-within {

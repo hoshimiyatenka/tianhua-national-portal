@@ -2042,6 +2042,35 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       scrollMemo.set(key, { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
     });
   }, { passive:true });
+  /* 第五主题的浮岛刊头在滚动后收拢：只写一个标记，样式由 graphite.css 门控消费 */
+  let scrolledState = false;
+  const syncScrolledState = () => {
+    const on = window.scrollY > 24;
+    if (on === scrolledState) return;
+    scrolledState = on;
+    document.documentElement.dataset.scrolled = on ? 'on' : 'off';
+  };
+  window.addEventListener('scroll', syncScrolledState, { passive:true });
+  syncScrolledState();
+
+  /* 浮岛里的搜索入口：回到首页并聚焦首屏搜索框，不新增第二套检索逻辑 */
+  const pillSearch = $('[data-pill-search]');
+  if (pillSearch) {
+    pillSearch.addEventListener('click', () => {
+      const focusHeroSearch = () => {
+        const input = $('[data-search-form="home"] .query-input');
+        if (input) { input.focus({ preventScroll:true }); input.select?.(); }
+      };
+      if (state.view === 'home') {
+        window.scrollTo({ top:0, behavior:'smooth' });
+        focusHeroSearch();
+      } else {
+        window.scrollTo({ top:0 });
+        location.hash = '#/';
+        setTimeout(focusHeroSearch, 90);
+      }
+    });
+  }
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
   applyRoute();
 })();
