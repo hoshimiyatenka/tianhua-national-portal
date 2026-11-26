@@ -1518,7 +1518,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
 </div>
 <section class="settings-section">
   <h2>界面配色</h2>
-  <p class="settings-note">四套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
+  <p class="settings-note">五套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
   <div class="theme-cards" role="group" aria-label="站点配色">${cards}</div>
   <p class="settings-value">当前配色：<strong id="settings-current-theme">${esc((T.find(x => x.id === state.theme) || T[0]).name)}</strong></p>
 </section>

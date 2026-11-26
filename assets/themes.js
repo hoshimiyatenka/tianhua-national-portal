@@ -102,5 +102,31 @@ window.PORTAL_THEMES=[
     "arch_top": "#F0F1F3",
     "arch_window": "#B9BEC6",
     "arch_stroke": "#C6CBD2"
+  },
+  {
+    "id": "05-graphite",
+    "name": "素白 · 鲜蓝",
+    "label": "年轻克制的现代极简",
+    "subtitle": "冷调纸白与墨黑控件，鲜亮蓝只作功能色，发丝线与大留白组织信息。",
+    "recommend": "年轻极简",
+    "brand": "#111318",
+    "action": "#0B6BFF",
+    "accent": "#98A2B3",
+    "paper": "#FAFBFF",
+    "surface": "#FFFFFF",
+    "ink": "#111318",
+    "muted": "#647082",
+    "line": "#E5EAF2",
+    "soft": "#F2F6FF",
+    "hero": "#F2F6FF",
+    "hero_ink": "#111318",
+    "hero_muted": "#647082",
+    "on_brand": "#FFFFFF",
+    "search_line": "#D5DDE8",
+    "arch_front": "#E2E8F2",
+    "arch_side": "#D2DAE6",
+    "arch_top": "#F0F4FA",
+    "arch_window": "#B9C4D6",
+    "arch_stroke": "#C6CFDD"
   }
 ];

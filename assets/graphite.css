@@ -1,0 +1,381 @@
+/* 第五主题「素白 · 鲜蓝」年轻极简风格层（05-graphite）
+ * 仅在 html[data-theme="05-graphite"] 激活时命中；前四主题规则不匹配。
+ * 所有规则选择器均带 html[data-theme="05-graphite"] 前缀；装饰隐藏限 @media screen；
+ * 不新增打印媒体规则，打印口径沿用 standards.css。
+ * 设计语言：冷调纸白 + 墨黑主控件 + 鲜亮蓝唯一功能色；6px 微圆角、胶囊按钮、
+ * 1px 发丝线、默认零投影、8pt 间距网格、120–160ms 克制动效。 */
+
+html[data-theme="05-graphite"] {
+  --g5-radius-card:6px;
+  --g5-radius-input:6px;
+  --g5-radius-pill:999px;
+  --g5-line:1px solid var(--line);
+  --g5-shadow-1:0 1px 2px rgba(17,19,24,.04);
+  --g5-shadow-2:0 8px 24px rgba(17,19,24,.08);
+  --g5-warn:#EAB308;
+  --g5-warn-ink:#854D0E;
+  --g5-error:#DC2626;
+  --g5-font:Inter,"HarmonyOS Sans SC","Source Han Sans SC","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+
+/* ---------- 5.1 字族与字阶：几何无衬线取代宋体刊头 ---------- */
+html[data-theme="05-graphite"] body { font-family:var(--g5-font); font-size:15px; }
+html[data-theme="05-graphite"] .brand-block .brand,
+html[data-theme="05-graphite"] .masthead .brand {
+  font-family:var(--g5-font);
+  font-weight:650;
+  letter-spacing:2px;
+  color:var(--ink);
+}
+html[data-theme="05-graphite"] .layout-a .brand-block .brand { font-size:28px; letter-spacing:3px; padding-left:0; }
+html[data-theme="05-graphite"] .layout-c .brand-block .brand { font-size:30px; letter-spacing:3px; }
+html[data-theme="05-graphite"] .eyebrow { display:none; }
+html[data-theme="05-graphite"] .a-hero h1 {
+  font-size:44px;
+  line-height:52px;
+  font-weight:650;
+  letter-spacing:-0.02em;
+  color:var(--hero-ink);
+}
+html[data-theme="05-graphite"] .a-hero p { color:var(--hero-muted); font-size:15px; line-height:1.7; }
+html[data-theme="05-graphite"] .section-head h2,
+html[data-theme="05-graphite"] .settings-section h2 { font-size:24px; line-height:32px; font-weight:600; letter-spacing:-0.01em; }
+
+/* ---------- 5.2 工具条 / 刊头 / 主导航：白面发丝线 ---------- */
+html[data-theme="05-graphite"] .utility.site-utility {
+  background:var(--surface);
+  color:var(--muted);
+  border-bottom:1px solid var(--line);
+}
+html[data-theme="05-graphite"] .masthead {
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+}
+html[data-theme="05-graphite"] .main-nav a { color:var(--muted); }
+html[data-theme="05-graphite"] .main-nav a[aria-current="page"] {
+  color:var(--ink);
+  font-weight:600;
+  box-shadow:inset 0 -2px 0 var(--brand);
+}
+html[data-theme="05-graphite"] .layout-c .masthead .wrap { border-bottom:1px solid var(--line); }
+
+/* ---------- 5.3 首页 Hero：大留白、隐藏线稿 ---------- */
+@media screen {
+  html[data-theme="05-graphite"] .a-hero .architecture { display:none; }
+}
+html[data-theme="05-graphite"] .a-hero {
+  background:var(--hero);
+  padding:72px 0 88px;
+}
+html[data-theme="05-graphite"] .a-hero .searchbox {
+  border-radius:var(--g5-radius-pill);
+  background:var(--surface);
+  border:1px solid var(--line);
+  box-shadow:var(--g5-shadow-1);
+}
+html[data-theme="05-graphite"] .a-hero .quick-links a {
+  padding:6px 14px;
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-pill);
+  background:var(--surface);
+  color:var(--action);
+}
+
+/* ---------- 5.4 首页卡片与横带：6px 微圆角发丝卡 ---------- */
+html[data-theme="05-graphite"] .a-branches {
+  background:var(--surface);
+  border-bottom:0;
+}
+html[data-theme="05-graphite"] .a-branches .wrap { gap:12px; }
+html[data-theme="05-graphite"] .a-branches .branch-card {
+  background:var(--surface);
+  border:var(--g5-line);
+  border-radius:var(--g5-radius-card);
+  padding:24px;
+}
+html[data-theme="05-graphite"] .a-branches .branch-card + .branch-card {
+  border-left:0;
+  padding-left:24px;
+}
+html[data-theme="05-graphite"] .info-list { border-top:1px solid var(--line); }
+html[data-theme="05-graphite"] .info-row:hover { box-shadow:none; background:var(--soft); }
+html[data-theme="05-graphite"] .a-services {
+  background:transparent;
+  border:0;
+}
+html[data-theme="05-graphite"] .a-services .topic-item {
+  background:var(--surface);
+  border:var(--g5-line);
+  border-radius:var(--g5-radius-card);
+  padding:16px;
+}
+html[data-theme="05-graphite"] .picked-list { gap:12px; }
+html[data-theme="05-graphite"] .picked-item {
+  background:var(--surface);
+  border:var(--g5-line);
+  border-radius:var(--g5-radius-card);
+  padding:18px;
+}
+html[data-theme="05-graphite"] .picked-item small { color:var(--action); }
+html[data-theme="05-graphite"] .a-bottom .a-facts strong { color:var(--ink); }
+
+/* ---------- 5.5 搜索框：墨黑提交按钮 ---------- */
+html[data-theme="05-graphite"] .searchbox {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .searchbox .primary {
+  background:var(--brand);
+  border-color:var(--brand);
+  color:var(--on-brand);
+  border-radius:var(--g5-radius-pill);
+}
+html[data-theme="05-graphite"] .searchbox .primary:hover { background:#2A2E37; }
+
+/* ---------- 5.6 名录 / 表格 / 组织树 ---------- */
+html[data-theme="05-graphite"] .b-tree,
+html[data-theme="05-graphite"] .b-inspector { background:var(--paper); }
+html[data-theme="05-graphite"] .tree-root > .tree-head > .tree-name { color:var(--ink); }
+html[data-theme="05-graphite"] .tree-all {
+  background:var(--soft);
+  color:var(--ink);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .tree-locate { border-radius:var(--g5-radius-pill); }
+html[data-theme="05-graphite"] .org-row { background:transparent; }
+html[data-theme="05-graphite"] .tag {
+  background:transparent;
+  color:var(--muted);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-pill);
+}
+html[data-theme="05-graphite"] .tag-quiet {
+  background:transparent;
+  border:1px solid var(--line);
+  color:var(--muted);
+}
+html[data-theme="05-graphite"] .b-active-scope .tag {
+  background:var(--soft);
+  color:var(--action);
+  border-color:transparent;
+}
+html[data-theme="05-graphite"] .tabs button,
+html[data-theme="05-graphite"] .sector-chips button,
+html[data-theme="05-graphite"] .level-chips button {
+  border-radius:var(--g5-radius-pill);
+}
+html[data-theme="05-graphite"] .tabs button {
+  background:transparent;
+  color:var(--muted);
+  border:1px solid transparent;
+}
+html[data-theme="05-graphite"] .tabs button[aria-pressed="true"] {
+  background:var(--soft);
+  color:var(--ink);
+  border-color:var(--line);
+  box-shadow:inset 0 -2px 0 var(--brand);
+}
+html[data-theme="05-graphite"] .sector-chips button,
+html[data-theme="05-graphite"] .level-chips button {
+  background:transparent;
+  color:var(--muted);
+}
+html[data-theme="05-graphite"] .sector-chips button[aria-pressed="true"],
+html[data-theme="05-graphite"] .level-chips button[aria-pressed="true"] {
+  background:var(--soft);
+  color:var(--ink);
+  border-color:var(--line);
+  box-shadow:inset 0 -2px 0 var(--brand);
+}
+html[data-theme="05-graphite"] .page-buttons button {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .page-buttons button[aria-current="page"] {
+  background:var(--brand);
+  border-color:var(--brand);
+  color:var(--on-brand);
+}
+html[data-theme="05-graphite"] .result-line select {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .local-organ {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-top:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+}
+html[data-theme="05-graphite"] .local-city-grid a {
+  background:var(--surface);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .local-facts { border-top:1px solid var(--line); }
+html[data-theme="05-graphite"] .local-note { border-left-color:var(--line); }
+
+/* ---------- 5.7 详情面板 ---------- */
+html[data-theme="05-graphite"] .detail-meta { border-radius:var(--g5-radius-input); }
+html[data-theme="05-graphite"] .editorial-notes { border-radius:var(--g5-radius-input); }
+html[data-theme="05-graphite"] .inline-close { border-radius:var(--g5-radius-pill); }
+html[data-theme="05-graphite"] .empty button { border-radius:var(--g5-radius-pill); }
+html[data-theme="05-graphite"] .relation-row { color:var(--action); }
+
+/* ---------- 5.8 阅读 / 专题 / 章节 ---------- */
+@media screen {
+  html[data-theme="05-graphite"] .c-feature .architecture { display:none; }
+}
+html[data-theme="05-graphite"] .c-feature {
+  background:var(--hero);
+  border-radius:var(--g5-radius-card);
+}
+html[data-theme="05-graphite"] .c-feature h1 { color:var(--hero-ink); font-weight:650; letter-spacing:-0.015em; }
+html[data-theme="05-graphite"] .reading-toc { border-top:1px solid var(--line); }
+html[data-theme="05-graphite"] .topic-card {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-top:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+  padding:24px;
+}
+html[data-theme="05-graphite"] .related-orgs a {
+  background:var(--soft);
+  color:var(--action);
+  border-radius:var(--g5-radius-pill);
+}
+
+/* ---------- 5.9 全站检索 ---------- */
+html[data-theme="05-graphite"] .search-group-head { border-bottom:1px solid var(--line); }
+html[data-theme="05-graphite"] .search-hit .hit-kind {
+  background:var(--soft);
+  color:var(--action);
+  border-radius:var(--g5-radius-pill);
+}
+html[data-theme="05-graphite"] .search-hit mark {
+  background:var(--soft);
+  color:var(--ink);
+  box-shadow:inset 0 -1px 0 var(--action);
+  padding:0 1px;
+}
+html[data-theme="05-graphite"] .search-empty {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+}
+
+/* ---------- 5.10 机构概览 ---------- */
+html[data-theme="05-graphite"] .ov-card {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-top:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+  padding:22px 18px 26px;
+}
+html[data-theme="05-graphite"] .ov-num { color:var(--ink); font-weight:650; letter-spacing:-0.02em; }
+html[data-theme="05-graphite"] .ov-source code { border-radius:4px; }
+
+/* ---------- 5.11 收藏与最近浏览 ---------- */
+html[data-theme="05-graphite"] .fav-row.is-missing strong { color:var(--g5-warn-ink); }
+
+/* ---------- 5.12 设置页主题卡：墨黑选中环 ---------- */
+html[data-theme="05-graphite"] .theme-card {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+}
+html[data-theme="05-graphite"] .theme-card:hover {
+  border-color:var(--accent);
+  box-shadow:var(--g5-shadow-1);
+}
+html[data-theme="05-graphite"] .theme-card[aria-pressed="true"] {
+  border:2px solid var(--brand);
+}
+html[data-theme="05-graphite"] .theme-card-check { color:var(--ink); }
+
+/* ---------- 5.13 领导人页：去金棕、墨黑相框 ---------- */
+html[data-theme="05-graphite"] .lp .lp-frame { border-color:rgba(255,255,255,.28); }
+html[data-theme="05-graphite"] .lp .lp-frame:hover {
+  background:rgba(255,255,255,.08);
+  border-color:rgba(255,255,255,.28);
+}
+html[data-theme="05-graphite"] .lp .lp-frame.has-photo { background:#111318; }
+html[data-theme="05-graphite"] .lp .lp-frame.has-photo::before { border-color:rgba(255,255,255,.14); }
+html[data-theme="05-graphite"] .lp .lp-kicker,
+html[data-theme="05-graphite"] .lp .lp-post .no,
+html[data-theme="05-graphite"] .lp .lp-lead-foot b { color:var(--action); }
+html[data-theme="05-graphite"] .lp .lp-post .no { border-color:var(--action); }
+html[data-theme="05-graphite"] .lp .lp-post.is-deputy .no {
+  border-color:rgba(255,255,255,.22);
+  color:rgba(255,255,255,.45);
+}
+html[data-theme="05-graphite"] .lp .lp-post.is-deputy .lp-tag {
+  color:rgba(255,255,255,.70);
+  border-color:rgba(255,255,255,.24);
+  background:transparent;
+}
+html[data-theme="05-graphite"] .lp .lp-grp { border-bottom:1px solid var(--line); }
+html[data-theme="05-graphite"] .lp .lp-grp h2 { color:var(--ink); }
+html[data-theme="05-graphite"] .lp .lp-card {
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-card);
+}
+html[data-theme="05-graphite"] .lp .lp-card:hover {
+  border-color:var(--action);
+  box-shadow:var(--g5-shadow-1);
+}
+html[data-theme="05-graphite"] .lp .lp-pic { background:var(--soft); }
+html[data-theme="05-graphite"] .lp .lp-pic::after { border-color:rgba(152,162,179,.28); }
+html[data-theme="05-graphite"] .lp .lp-card.is-head .lp-pic {
+  background:linear-gradient(160deg,#F2F6FF,#E5EAF2);
+}
+html[data-theme="05-graphite"] .lp .lp-more {
+  background:var(--soft);
+  border:1px dashed var(--line);
+  color:var(--action);
+}
+html[data-theme="05-graphite"] .lp .lp-more:hover {
+  background:#E5EAF2;
+  border-color:var(--action);
+}
+html[data-theme="05-graphite"] .lp .lp-person { background:var(--soft); }
+html[data-theme="05-graphite"] .lp .lp-portrait-frame {
+  background:var(--surface);
+  border:1px solid var(--line);
+  box-shadow:var(--g5-shadow-2);
+}
+html[data-theme="05-graphite"] .lp .lp-portrait-frame::before { border-color:rgba(152,162,179,.30); }
+html[data-theme="05-graphite"] .lp .lp-ptags span,
+html[data-theme="05-graphite"] .lp .lp-prow .tag { border-radius:var(--g5-radius-pill); }
+
+/* ---------- 5.14 国家标准页 ---------- */
+html[data-theme="05-graphite"] .std-cover h1 { color:var(--ink); font-weight:650; letter-spacing:-0.015em; }
+html[data-theme="05-graphite"] .std-meta,
+html[data-theme="05-graphite"] .std-meta div { border-color:var(--line); }
+@media screen {
+  html[data-theme="05-graphite"] .std-sheet { display:none; }
+}
+html[data-theme="05-graphite"] .std-toc,
+html[data-theme="05-graphite"] .std-clause { border-top:1px solid var(--line); }
+html[data-theme="05-graphite"] .gal-stage {
+  border:1px solid var(--line);
+  border-radius:var(--g5-radius-input);
+}
+html[data-theme="05-graphite"] .book-head { border-bottom:1px solid var(--line); }
+
+/* ---------- 悬停过渡（仅在未减少动效时声明，140ms ease-out） ---------- */
+@media (prefers-reduced-motion:no-preference) {
+  html[data-theme="05-graphite"] .branch-card,
+  html[data-theme="05-graphite"] .topic-item,
+  html[data-theme="05-graphite"] .picked-item,
+  html[data-theme="05-graphite"] .theme-card,
+  html[data-theme="05-graphite"] .topic-card,
+  html[data-theme="05-graphite"] .ov-card,
+  html[data-theme="05-graphite"] .lp .lp-card,
+  html[data-theme="05-graphite"] .lp .lp-more {
+    transition:border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
+  }
+}
