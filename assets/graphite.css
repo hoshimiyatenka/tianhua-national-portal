@@ -405,24 +405,7 @@ html[data-theme="05-graphite"] .masthead {
   box-shadow:none;
   transition:padding-top 180ms ease-out;
 }
-/* 滚动后页内容会从胶囊两侧穿过：垫一层向下渐隐的磨砂帘，避免文字钻进缝里 */
-@media screen {
-  html[data-theme="05-graphite"] .masthead:before {
-    content:"";
-    position:absolute;
-    inset:-2px 0 -8px;
-    z-index:-1;
-    opacity:0;
-    pointer-events:none;
-    background:linear-gradient(180deg,rgba(250,251,255,.94),rgba(250,251,255,.7) 64%,rgba(250,251,255,0));
-    backdrop-filter:blur(10px);
-    -webkit-backdrop-filter:blur(10px);
-    -webkit-mask-image:linear-gradient(180deg,#000 0 66%,transparent);
-    mask-image:linear-gradient(180deg,#000 0 66%,transparent);
-    transition:opacity 220ms ease-out;
-  }
-  html[data-theme="05-graphite"][data-scrolled="on"] .masthead:before { opacity:1; }
-}
+/* 滚动时只加深胶囊阴影，刊头本身保持全透明，内容从两侧穿过去 */
 html[data-theme="05-graphite"] .masthead .wrap,
 html[data-theme="05-graphite"] .layout-a .masthead .wrap,
 html[data-theme="05-graphite"] .layout-b .masthead .wrap,
