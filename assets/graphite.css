@@ -16,6 +16,7 @@ html[data-theme="05-graphite"] {
   --g5-warn-ink:#854D0E;
   --g5-error:#DC2626;
   --g5-font:Inter,"HarmonyOS Sans SC","Source Han Sans SC","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
 }
 
 /* ---------- 5.1 字族与字阶：几何无衬线取代宋体刊头 ---------- */
@@ -378,4 +379,182 @@ html[data-theme="05-graphite"] .book-head { border-bottom:1px solid var(--line);
   html[data-theme="05-graphite"] .lp .lp-more {
     transition:border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out;
   }
+}
+
+/* ---------- 5.15 布局重构：不被旧版构图牵制 ----------
+ * 吸顶单行刊头、左对齐双区首屏、名录双 sticky 工作区、
+ * 阅读栏限宽 + sticky 章节轨、设置卡 3+2、浅色页脚。
+ * 全部规则仍带 05-graphite 门控；断点沿用 1150/960/720。 */
+html[data-theme="05-graphite"] { scroll-padding-top:72px; }
+html[data-theme="05-graphite"] .wrap { width:min(1200px,calc(100% - 96px)); }
+@media screen {
+  html[data-theme="05-graphite"] .utility { display:none; }
+}
+html[data-theme="05-graphite"] .masthead {
+  position:sticky;
+  top:0;
+  z-index:40;
+  background:var(--surface);
+  border-bottom:1px solid var(--line);
+  box-shadow:var(--g5-shadow-1);
+}
+html[data-theme="05-graphite"] .masthead .wrap {
+  min-height:60px;
+  height:auto;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+  padding:8px 0;
+  text-align:left;
+}
+html[data-theme="05-graphite"] .brand-block { display:flex; align-items:baseline; gap:12px; }
+html[data-theme="05-graphite"] .layout-a .masthead .brand { font-size:20px; letter-spacing:2px; margin:0; padding:0; }
+html[data-theme="05-graphite"] .masthead .subbrand { font-size:11px; letter-spacing:2px; }
+html[data-theme="05-graphite"] .main-nav,
+html[data-theme="05-graphite"] .layout-a .main-nav,
+html[data-theme="05-graphite"] .layout-c .main-nav { height:44px; gap:22px; justify-content:flex-end; }
+html[data-theme="05-graphite"] .main-nav a { padding:12px 0; font-size:13px; }
+html[data-theme="05-graphite"] .layout-a .nav-border { border:0; background:transparent; }
+html[data-theme="05-graphite"] .layout-c .masthead .wrap { height:auto; border-bottom:0; }
+html[data-theme="05-graphite"] .layout-c .c-wordmark { gap:12px; }
+html[data-theme="05-graphite"] .layout-c .vertical-rule,
+html[data-theme="05-graphite"] .c-mast-note { display:none; }
+html[data-theme="05-graphite"] .layout-c .main-nav { border-bottom:0; }
+html[data-theme="05-graphite"] .layout-b .masthead .wrap { height:auto; min-height:60px; padding:8px 25px; }
+
+/* 首页：左文右快捷入口的双区首屏 */
+html[data-theme="05-graphite"] .a-hero { padding:80px 0 88px; text-align:left; }
+html[data-theme="05-graphite"] .a-hero .wrap {
+  display:grid;
+  grid-template-columns:minmax(0,7fr) minmax(0,5fr);
+  gap:24px 56px;
+  align-items:start;
+}
+html[data-theme="05-graphite"] .a-hero .eyebrow { grid-column:1; justify-content:flex-start; }
+html[data-theme="05-graphite"] .a-hero h1 { grid-column:1; margin:0 0 12px; }
+html[data-theme="05-graphite"] .a-hero p { grid-column:1; margin:0 0 28px; max-width:560px; }
+html[data-theme="05-graphite"] .a-hero .searchbox { grid-column:1; max-width:none; margin:0; }
+html[data-theme="05-graphite"] .a-hero .quick-links {
+  grid-column:2;
+  grid-row:1 / span 4;
+  align-self:center;
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin:0;
+}
+html[data-theme="05-graphite"] .a-hero .quick-links > span:first-child { grid-column:1 / -1; }
+html[data-theme="05-graphite"] .a-branches .wrap { gap:16px; }
+html[data-theme="05-graphite"] .a-branches .branch-card { padding:26px 22px; gap:14px; }
+html[data-theme="05-graphite"] .a-branches .branch-card + .branch-card { padding-left:22px; border-left:0; }
+html[data-theme="05-graphite"] .branch-card .number { font:500 12px/1 var(--mono); letter-spacing:.08em; color:var(--accent); }
+html[data-theme="05-graphite"] .a-primary { padding:72px 0; }
+html[data-theme="05-graphite"] .a-primary-grid { gap:48px; grid-template-columns:1.6fr 1fr; }
+html[data-theme="05-graphite"] .a-directory { padding:72px 0; }
+html[data-theme="05-graphite"] .layout-a .org-list { gap:0 24px; }
+html[data-theme="05-graphite"] .layout-a .org-row { min-height:0; padding:20px 0; }
+html[data-theme="05-graphite"] .a-bottom { padding:72px 0; }
+html[data-theme="05-graphite"] .a-bottom .wrap { gap:48px; }
+html[data-theme="05-graphite"] .a-facts strong { font:650 28px/1.2 var(--g5-font); letter-spacing:-0.02em; }
+html[data-theme="05-graphite"] .info-row { padding:16px 0; }
+html[data-theme="05-graphite"] .section-head { margin-bottom:28px; }
+
+/* 名录：树与详情双 sticky，筛选条吸顶，行距放宽 */
+html[data-theme="05-graphite"] .b-workspace { grid-template-columns:264px minmax(0,1fr) 348px; }
+html[data-theme="05-graphite"] .b-tree {
+  position:sticky;
+  top:61px;
+  max-height:calc(100vh - 61px);
+  overflow:auto;
+  align-self:start;
+  padding:24px 18px;
+}
+html[data-theme="05-graphite"] .b-main { padding:36px 44px; }
+html[data-theme="05-graphite"] .layout-b .filterbar { position:sticky; top:61px; z-index:6; background:var(--surface); }
+html[data-theme="05-graphite"] .layout-b .org-row { padding:15px 12px; }
+html[data-theme="05-graphite"] .layout-b .org-row h3 { font-size:15px; }
+html[data-theme="05-graphite"] .b-inspector { padding:24px 22px; }
+html[data-theme="05-graphite"] .b-inspector .inspector-sticky {
+  position:sticky;
+  top:77px;
+  max-height:calc(100vh - 93px);
+  overflow:auto;
+}
+html[data-theme="05-graphite"] .b-tree,
+html[data-theme="05-graphite"] .b-inspector .inspector-sticky,
+html[data-theme="05-graphite"] .reading-toc {
+  scrollbar-width:thin;
+  scrollbar-color:var(--line) transparent;
+}
+@media (min-width:1650px) {
+  html[data-theme="05-graphite"] .b-workspace { grid-template-columns:280px minmax(0,1fr) 380px; }
+}
+@media (max-width:1150px) {
+  html[data-theme="05-graphite"] .b-workspace { grid-template-columns:230px minmax(0,1fr) 300px; }
+  html[data-theme="05-graphite"] .b-main { padding:28px 26px; }
+}
+@media (max-width:960px) {
+  html[data-theme="05-graphite"] .b-workspace { grid-template-columns:220px minmax(0,1fr); }
+  html[data-theme="05-graphite"] .b-tree,
+  html[data-theme="05-graphite"] .b-inspector .inspector-sticky { position:static; max-height:none; overflow:visible; }
+}
+@media (max-width:720px) {
+  html[data-theme="05-graphite"] .layout-b .filterbar { position:static; }
+  html[data-theme="05-graphite"] .b-main { padding:24px 18px; }
+}
+
+/* 阅读：限宽正文 + sticky 章节轨与目录 */
+html[data-theme="05-graphite"] .c-lead { grid-template-columns:1.5fr 1fr; gap:48px; padding:56px 0 48px; }
+html[data-theme="05-graphite"] .c-feature { padding:36px 38px; min-height:320px; }
+html[data-theme="05-graphite"] .c-feature h1 { font-size:40px; margin:24px 0 14px; }
+html[data-theme="05-graphite"] .c-feature p { max-width:420px; }
+html[data-theme="05-graphite"] .c-chapter { grid-template-columns:240px minmax(0,1fr); gap:56px; padding:48px 0 56px; }
+html[data-theme="05-graphite"] .chapter-rail { position:sticky; top:84px; align-self:start; }
+html[data-theme="05-graphite"] .chapter-rail .chapter-number { font:500 13px/1 var(--mono); letter-spacing:.08em; color:var(--accent); }
+html[data-theme="05-graphite"] .chapter-body { max-width:760px; }
+html[data-theme="05-graphite"] .reading-toc { position:sticky; top:76px; align-self:start; max-height:calc(100vh - 92px); overflow:auto; }
+@media (max-width:1150px) {
+  html[data-theme="05-graphite"] .c-chapter { grid-template-columns:200px minmax(0,1fr); gap:36px; }
+}
+@media (max-width:960px) {
+  html[data-theme="05-graphite"] .c-chapter { grid-template-columns:160px minmax(0,1fr); gap:28px; }
+  html[data-theme="05-graphite"] .chapter-rail { position:static; }
+}
+@media (max-width:720px) {
+  html[data-theme="05-graphite"] .c-chapter { grid-template-columns:minmax(0,1fr); }
+  html[data-theme="05-graphite"] .reading-toc { position:static; max-height:none; overflow:visible; }
+}
+
+/* 设置卡 3+2、浅色页脚 */
+html[data-theme="05-graphite"] .theme-cards { grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+html[data-theme="05-graphite"] .footer {
+  background:var(--surface);
+  color:var(--muted);
+  border-top:1px solid var(--line);
+  padding:40px 0 28px;
+}
+html[data-theme="05-graphite"] .footer .brand { font-family:var(--g5-font); font-size:14px; font-weight:650; letter-spacing:1px; color:var(--ink); }
+html[data-theme="05-graphite"] .footer-links { opacity:1; gap:20px; }
+html[data-theme="05-graphite"] .footer-links a { color:var(--muted); }
+html[data-theme="05-graphite"] .footer-links a:hover { color:var(--ink); }
+html[data-theme="05-graphite"] .footer-bottom { border-top:1px solid var(--line); opacity:1; color:var(--muted); }
+html[data-theme="05-graphite"] .layout-b .footer { padding:28px 25px; }
+
+/* 窄屏回落：单列首屏、刊头换行、sticky 解除 */
+@media (max-width:960px) {
+  html[data-theme="05-graphite"] .a-hero .wrap { grid-template-columns:1fr; }
+  html[data-theme="05-graphite"] .a-hero .quick-links { grid-column:1; grid-row:auto; display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+  html[data-theme="05-graphite"] .a-hero .quick-links > span:first-child { width:100%; }
+}
+@media (max-width:720px) {
+  html[data-theme="05-graphite"] { scroll-padding-top:112px; }
+  html[data-theme="05-graphite"] .masthead .wrap { flex-wrap:wrap; gap:8px; padding:10px 0; }
+  html[data-theme="05-graphite"] .main-nav { height:44px; justify-content:flex-start; width:100%; }
+  html[data-theme="05-graphite"] .a-hero { padding:48px 0 56px; }
+  html[data-theme="05-graphite"] .a-hero h1 { font-size:32px; }
+  html[data-theme="05-graphite"] .a-primary,
+  html[data-theme="05-graphite"] .a-directory,
+  html[data-theme="05-graphite"] .a-bottom { padding:48px 0; }
+  html[data-theme="05-graphite"] .layout-a .masthead .brand { font-size:18px; }
 }
