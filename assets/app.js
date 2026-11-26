@@ -2053,6 +2053,43 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   window.addEventListener('scroll', syncScrolledState, { passive:true });
   syncScrolledState();
 
+  /* 刊头时刻：整分对齐刷新，别用 1s 轮询吵醒主线程 */
+  const clockEl = $('[data-clock]');
+  if (clockEl) {
+    const weekday = ['周日','周一','周二','周三','周四','周五','周六'];
+    const writeClock = () => {
+      const now = new Date();
+      clockEl.textContent = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+      clockEl.title = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + weekday[now.getDay()];
+      clockEl.setAttribute('datetime', now.toISOString().slice(0,16));
+    };
+    const scheduleClock = () => {
+      writeClock();
+      setTimeout(scheduleClock, (60 - new Date().getSeconds()) * 1000 + 80);
+    };
+    scheduleClock();
+  }
+
+  /* 导航文字块量宽：收起态宽度为 0 时用 Range 取文字真实宽度，展开时按它长开 */
+  const navLabels = $$('.main-nav .nav-label, .pill-entry .nav-label');
+  const sizeNavLabels = () => {
+    navLabels.forEach((label) => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const w = Math.ceil(range.getBoundingClientRect().width) || label.scrollWidth;
+      if (w) label.style.setProperty('--w', w + 'px');
+    });
+  };
+  if (navLabels.length) {
+    sizeNavLabels();
+    if (document.fonts?.ready) document.fonts.ready.then(sizeNavLabels);
+    let sizeTimer = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(sizeNavLabels, 160);
+    }, { passive:true });
+  }
+
   /* 浮岛里的搜索入口：回到首页并聚焦首屏搜索框，不新增第二套检索逻辑 */
   const pillSearch = $('[data-pill-search]');
   if (pillSearch) {

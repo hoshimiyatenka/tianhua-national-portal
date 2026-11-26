@@ -10,8 +10,14 @@ html { scroll-padding-top:96px; }
 body { font-size:16px; overflow-x:hidden; }
 h1,h2,h3,p,li,dd,dt { overflow-wrap:anywhere; }
 button,a { min-height:0; }
-/* 刊头搜索入口：只在第五主题的浮岛胶囊里出现，其余主题保持隐藏 */
-.pill-entry { display:none; }
+/* 刊头扩展件：时间天气、头像、导航图标，只在第五主题的浮岛形态里出现 */
+.pill-entry,
+.pill-meta,
+.pill-user,
+.pill-sep,
+.nav-ico { display:none; }
+/* 第五主题的胶囊容器对其余主题透明：子元素直接回到 .wrap 的弹性排布里，版式与改版前一致 */
+html:not([data-theme="05-graphite"]) .masthead .pill { display:contents; }
 
 /* ---------- 操作反馈 ---------- */
 #view .searchbox:focus-within {
