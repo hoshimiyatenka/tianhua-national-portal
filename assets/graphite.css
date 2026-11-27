@@ -1021,3 +1021,113 @@ html[data-theme="05-graphite"] .layout-b .footer { padding:28px 25px; }
   html[data-theme="05-graphite"] .ink-row .ink-fn { display:none; }
   html[data-theme="05-graphite"] .ink-row h3 { font-size:15px; }
 }
+
+/* ---------- 5.10 首页搜索：浏览器式联想下拉 ---------- */
+html[data-theme="05-graphite"] .a-hero .searchbox { position:relative; }
+/* 聚焦改墨黑描边加淡环，替掉基础层的鲜蓝 2px outline */
+html[data-theme="05-graphite"] #view .a-hero .searchbox:focus-within {
+  outline:none;
+  border-color:var(--brand);
+  box-shadow:0 8px 22px rgba(17,19,24,.10),0 1px 2px rgba(17,19,24,.05);
+}
+html[data-theme="05-graphite"] .a-hero .searchbox input::-webkit-search-cancel-button,
+html[data-theme="05-graphite"] .a-hero .searchbox input::-webkit-search-decoration { -webkit-appearance:none; appearance:none; }
+html[data-theme="05-graphite"] .search-sug {
+  position:fixed;
+  z-index:90;
+  padding:8px;
+  max-height:min(430px,64vh);
+  overflow:auto;
+  overscroll-behavior:contain;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:14px;
+  box-shadow:0 20px 50px rgba(17,19,24,.16),0 2px 6px rgba(17,19,24,.05);
+  opacity:0;
+  transform:translateY(-8px) scale(.985);
+  transform-origin:top center;
+  transition:opacity 170ms ease-out,transform 240ms cubic-bezier(.22,1,.36,1);
+}
+html[data-theme="05-graphite"] .search-sug.is-up { transform:translateY(8px) scale(.985); transform-origin:bottom center; }
+html[data-theme="05-graphite"] .search-sug.is-open { opacity:1; transform:none; }
+html[data-theme="05-graphite"] .sug-row {
+  display:grid;
+  grid-template-columns:18px minmax(0,1fr) auto;
+  gap:12px;
+  align-items:center;
+  padding:9px 12px;
+  border-radius:10px;
+  cursor:pointer;
+  color:var(--ink);
+  animation:sug-row-in 260ms cubic-bezier(.22,1,.36,1) both;
+  animation-delay:calc(var(--i,0) * 16ms);
+  transition:background-color 120ms ease-out,box-shadow 120ms ease-out;
+}
+@keyframes sug-row-in {
+  from { opacity:0; transform:translateY(4px); }
+  to { opacity:1; transform:none; }
+}
+/* 页面类建议压成单行，把高度让给机构与关键词 */
+html[data-theme="05-graphite"] .sug-row[data-kind="page"] { padding:7px 12px; }
+html[data-theme="05-graphite"] .sug-row[data-kind="page"] .sug-main { flex-direction:row; align-items:baseline; gap:10px; }
+html[data-theme="05-graphite"] .sug-row[data-kind="page"] .sug-main b { flex:none; }
+html[data-theme="05-graphite"] .sug-row[data-kind="page"] .sug-main small { font-size:10.5px; }
+html[data-theme="05-graphite"] .sug-ico { display:grid; place-items:center; color:var(--muted); }
+html[data-theme="05-graphite"] .sug-ico svg {
+  width:16px;
+  height:16px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.4;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+html[data-theme="05-graphite"] .sug-main { display:flex; flex-direction:column; min-width:0; }
+html[data-theme="05-graphite"] .sug-main b {
+  font-size:13.5px;
+  font-weight:500;
+  letter-spacing:-0.01em;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html[data-theme="05-graphite"] .sug-main small {
+  font-size:11px;
+  line-height:1.5;
+  color:var(--muted);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+html[data-theme="05-graphite"] .sug-main mark { background:none; color:var(--action); font-weight:600; }
+html[data-theme="05-graphite"] .sug-kind {
+  font:500 10px/1 var(--mono);
+  letter-spacing:.08em;
+  color:var(--muted);
+  opacity:.75;
+}
+html[data-theme="05-graphite"] .sug-row.is-active {
+  background:var(--soft);
+  box-shadow:inset 2px 0 0 var(--brand);
+}
+html[data-theme="05-graphite"] .sug-row.is-active .sug-ico { color:var(--brand); }
+html[data-theme="05-graphite"] .sug-row.is-active .sug-kind { opacity:1; color:var(--ink); }
+html[data-theme="05-graphite"] .sug-foot {
+  margin-top:5px;
+  padding:8px 12px 3px;
+  border-top:1px solid var(--line);
+  font-size:10.5px;
+  letter-spacing:.02em;
+  color:var(--muted);
+  opacity:.9;
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-theme="05-graphite"] .search-sug { transition-duration:1ms; }
+  html[data-theme="05-graphite"] .sug-row { animation:none; }
+}
+/* 窄屏把「机构 / 页面」的右标撤掉，名字让出宽度 */
+@media (max-width:560px) {
+  html[data-theme="05-graphite"] .sug-row { grid-template-columns:16px minmax(0,1fr); gap:10px; padding:8px 10px; }
+  html[data-theme="05-graphite"] .sug-kind { display:none; }
+  html[data-theme="05-graphite"] .sug-main b { font-size:13px; }
+}
