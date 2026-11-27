@@ -1131,3 +1131,87 @@ html[data-theme="05-graphite"] .sug-foot {
   html[data-theme="05-graphite"] .sug-kind { display:none; }
   html[data-theme="05-graphite"] .sug-main b { font-size:13px; }
 }
+
+/* ---------- 机构名录筛选：分段工具条（2026-11 选定方案 05） ---------- */
+/* 三行结构与顺序不变：体系 / 领域 / 层级；只把独立胶囊改成同一条分段栏。 */
+html[data-theme="05-graphite"] .filter-panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+html[data-theme="05-graphite"] .filter-panel .filterbar {
+  position: static;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+html[data-theme="05-graphite"] .filter-panel .tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  width: 100%;
+}
+html[data-theme="05-graphite"] .filter-panel .tabs button,
+html[data-theme="05-graphite"] .filter-panel .sector-chips button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+}
+html[data-theme="05-graphite"] .filter-panel .tabs button { padding-left: 12px; }
+html[data-theme="05-graphite"] .filter-panel .tabs button:last-child,
+html[data-theme="05-graphite"] .filter-panel .sector-chips button:last-child { border-right: 0; }
+html[data-theme="05-graphite"] .filter-panel .tabs button[aria-pressed="true"],
+html[data-theme="05-graphite"] .filter-panel .sector-chips button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--action);
+}
+html[data-theme="05-graphite"] .filter-panel .tabs button:hover:not([aria-pressed="true"]),
+html[data-theme="05-graphite"] .filter-panel .sector-chips button:hover:not([aria-pressed="true"]) {
+  background: rgba(11, 107, 255, .04);
+  color: var(--ink);
+}
+html[data-theme="05-graphite"] .filter-panel .sector-chips {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  overflow: visible;
+}
+html[data-theme="05-graphite"] .filter-panel .level-chips {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 720px) {
+  html[data-theme="05-graphite"] .filter-panel { padding: 0; }
+  html[data-theme="05-graphite"] .filter-panel > summary { padding: 14px 16px; }
+  html[data-theme="05-graphite"] .filter-panel .sector-chips,
+  html[data-theme="05-graphite"] .filter-panel .level-chips {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  html[data-theme="05-graphite"] .filter-panel .sector-chips::-webkit-scrollbar,
+  html[data-theme="05-graphite"] .filter-panel .level-chips::-webkit-scrollbar { display: none; }
+  html[data-theme="05-graphite"] .filter-panel .sector-chips button {
+    flex: 1 0 auto;
+    min-width: 74px;
+  }
+}

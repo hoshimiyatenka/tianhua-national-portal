@@ -932,8 +932,12 @@
       .map(([key, label, href]) => `<a href="${href}"${key === active ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}</nav>`;
   }
+  function localText(text){
+    // 页面统一称「州行政中心」；源文档叙述中的旧称只在展示层归一，不改史料原文
+    return String(text || '').replace(/州州治/g, '州行政中心').replace(/州治/g, '州行政中心');
+  }
   function localExcerpt(text, size = 84){
-    const raw = String(text || '').replace(/\s+/g, ' ').trim();
+    const raw = localText(text).replace(/\s+/g, ' ').trim();
     if (raw.length <= size) return raw;
     const head = raw.slice(0, size);
     const at = Math.max(head.lastIndexOf('。'), head.lastIndexOf('；'), head.lastIndexOf('，'));
@@ -943,7 +947,7 @@
     const kids = node.children.length;
     const tags = [`<span class="tag tag-quiet">${esc(localTierLabel(node))}</span>`];
     if (node.isSeat) tags.push('<span class="tag">行政中心</span>');
-    if (node.level === 'state' && node.seatName) tags.push(`<span class="tag tag-quiet">州治 ${esc(node.seatName)}</span>`);
+    if (node.level === 'state' && node.seatName) tags.push(`<span class="tag tag-quiet">州行政中心 ${esc(node.seatName)}</span>`);
     if (node.level === 'province' && node.seatName) tags.push(`<span class="tag tag-quiet">行政中心 ${esc(node.seatName)}</span>`);
     // 单条引用（州治、行政中心、上级区划）不显示下辖数，避免与当前页面的下辖混淆
     const side = compact ? arrow : `${kids ? `${kids} 个下辖` : '无下辖'} ${arrow}`;
@@ -966,7 +970,7 @@
       [underLabel, under.length ? `${under.length} 个` : '名录未列'],
     ];
     // 州治与省行政中心是源文件单独写明的事实，不与「下辖」混为一谈
-    if (node.level === 'state' && node.seatName) rows.splice(2, 0, ['州治', node.seatName]);
+    if (node.level === 'state' && node.seatName) rows.splice(2, 0, ['州行政中心', node.seatName]);
     if (node.level === 'province' && node.seatName) rows.splice(2, 0, ['行政中心', node.seatName]);
     return `<dl class="local-facts">${rows
       .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`)
@@ -1070,11 +1074,11 @@ ${blocks}
       const seat = node.seatId ? localOf(node.seatId) : null;
       const provinces = node.children.map(localOf).filter(Boolean);
       return `${localFactsHtml(node)}
-${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+${node.note ? `<p class="local-note">${esc(localText(node.note))}</p>` : ''}
 ${localOrgansHtml(node)}
 ${localUnitsHtml(node)}
-<h3 class="local-subhead">州治</h3>
-${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记州治。</p>'}
+<h3 class="local-subhead">州行政中心</h3>
+${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class="detail-empty">名录未记州行政中心。</p>'}
 <h3 class="local-subhead">下辖区划</h3>
 <div class="local-list">${provinces.map(item => localRowHtml(item)).join('') || '<p class="detail-empty">名录未列下辖区划。</p>'}</div>`;
     }
@@ -1082,7 +1086,7 @@ ${seat ? `<div class="local-list">${localRowHtml(seat, true)}</div>` : '<p class
       const seat = node.seatId ? localOf(node.seatId) : null;
       const cities = node.children.map(localOf).filter(Boolean).filter(item => item.id !== node.seatId);
       return `${localFactsHtml(node)}
-${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+${node.note ? `<p class="local-note">${esc(localText(node.note))}</p>` : ''}
 ${localOrgansHtml(node)}
 ${localUnitsHtml(node)}
 <h3 class="local-subhead">行政中心</h3>
@@ -1092,7 +1096,7 @@ ${localCityGrid(cities)}`;
     }
     const parent = node.parent ? localOf(node.parent) : null;
     return `${localFactsHtml(node)}
-${node.note ? `<p class="local-note">${esc(node.note)}</p>` : ''}
+${node.note ? `<p class="local-note">${esc(localText(node.note))}</p>` : ''}
 ${localOrgansHtml(node)}
 ${localUnitsHtml(node)}
 <h3 class="local-subhead">上级区划</h3>
