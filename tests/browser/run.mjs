@@ -1508,7 +1508,7 @@ const cases = [
         navCurrent: document.querySelector('[data-nav="settings"]')?.getAttribute('aria-current'),
         footerThemes: document.querySelectorAll('.footer [data-theme-button]').length,
       }))()`);
-      assertEqual(initial.cards, 3, '设置页应列三套主题');
+      assertEqual(initial.cards, 5, '设置页应列五套主题');
       assert(initial.pressed >= 0, '应有一套主题标为当前');
       assert(initial.value, '设置页应写出当前配色名');
       assertEqual(initial.navCurrent, 'page', '主导航应高亮设置');
@@ -1534,6 +1534,349 @@ const cases = [
       assertEqual(kept, 'true', '刷新后主题应保持');
       await cdp.open_('#/');
       assertEqual(await cdp.evaluate(`document.querySelector('[data-nav="settings"]')?.getAttribute('href')`), '#/settings', '首页导航应有设置入口');
+    },
+  },
+  {
+    name: 'settings/theme-04-modern',
+    async run(cdp) {
+      const THEME_KEY = 'tiangong.portal.theme';
+      const MODERN = { id: '04-modern', name: '石墨 · 纸白', tag: '现代简约', brand: '#23272E', action: '#C8102E', paper: '#F7F7F8', ink: '#1F2328' };
+      const OLD = [
+        { id: '01-navy', brand: '#182B46', action: '#315CA2' },
+        { id: '02-plum', brand: '#302638', action: '#68516F' },
+        { id: '03-burgundy', brand: '#4B2634', action: '#853C51' },
+      ];
+
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/settings');
+
+      // 1. 第四张主题卡出现
+      const cards = await cdp.evaluate(`[...document.querySelectorAll('.theme-card')].map(b => ({
+        id: b.dataset.themeButton,
+        name: b.querySelector('strong').textContent.trim(),
+        tag: b.querySelector('.theme-card-tag').textContent.trim(),
+        pressed: b.getAttribute('aria-pressed'),
+      }))`);
+      assertEqual(cards.length, 5, '设置页应列出五套主题');
+      const modern = cards.find(c => c.id === MODERN.id);
+      assert(modern, '应存在 04-modern 主题卡');
+      assertEqual(modern.name, MODERN.name, '第四卡名称应为石墨 · 纸白');
+      assertEqual(modern.tag, MODERN.tag, '第四卡卡角标应为现代简约');
+
+      // 2. 点击后 CSS 变量与 data-theme 双生效
+      await tap(cdp, `.theme-card[data-theme-button="${MODERN.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${MODERN.id}'`), { label: '现代主题属性生效' });
+      const applied = await cdp.evaluate(`(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return {
+          theme: document.documentElement.dataset.theme,
+          brand: cs.getPropertyValue('--brand').trim(),
+          action: cs.getPropertyValue('--action').trim(),
+          paper: cs.getPropertyValue('--paper').trim(),
+          ink: cs.getPropertyValue('--ink').trim(),
+          value: document.querySelector('#settings-current-theme').textContent.trim(),
+          pressed: [...document.querySelectorAll('.theme-card')].map(b => b.dataset.themeButton + ':' + b.getAttribute('aria-pressed')),
+        };
+      })()`);
+      assertEqual(applied.theme, MODERN.id, '根元素 data-theme 应为 04-modern');
+      assertEqual(applied.brand, MODERN.brand, '--brand 应为石墨墨色');
+      assertEqual(applied.action, MODERN.action, '--action 应为中国红');
+      assertEqual(applied.paper, MODERN.paper, '--paper 应为纸白');
+      assertEqual(applied.ink, MODERN.ink, '--ink 应为石墨墨色');
+      assertEqual(applied.value, MODERN.name, '当前配色名应更新为石墨 · 纸白');
+      for (const c of cards) {
+        const expect = c.id === MODERN.id ? 'true' : 'false';
+        assertEqual(applied.pressed.find(p => p.startsWith(c.id + ':')), `${c.id}:${expect}`, `主题 ${c.id} 选中标记应正确`);
+      }
+
+      // 3. 刷新持久：真实重载后 localStorage 与根元素标记保持
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#settings-current-theme')`), { label: '重载设置页' });
+      const kept = await cdp.evaluate(`(() => ({
+        stored: localStorage.getItem('${THEME_KEY}'),
+        theme: document.documentElement.dataset.theme,
+        pressed: document.querySelector('.theme-card[data-theme-button="${MODERN.id}"]')?.getAttribute('aria-pressed'),
+      }))()`);
+      assertEqual(kept.stored, MODERN.id, '刷新后主题应写入 localStorage');
+      assertEqual(kept.theme, MODERN.id, '刷新后 data-theme 应保持');
+      assertEqual(kept.pressed, 'true', '刷新后第四卡仍应为当前');
+
+      // 4. 切回前三主题，变量与标记同步；再切回现代不残留
+      for (const old of OLD) {
+        await tap(cdp, `.theme-card[data-theme-button="${old.id}"]`);
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${old.id}'`), { label: `切回 ${old.id}` });
+        const back = await cdp.evaluate(`(() => {
+          const cs = getComputedStyle(document.documentElement);
+          return { theme: document.documentElement.dataset.theme, brand: cs.getPropertyValue('--brand').trim(), action: cs.getPropertyValue('--action').trim() };
+        })()`);
+        assertEqual(back.theme, old.id, `${old.id} 的 data-theme 应同步`);
+        assertEqual(back.brand, old.brand, `${old.id} 的 --brand 应回到原值`);
+        assertEqual(back.action, old.action, `${old.id} 的 --action 应回到原值`);
+      }
+      await tap(cdp, `.theme-card[data-theme-button="${MODERN.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${MODERN.id}'`), { label: '切回现代主题' });
+      const modernAgain = await cdp.evaluate(`(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return { brand: cs.getPropertyValue('--brand').trim(), action: cs.getPropertyValue('--action').trim() };
+      })()`);
+      assertEqual(modernAgain.brand, MODERN.brand, '切回现代后 --brand 不应残留前三主题值');
+      assertEqual(modernAgain.action, MODERN.action, '切回现代后 --action 不应残留前三主题值');
+
+      // 5. 跨路由生效，无加载残留与横向溢出
+      const routes = ['#/', '#/institutions', '#/governance', '#/leader', '#/standards', '#/topics', '#/favorites'];
+      for (const route of routes) {
+        await cdp.open_(route);
+        const state = await cdp.evaluate(`(() => ({
+          theme: document.documentElement.dataset.theme,
+          loading: !!document.querySelector('.view-loading'),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }))()`);
+        assertEqual(state.theme, MODERN.id, `跨路由 ${route} 应保持现代主题`);
+        assertEqual(state.loading, false, `跨路由 ${route} 不应残留加载占位`);
+        assert(state.overflow <= 1, `跨路由 ${route} 横向溢出 ${state.overflow}px`);
+      }
+
+      // 6. 窄屏触控目标不回缩
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions');
+      const touch = await cdp.evaluate(`(() => {
+        const pick = sel => [...document.querySelectorAll(sel)].map(el => Math.round(el.getBoundingClientRect().height));
+        return {
+          tabs: pick('.tabs button'),
+          chips: pick('.sector-chips button'),
+          pages: pick('.page-buttons button'),
+          treeName: pick('.tree-name'),
+          treeCaret: pick('.tree-caret'),
+        };
+      })()`);
+      for (const [name, heights] of Object.entries(touch)) {
+        if (!heights.length) continue;
+        assert(heights.every(h => h >= 40), `窄屏 ${name} 触控高度不足 40px：${JSON.stringify(heights)}`);
+      }
+      await cdp.open_('#/local-government');
+      const modeSwitch = await cdp.evaluate(`[...document.querySelectorAll('.mode-switch a')].map(el => Math.round(el.getBoundingClientRect().height))`);
+      assert(modeSwitch.length && modeSwitch.every(h => h >= 40), `窄屏体系切换高度不足：${JSON.stringify(modeSwitch)}`);
+      await cdp.open_('#/');
+      const searchBtn = await cdp.evaluate(`Math.round(document.querySelector('.searchbox .primary')?.getBoundingClientRect().height || 0)`);
+      assert(searchBtn >= 44, `窄屏搜索提交按钮高度不足 44px：${searchBtn}`);
+
+      // 7. 窄屏导航不破坏：七项可到达，设置入口存在
+      const nav = await cdp.evaluate(`(() => {
+        const links = [...document.querySelectorAll('.main-nav a')];
+        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]') };
+      })()`);
+      assertEqual(nav.count, 7, '窄屏主导航应保留七项');
+      assert(nav.hasSettings, '窄屏导航应有设置入口');
+
+      // 9. 禁色巡检：可见计算色不落入 HSL 70°–180° 绿/青绿
+      const colors = await cdp.evaluate(`(() => {
+        const out = new Set();
+        const els = document.querySelectorAll('body, .masthead, .main-nav a, .a-hero, .searchbox, .branch-card, .quick-links a, .footer');
+        for (const el of els) {
+          const cs = getComputedStyle(el);
+          out.add(cs.color); out.add(cs.backgroundColor);
+        }
+        return [...out];
+      })()`);
+      const isGreenTeal = color => {
+        const m = /rgba?\(([^)]+)\)/.exec(color);
+        if (!m) return false;
+        const [r, g, b] = m[1].split(',').map(v => parseFloat(v.trim()) / (v.includes('%') ? 100 : 255));
+        const hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
+        if (delta === 0 || hi === 0 || delta / hi <= .12) return false;
+        let h = hi === r ? ((g - b) / delta) % 6 : hi === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+        h = (h * 60 + 360) % 360;
+        return h >= 70 && h <= 180;
+      };
+      const bad = colors.filter(isGreenTeal);
+      assertEqual(bad.length, 0, `现代主题可见色命中绿/青绿：${JSON.stringify(bad)}`);
+
+      // 10. 现代层不覆盖打印口径：modern.css 不包含 @media print 规则
+      const cssText = await cdp.evaluate(`(async () => { const r = await fetch('assets/modern.css'); const t = await r.text(); return t.replace(/\\/\\*[\\s\\S]*?\\*\\//g, ''); })()`);
+      assert(!cssText.includes('@media print'), '现代层不得新增打印规则');
+      assert(cssText.includes('html[data-theme="04-modern"]'), '现代层规则应由 04-modern 门控');
+
+      // 8. 前三主题回归：真实重载后根元素标记回到各自主题，不命中现代门控
+      for (const old of OLD) {
+        await cdp.evaluate(`localStorage.setItem('${THEME_KEY}', '${old.id}')`);
+        await cdp.send('Page.reload');
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${old.id}'`), { label: `重载回归 ${old.id}` });
+        const t = await cdp.evaluate(`document.documentElement.dataset.theme`);
+        assertEqual(t, old.id, `回归 ${old.id} 不应命中 04-modern`);
+      }
+      await cdp.evaluate(`localStorage.setItem('${THEME_KEY}', '${MODERN.id}')`);
+    },
+  },
+  {
+    name: 'settings/theme-05-graphite',
+    async run(cdp) {
+      const THEME_KEY = 'tiangong.portal.theme';
+      const G5 = { id: '05-graphite', name: '素白 · 鲜蓝', tag: '年轻极简', brand: '#111318', action: '#0B6BFF', paper: '#FAFBFF', ink: '#111318' };
+      const OLD = [
+        { id: '01-navy', brand: '#182B46', action: '#315CA2' },
+        { id: '02-plum', brand: '#302638', action: '#68516F' },
+        { id: '03-burgundy', brand: '#4B2634', action: '#853C51' },
+        { id: '04-modern', brand: '#23272E', action: '#C8102E' },
+      ];
+
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/settings');
+
+      // 1. 第五张主题卡出现
+      const cards = await cdp.evaluate(`[...document.querySelectorAll('.theme-card')].map(b => ({
+        id: b.dataset.themeButton,
+        name: b.querySelector('strong').textContent.trim(),
+        tag: b.querySelector('.theme-card-tag').textContent.trim(),
+        pressed: b.getAttribute('aria-pressed'),
+      }))`);
+      assertEqual(cards.length, 5, '设置页应列出五套主题');
+      const g5 = cards.find(c => c.id === G5.id);
+      assert(g5, '应存在 05-graphite 主题卡');
+      assertEqual(g5.name, G5.name, '第五卡名称应为素白 · 鲜蓝');
+      assertEqual(g5.tag, G5.tag, '第五卡卡角标应为年轻极简');
+
+      // 2. 点击后 CSS 变量与 data-theme 双生效
+      await tap(cdp, `.theme-card[data-theme-button="${G5.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${G5.id}'`), { label: '鲜蓝主题属性生效' });
+      const applied = await cdp.evaluate(`(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return {
+          theme: document.documentElement.dataset.theme,
+          brand: cs.getPropertyValue('--brand').trim(),
+          action: cs.getPropertyValue('--action').trim(),
+          paper: cs.getPropertyValue('--paper').trim(),
+          ink: cs.getPropertyValue('--ink').trim(),
+          value: document.querySelector('#settings-current-theme').textContent.trim(),
+          pressed: [...document.querySelectorAll('.theme-card')].map(b => b.dataset.themeButton + ':' + b.getAttribute('aria-pressed')),
+        };
+      })()`);
+      assertEqual(applied.theme, G5.id, '根元素 data-theme 应为 05-graphite');
+      assertEqual(applied.brand, G5.brand, '--brand 应为墨黑');
+      assertEqual(applied.action, G5.action, '--action 应为鲜亮蓝');
+      assertEqual(applied.paper, G5.paper, '--paper 应为冷调纸白');
+      assertEqual(applied.ink, G5.ink, '--ink 应为墨黑');
+      assertEqual(applied.value, G5.name, '当前配色名应更新为素白 · 鲜蓝');
+      for (const c of cards) {
+        const expect = c.id === G5.id ? 'true' : 'false';
+        assertEqual(applied.pressed.find(p => p.startsWith(c.id + ':')), `${c.id}:${expect}`, `主题 ${c.id} 选中标记应正确`);
+      }
+
+      // 3. 刷新持久：真实重载后 localStorage 与根元素标记保持
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#settings-current-theme')`), { label: '重载设置页' });
+      const kept = await cdp.evaluate(`(() => ({
+        stored: localStorage.getItem('${THEME_KEY}'),
+        theme: document.documentElement.dataset.theme,
+        pressed: document.querySelector('.theme-card[data-theme-button="${G5.id}"]')?.getAttribute('aria-pressed'),
+      }))()`);
+      assertEqual(kept.stored, G5.id, '刷新后主题应写入 localStorage');
+      assertEqual(kept.theme, G5.id, '刷新后 data-theme 应保持');
+      assertEqual(kept.pressed, 'true', '刷新后第五卡仍应为当前');
+
+      // 4. 切回前四主题，变量与标记同步；再切回鲜蓝不残留
+      for (const old of OLD) {
+        await tap(cdp, `.theme-card[data-theme-button="${old.id}"]`);
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${old.id}'`), { label: `切回 ${old.id}` });
+        const back = await cdp.evaluate(`(() => {
+          const cs = getComputedStyle(document.documentElement);
+          return { theme: document.documentElement.dataset.theme, brand: cs.getPropertyValue('--brand').trim(), action: cs.getPropertyValue('--action').trim() };
+        })()`);
+        assertEqual(back.theme, old.id, `${old.id} 的 data-theme 应同步`);
+        assertEqual(back.brand, old.brand, `${old.id} 的 --brand 应回到原值`);
+        assertEqual(back.action, old.action, `${old.id} 的 --action 应回到原值`);
+      }
+      await tap(cdp, `.theme-card[data-theme-button="${G5.id}"]`);
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${G5.id}'`), { label: '切回鲜蓝主题' });
+      const g5Again = await cdp.evaluate(`(() => {
+        const cs = getComputedStyle(document.documentElement);
+        return { brand: cs.getPropertyValue('--brand').trim(), action: cs.getPropertyValue('--action').trim() };
+      })()`);
+      assertEqual(g5Again.brand, G5.brand, '切回鲜蓝后 --brand 不应残留前四主题值');
+      assertEqual(g5Again.action, G5.action, '切回鲜蓝后 --action 不应残留前四主题值');
+
+      // 5. 跨路由生效，无加载残留与横向溢出
+      const routes = ['#/', '#/institutions', '#/governance', '#/leader', '#/standards', '#/topics', '#/favorites'];
+      for (const route of routes) {
+        await cdp.open_(route);
+        const state = await cdp.evaluate(`(() => ({
+          theme: document.documentElement.dataset.theme,
+          loading: !!document.querySelector('.view-loading'),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        }))()`);
+        assertEqual(state.theme, G5.id, `跨路由 ${route} 应保持鲜蓝主题`);
+        assertEqual(state.loading, false, `跨路由 ${route} 不应残留加载占位`);
+        assert(state.overflow <= 1, `跨路由 ${route} 横向溢出 ${state.overflow}px`);
+      }
+
+      // 6. 窄屏触控目标不回缩
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/institutions');
+      const touch = await cdp.evaluate(`(() => {
+        const pick = sel => [...document.querySelectorAll(sel)].map(el => Math.round(el.getBoundingClientRect().height));
+        return {
+          tabs: pick('.tabs button'),
+          chips: pick('.sector-chips button'),
+          pages: pick('.page-buttons button'),
+          treeName: pick('.tree-name'),
+          treeCaret: pick('.tree-caret'),
+        };
+      })()`);
+      for (const [name, heights] of Object.entries(touch)) {
+        if (!heights.length) continue;
+        assert(heights.every(h => h >= 40), `窄屏 ${name} 触控高度不足 40px：${JSON.stringify(heights)}`);
+      }
+      await cdp.open_('#/local-government');
+      const modeSwitch = await cdp.evaluate(`[...document.querySelectorAll('.mode-switch a')].map(el => Math.round(el.getBoundingClientRect().height))`);
+      assert(modeSwitch.length && modeSwitch.every(h => h >= 40), `窄屏体系切换高度不足：${JSON.stringify(modeSwitch)}`);
+      await cdp.open_('#/');
+      const searchBtn = await cdp.evaluate(`Math.round(document.querySelector('.searchbox .primary')?.getBoundingClientRect().height || 0)`);
+      assert(searchBtn >= 44, `窄屏搜索提交按钮高度不足 44px：${searchBtn}`);
+
+      // 7. 窄屏导航不破坏：七项可到达，设置入口存在
+      const nav = await cdp.evaluate(`(() => {
+        const links = [...document.querySelectorAll('.main-nav a')];
+        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]') };
+      })()`);
+      assertEqual(nav.count, 7, '窄屏主导航应保留七项');
+      assert(nav.hasSettings, '窄屏导航应有设置入口');
+
+      // 9. 禁色巡检：可见计算色不落入 HSL 70°–180° 绿/青绿
+      const colors = await cdp.evaluate(`(() => {
+        const out = new Set();
+        const els = document.querySelectorAll('body, .masthead, .main-nav a, .a-hero, .searchbox, .branch-card, .quick-links a, .footer');
+        for (const el of els) {
+          const cs = getComputedStyle(el);
+          out.add(cs.color); out.add(cs.backgroundColor);
+        }
+        return [...out];
+      })()`);
+      const isGreenTeal = color => {
+        const m = /rgba?\(([^)]+)\)/.exec(color);
+        if (!m) return false;
+        const [r, g, b] = m[1].split(',').map(v => parseFloat(v.trim()) / (v.includes('%') ? 100 : 255));
+        const hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
+        if (delta === 0 || hi === 0 || delta / hi <= .12) return false;
+        let h = hi === r ? ((g - b) / delta) % 6 : hi === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+        h = (h * 60 + 360) % 360;
+        return h >= 70 && h <= 180;
+      };
+      const bad = colors.filter(isGreenTeal);
+      assertEqual(bad.length, 0, `鲜蓝主题可见色命中绿/青绿：${JSON.stringify(bad)}`);
+
+      // 10. 鲜蓝层不覆盖打印口径：graphite.css 不包含 @media print 规则
+      const cssText = await cdp.evaluate(`(async () => { const r = await fetch('assets/graphite.css'); const t = await r.text(); return t.replace(/\\/\\*[\\s\\S]*?\\*\\//g, ''); })()`);
+      assert(!cssText.includes('@media print'), '鲜蓝层不得新增打印规则');
+      assert(cssText.includes('html[data-theme="05-graphite"]'), '鲜蓝层规则应由 05-graphite 门控');
+
+      // 8. 前四主题回归：真实重载后根元素标记回到各自主题，不命中鲜蓝门控
+      for (const old of OLD) {
+        await cdp.evaluate(`localStorage.setItem('${THEME_KEY}', '${old.id}')`);
+        await cdp.send('Page.reload');
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${old.id}'`), { label: `重载回归 ${old.id}` });
+        const t = await cdp.evaluate(`document.documentElement.dataset.theme`);
+        assertEqual(t, old.id, `回归 ${old.id} 不应命中 05-graphite`);
+      }
+      await cdp.evaluate(`localStorage.setItem('${THEME_KEY}', '${G5.id}')`);
     },
   },
   {

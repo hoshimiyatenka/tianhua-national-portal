@@ -518,6 +518,7 @@
   function applyTheme(id){
     const t = T.find(x => x.id === id) || T[0];
     state.theme = t.id;
+    document.documentElement.dataset.theme = t.id;
     for (const [k,v] of Object.entries(t))
       if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))
         document.documentElement.style.setProperty('--' + k.replaceAll('_','-'), v);
@@ -775,6 +776,12 @@
       const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
       return `<a class="branch-card" href="${orgHref(id)}"><span class="number">0${i+1}</span><div><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p><span class="full-name">正式名称：${esc(d.name)}</span></div>${arrow}</a>`;
     }).join('');
+    // 第五主题用「墨黑结构条」代替上面三张卡；其余主题由公共层 display:none 关掉这一块
+    const supremeInk = `<div class="branch-ink"><div class="ink-lead"><span class="ink-kicker">THREE CO-EQUAL BODIES</span><h2>三个平级最高机关</h2><p>党、政、议互不隶属，各司其职，共掌国政。</p><span class="ink-diagram" aria-hidden="true"><i></i><b></b><i></i><b></b><i></i><em>党 · 政 · 议 平级</em></span></div><div class="ink-rows">${SUPREME.map((id,i) => {
+      const d = org(id);
+      const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
+      return `<a class="ink-row" href="${orgHref(id)}"><span class="idx">0${i+1}</span><span class="ink-main"><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p></span><span class="ink-fn">${esc(d.name)}</span>${arrow}</a>`;
+    }).join('')}</div></div>`;
     const info = [
       ['国家制度概览','三处最高机关 / 组织层级','#/governance'],
       ['三个平级最高机关','组织原则 / 党、政、议',topicHref('three-bodies')],
@@ -798,7 +805,7 @@
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
   <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">国家领导层</a><a href="#/topics">专题公开</a></div>
 </div></section>
-<section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
+<section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}${supremeInk}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
   <div><div class="section-head"><div><div class="eyebrow">INSTITUTIONS &amp; GOVERNANCE</div><h2>制度公开</h2></div><a class="text-link" href="#/governance">阅读制度概览 ${arrow}</a></div>
     <div class="info-list">${info}</div><p class="intro-note">党、政、议为三个平级最高机关，各司其职，共掌国政。</p></div>
@@ -1517,7 +1524,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
 </div>
 <section class="settings-section">
   <h2>界面配色</h2>
-  <p class="settings-note">三套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
+  <p class="settings-note">五套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
   <div class="theme-cards" role="group" aria-label="站点配色">${cards}</div>
   <p class="settings-value">当前配色：<strong id="settings-current-theme">${esc((T.find(x => x.id === state.theme) || T[0]).name)}</strong></p>
 </section>
@@ -2041,6 +2048,315 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       scrollMemo.set(key, { scroll: window.scrollY, anchor: known?.anchor || '', offset: known?.offset || 0 });
     });
   }, { passive:true });
+  /* 第五主题的浮岛刊头在滚动后收拢：只写一个标记，样式由 graphite.css 门控消费 */
+  let scrolledState = false;
+  const syncScrolledState = () => {
+    const on = window.scrollY > 24;
+    if (on === scrolledState) return;
+    scrolledState = on;
+    document.documentElement.dataset.scrolled = on ? 'on' : 'off';
+  };
+  window.addEventListener('scroll', syncScrolledState, { passive:true });
+  syncScrolledState();
+
+  /* 刊头时刻：整分对齐刷新，别用 1s 轮询吵醒主线程 */
+  const clockEl = $('[data-clock]');
+  if (clockEl) {
+    const weekday = ['周日','周一','周二','周三','周四','周五','周六'];
+    const writeClock = () => {
+      const now = new Date();
+      clockEl.textContent = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+      clockEl.title = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + weekday[now.getDay()];
+      clockEl.setAttribute('datetime', now.toISOString().slice(0,16));
+    };
+    const scheduleClock = () => {
+      writeClock();
+      setTimeout(scheduleClock, (60 - new Date().getSeconds()) * 1000 + 80);
+    };
+    scheduleClock();
+  }
+
+  /* 导航文字块量宽：收起态宽度为 0 时用 Range 取文字真实宽度，展开时按它长开 */
+  const navLabels = $$('.main-nav .nav-label, .pill-entry .nav-label');
+  const sizeNavLabels = () => {
+    navLabels.forEach((label) => {
+      /* 按当前页的高亮字重（600）量，避免切换页面时展开宽度差一两个像素 */
+      const own = label.style.fontWeight;
+      label.style.fontWeight = '600';
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const w = Math.ceil(range.getBoundingClientRect().width) || label.scrollWidth;
+      label.style.fontWeight = own;
+      if (w) label.style.setProperty('--w', w + 'px');
+    });
+  };
+  if (navLabels.length) {
+    sizeNavLabels();
+    if (document.fonts?.ready) document.fonts.ready.then(sizeNavLabels);
+    let sizeTimer = 0;
+    window.addEventListener('resize', () => {
+      clearTimeout(sizeTimer);
+      sizeTimer = setTimeout(sizeNavLabels, 160);
+    }, { passive:true });
+  }
+
+  /* 首页搜索框的联想下拉：本机机构与栏目做即时猜测，行为对齐浏览器地址栏 */
+  const SUG_RECENT_KEY = 'tiangong.portal.searchRecent';
+  const SUG_PAGES = [
+    ['机构名录', '#/institutions', '党政议三系机构与职责'],
+    ['机构概览', '#/overview', '数量、分支与部门分布'],
+    ['国家制度', '#/governance', '制度总览与条文'],
+    ['国家标准', '#/standards', '标准目录与合规要求'],
+    ['国家领导层', '#/leader', '领袖与各机关首长'],
+    ['专题公开', '#/topics', '专题文章与关联机构'],
+    ['地方政府', '#/local-government', '各州区划与地方机构'],
+    ['收藏与最近', '#/favorites', '收藏的机构与最近浏览'],
+    ['设置', '#/settings', '主题与显示偏好']
+  ];
+  const SUG_ICON = {
+    search: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.9" cy="6.9" r="4.3"/><path d="M10.1 10.1 13.6 13.6"/></svg>',
+    org: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="6.2" y="2" width="3.6" height="3.2" rx=".9"/><rect x="2" y="10.6" width="3.6" height="3.2" rx=".9"/><rect x="10.4" y="10.6" width="3.6" height="3.2" rx=".9"/><path d="M8 5.2v2.6M3.8 10.6V7.8h8.4v2.8"/></svg>',
+    page: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8h8.2M8.4 4.4 12 8l-3.6 3.6"/></svg>'
+  };
+  function setupSearchSuggest() {
+    const enabled = () => document.documentElement.getAttribute('data-theme') === '05-graphite';
+    const boxOf = el => (el && el.closest ? el.closest('[data-search-form="home"]') : null);
+    const ORGS = (window.PORTAL_DATA || []).map(o => ({
+      id: o.id,
+      label: o.name,
+      short: o.short || o.abbr || '',
+      note: [o.type, o.sector].filter(Boolean).join(' · ') || '机构'
+    }));
+    const readRecent = () => {
+      try {
+        const v = JSON.parse(localStorage.getItem(SUG_RECENT_KEY) || '[]');
+        return Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.trim()).slice(0, 5) : [];
+      } catch (err) { return []; }
+    };
+    const pushRecent = q => {
+      try {
+        const list = [q].concat(readRecent().filter(x => x !== q)).slice(0, 6);
+        localStorage.setItem(SUG_RECENT_KEY, JSON.stringify(list));
+      } catch (err) { /* 隐私模式或存储受限时静默 */ }
+    };
+    let layer = null, anchor = null, rows = [], active = -1, opened = false, hideTimer = 0;
+
+    const ensureLayer = () => {
+      if (layer) return layer;
+      layer = document.createElement('div');
+      layer.className = 'search-sug';
+      layer.id = 'search-sug-layer';
+      layer.setAttribute('role', 'listbox');
+      layer.setAttribute('aria-label', '搜索建议');
+      layer.hidden = true;
+      layer.addEventListener('mousedown', e => e.preventDefault());
+      layer.addEventListener('mousemove', e => {
+        const row = e.target.closest && e.target.closest('.sug-row');
+        if (!row) return;
+        const i = Number(row.dataset.i);
+        if (i !== active) { active = i; paintActive(); }
+      });
+      layer.addEventListener('click', e => {
+        const row = e.target.closest && e.target.closest('.sug-row');
+        if (row) run(Number(row.dataset.i));
+      });
+      document.body.appendChild(layer);
+      return layer;
+    };
+    const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const mark = (text, q) => {
+      const raw = String(text), needle = (q || '').trim();
+      const at = needle ? raw.toLowerCase().indexOf(needle.toLowerCase()) : -1;
+      if (at < 0) return escape(raw);
+      return escape(raw.slice(0, at)) + '<mark>' + escape(raw.slice(at, at + needle.length)) + '</mark>' + escape(raw.slice(at + needle.length));
+    };
+    const build = q => {
+      const needle = q.trim();
+      if (!needle) {
+        const list = readRecent().map(t => ({ kind: 'search', label: t, note: '最近搜索' }));
+        SUG_PAGES.slice(0, 5).forEach(([t, href, note]) => list.push({ kind: 'page', label: t, href, note }));
+        return list;
+      }
+      const lower = needle.toLowerCase();
+      const score = text => {
+        const i = (text || '').toLowerCase().indexOf(lower);
+        return i < 0 ? -1 : (i === 0 ? 0 : 1);
+      };
+      const hits = [];
+      ORGS.forEach(o => {
+        /* 全称命中优先，简称只作兜底；否则「议会」会把议会常委会排到议会前面 */
+        const byName = score(o.label);
+        const byShort = score(o.short);
+        if (byName < 0 && byShort < 0) return;
+        hits.push({
+          kind: 'org',
+          id: o.id,
+          label: o.label,
+          note: o.note,
+          rank: byName >= 0 ? byName : byShort + 1,
+          tail: o.label.endsWith(needle) ? 0 : 1,
+          len: o.label.length
+        });
+      });
+      hits.sort((a, b) => a.rank - b.rank || a.tail - b.tail || a.len - b.len);
+      const list = [{ kind: 'search', label: needle, note: '全站搜索' }].concat(hits.slice(0, 6));
+      SUG_PAGES.forEach(([t, href, note]) => {
+        if (t.indexOf(needle) >= 0) list.push({ kind: 'page', label: t, href, note });
+      });
+      return list.slice(0, 8);
+    };
+    const boxRect = () => {
+      const box = (anchor && anchor.closest('.searchbox')) || anchor;
+      return box.getBoundingClientRect();
+    };
+    const place = () => {
+      if (!anchor || !layer) return;
+      const r = boxRect();
+      layer.style.left = Math.round(r.left) + 'px';
+      layer.style.width = Math.round(r.width) + 'px';
+      layer.style.top = Math.round(r.bottom + 8) + 'px';
+    };
+    const show = () => {
+      const el = ensureLayer();
+      el.hidden = false;
+      place();
+      const r = boxRect();
+      const h = el.offsetHeight;
+      const flip = r.bottom + 8 + h > window.innerHeight - 12 && r.top - 8 - h > 12;
+      el.classList.toggle('is-up', flip);
+      el.style.top = Math.round(flip ? r.top - 8 - h : r.bottom + 8) + 'px';
+      opened = true;
+      anchor.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => { if (opened && layer) layer.classList.add('is-open'); });
+    };
+    const close = () => {
+      if (!layer || layer.hidden) return;
+      opened = false;
+      active = -1;
+      layer.classList.remove('is-open');
+      if (anchor) {
+        anchor.setAttribute('aria-expanded', 'false');
+        anchor.removeAttribute('aria-activedescendant');
+      }
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => { if (!opened && layer) layer.hidden = true; }, 180);
+    };
+    const render = q => {
+      if (!enabled() || !anchor) return;
+      rows = build(q);
+      if (!rows.length) { close(); return; }
+      const el = ensureLayer();
+      active = -1;
+      el.innerHTML = rows.map((r, i) =>
+        '<div class="sug-row" role="option" id="sug-opt-' + i + '" data-i="' + i + '" data-kind="' + r.kind + '" aria-selected="false" style="--i:' + i + '">' +
+          '<span class="sug-ico">' + (SUG_ICON[r.kind] || SUG_ICON.page) + '</span>' +
+          '<span class="sug-main"><b>' + mark(r.label, r.kind === 'search' ? '' : q) + '</b><small>' + escape(r.note || '') + '</small></span>' +
+          '<span class="sug-kind">' + (r.kind === 'org' ? '机构' : r.kind === 'page' ? '页面' : '搜索') + '</span>' +
+        '</div>'
+      ).join('') + '<div class="sug-foot">↑↓ 选择 · ENTER 打开 · ESC 关闭</div>';
+      if (opened) { place(); } else { show(); }
+    };
+    const paintActive = () => {
+      if (!layer) return;
+      const nodes = layer.querySelectorAll('.sug-row');
+      nodes.forEach((node, i) => {
+        node.classList.toggle('is-active', i === active);
+        node.setAttribute('aria-selected', String(i === active));
+      });
+      const cur = layer.querySelector('.sug-row.is-active');
+      if (cur && anchor) anchor.setAttribute('aria-activedescendant', cur.id);
+      else if (anchor) anchor.removeAttribute('aria-activedescendant');
+      if (cur) cur.scrollIntoView({ block: 'nearest' });
+    };
+    const run = i => {
+      const row = rows[i];
+      if (!row) return;
+      const input = anchor;
+      close();
+      if (row.kind === 'org') { location.hash = orgHref(row.id); return; }
+      if (row.kind === 'page') { location.hash = row.href; return; }
+      if (!input) return;
+      input.value = row.label;
+      pushRecent(row.label);
+      const form = input.closest('[data-search-form="home"]');
+      if (!form) return;
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    };
+
+    document.addEventListener('focusin', e => {
+      if (!enabled()) return;
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('query-input') || !boxOf(input)) return;
+      anchor = input;
+      anchor.setAttribute('aria-expanded', 'false');
+      render(input.value);
+    });
+    document.addEventListener('input', e => {
+      if (!enabled()) return;
+      const input = e.target;
+      if (!input.classList || !input.classList.contains('query-input') || !boxOf(input)) return;
+      anchor = input;
+      render(input.value);
+    });
+    document.addEventListener('focusout', e => {
+      if (!boxOf(e.target)) return;
+      const next = e.relatedTarget;
+      if (next && layer && layer.contains(next)) return;
+      setTimeout(close, 80);
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!layer || layer.hidden) return;
+      if (layer.contains(e.target) || boxOf(e.target)) return;
+      close();
+    });
+    document.addEventListener('keydown', e => {
+      if (!opened || !anchor || !boxOf(e.target)) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!rows.length) return;
+        e.preventDefault();
+        active = e.key === 'ArrowDown' ? (active + 1) % rows.length : (active <= 0 ? rows.length - 1 : active - 1);
+        paintActive();
+        return;
+      }
+      if (e.key === 'Enter') {
+        if (active >= 0) { e.preventDefault(); e.stopPropagation(); run(active); }
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key === 'Tab') close();
+    });
+    document.addEventListener('submit', e => {
+      const form = e.target.closest && e.target.closest('[data-search-form="home"]');
+      if (!form) return;
+      const v = (form.querySelector('input').value || '').trim();
+      if (v) pushRecent(v);
+      close();
+    });
+    window.addEventListener('scroll', () => { if (opened) place(); }, { passive: true, capture: true });
+    window.addEventListener('resize', () => { if (opened) place(); }, { passive: true });
+    window.addEventListener('hashchange', close);
+  }
+
+  /* 浮岛里的搜索入口：回到首页并聚焦首屏搜索框，不新增第二套检索逻辑 */
+  const pillSearch = $('[data-pill-search]');
+  if (pillSearch) {
+    pillSearch.addEventListener('click', () => {
+      const focusHeroSearch = () => {
+        const input = $('[data-search-form="home"] .query-input');
+        if (input) { input.focus({ preventScroll:true }); input.select?.(); }
+      };
+      if (state.view === 'home') {
+        window.scrollTo({ top:0, behavior:'smooth' });
+        focusHeroSearch();
+      } else {
+        window.scrollTo({ top:0 });
+        location.hash = '#/';
+        setTimeout(focusHeroSearch, 90);
+      }
+    });
+  }
+  setupSearchSuggest();
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
   applyRoute();
 })();
