@@ -124,6 +124,7 @@ html:not([data-theme="05-graphite"]) .masthead .pill { display:contents; }
 .form-hint { margin:10px 0 0; font-size:12px; color:var(--action); }
 .form-hint[hidden] { display:none; }
 .a-branches .branch-card { min-height:96px; }
+.a-branches .branch-ink { display:none; }
 .a-branches .branch-card .full-name { display:block; font-size:10px; color:var(--muted); margin-top:6px; line-height:1.5; }
 .a-services .topic-item { min-height:64px; }
 .a-services .topic-item .topic-org { display:block; font-size:10px; color:var(--muted); margin-top:3px; }

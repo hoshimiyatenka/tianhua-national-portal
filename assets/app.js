@@ -776,6 +776,12 @@
       const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
       return `<a class="branch-card" href="${orgHref(id)}"><span class="number">0${i+1}</span><div><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p><span class="full-name">正式名称：${esc(d.name)}</span></div>${arrow}</a>`;
     }).join('');
+    // 第五主题用「墨黑结构条」代替上面三张卡；其余主题由公共层 display:none 关掉这一块
+    const supremeInk = `<div class="branch-ink"><div class="ink-lead"><span class="ink-kicker">THREE CO-EQUAL BODIES</span><h2>三个平级最高机关</h2><p>党、政、议互不隶属，各司其职，共掌国政。</p><span class="ink-diagram" aria-hidden="true"><i></i><b></b><i></i><b></b><i></i><em>党 · 政 · 议 平级</em></span></div><div class="ink-rows">${SUPREME.map((id,i) => {
+      const d = org(id);
+      const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
+      return `<a class="ink-row" href="${orgHref(id)}"><span class="idx">0${i+1}</span><span class="ink-main"><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p></span><span class="ink-fn">${esc(d.name)}</span>${arrow}</a>`;
+    }).join('')}</div></div>`;
     const info = [
       ['国家制度概览','三处最高机关 / 组织层级','#/governance'],
       ['三个平级最高机关','组织原则 / 党、政、议',topicHref('three-bodies')],
@@ -799,7 +805,7 @@
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
   <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">国家领导层</a><a href="#/topics">专题公开</a></div>
 </div></section>
-<section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}</div></section>
+<section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}${supremeInk}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
   <div><div class="section-head"><div><div class="eyebrow">INSTITUTIONS &amp; GOVERNANCE</div><h2>制度公开</h2></div><a class="text-link" href="#/governance">阅读制度概览 ${arrow}</a></div>
     <div class="info-list">${info}</div><p class="intro-note">党、政、议为三个平级最高机关，各司其职，共掌国政。</p></div>
