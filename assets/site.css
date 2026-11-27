@@ -137,6 +137,37 @@ html:not([data-theme="05-graphite"]) .masthead .pill { display:contents; }
 .picked-item:hover h3 { color:var(--action); }
 .a-bottom .a-facts strong { color:var(--brand); }
 
+.home-tips { border-top:1px solid var(--line); border-bottom:1px solid var(--line); background:var(--surface); color:var(--muted); }
+.home-tips .wrap { display:flex; align-items:stretch; gap:18px; min-height:46px; }
+.home-tips-label { flex:none; display:flex; align-items:center; padding-right:18px; border-right:1px solid var(--line); color:var(--action); font-size:11px; letter-spacing:.16em; }
+.home-tips-viewport { flex:1; min-width:0; display:flex; align-items:center; overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 20px,#000 calc(100% - 28px),transparent); }
+.home-tips-track { display:flex; flex:none; width:max-content; animation:home-tips-scroll 48s linear infinite; will-change:transform; }
+.home-tips-group { display:flex; align-items:center; flex:none; padding-right:32px; }
+.home-tip { display:inline-flex; align-items:center; white-space:nowrap; font-size:12px; line-height:1.8; }
+.home-tip::after { content:"·"; margin:0 22px; color:var(--accent); }
+.home-tips-toggle { flex:none; display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:52px; min-height:44px; padding:0 4px; border:0; background:transparent; color:var(--muted); font-size:10px; }
+.home-tips-toggle span[aria-hidden] { font-size:11px; line-height:1; }
+.home-tips-toggle:hover { color:var(--action); }
+.home-tips-toggle:focus-visible { outline:2px solid var(--action); outline-offset:-2px; }
+@media (hover:hover) and (pointer:fine) {
+  .home-tips:hover .home-tips-track { animation-play-state:paused; }
+}
+.home-tips[data-paused="true"] .home-tips-track { animation-play-state:paused; }
+@keyframes home-tips-scroll { to { transform:translateX(-50%); } }
+@media (max-width:560px) {
+  .home-tips .wrap { gap:10px; }
+  .home-tips-label { padding-right:10px; font-size:10px; }
+  .home-tip { font-size:11px; }
+  .home-tips-toggle { min-width:44px; }
+  .home-tips-toggle [data-tip-toggle-label] { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .home-tips-viewport { overflow-x:auto; mask-image:none; }
+  .home-tips-track { width:auto; animation:none; transform:none; will-change:auto; }
+  .home-tips-group[aria-hidden="true"], .home-tips-toggle { display:none; }
+}
+
+
 /* ---------- B 机构名录 ---------- */
 .b-workspace { min-height:760px; }
 .b-inline-detail { display:none; }

@@ -499,6 +499,120 @@ const cases = [
     },
   },
   {
+    name: 'home/tips-motion-controls',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/');
+      const initial = await cdp.evaluate(`(() => {
+        const track = document.querySelector('.home-tips-track');
+        const groups = [...document.querySelectorAll('.home-tips-group')];
+        return {
+          count: groups[0]?.querySelectorAll('.home-tip').length,
+          duplicateHidden: groups[1]?.getAttribute('aria-hidden'),
+          sameText: groups[0]?.textContent === groups[1]?.textContent,
+          animation: getComputedStyle(track).animationName,
+          playState: getComputedStyle(track).animationPlayState,
+          label: document.querySelector('[data-tip-toggle]').getAttribute('aria-label'),
+        };
+      })()`);
+      assertEqual(initial.count, 4, '首页应有四条使用提示');
+      assertEqual(initial.duplicateHidden, 'true', '无缝滚动的副本应隐藏于辅助技术');
+      assert(initial.sameText, '滚动副本应与原文一致');
+      assertEqual(initial.animation, 'home-tips-scroll', '提示带应启用无缝滚动动画');
+      assertEqual(initial.playState, 'running', '提示带默认滚动');
+      assertEqual(initial.label, '暂停提示滚动', '暂停按钮应有明确动作名称');
+      const before = await cdp.evaluate(`getComputedStyle(document.querySelector('.home-tips-track')).transform`);
+      await sleep(160);
+      const after = await cdp.evaluate(`getComputedStyle(document.querySelector('.home-tips-track')).transform`);
+      assert(before !== after, '提示带应实际滚动而非静态摆放');
+      const hoverPoint = await cdp.evaluate(`(() => {
+        const r = document.querySelector('[data-tips]').getBoundingClientRect();
+        return { x: Math.round(r.left + Math.min(r.width / 2, 400)), y: Math.round(r.top + r.height / 2) };
+      })()`);
+      await cdp.send('Input.dispatchMouseEvent', { type:'mouseMoved', ...hoverPoint });
+      await waitFor(() => cdp.evaluate(`getComputedStyle(document.querySelector('.home-tips-track')).animationPlayState === 'paused'`), { label: '悬停暂停提示滚动' });
+      await cdp.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:0, y:0 });
+      await tap(cdp, '[data-tip-toggle]');
+      await cdp.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:0, y:0 });
+      const paused = await cdp.evaluate(`(() => {
+        const bar = document.querySelector('[data-tips]');
+        const button = bar.querySelector('[data-tip-toggle]');
+        return { paused: bar.dataset.paused, pressed: button.getAttribute('aria-pressed'), label: button.getAttribute('aria-label'), state: getComputedStyle(bar.querySelector('.home-tips-track')).animationPlayState };
+      })()`);
+      assertEqual(paused.paused, 'true', '点击后提示带应保持暂停');
+      assertEqual(paused.pressed, 'true', '暂停按钮应表达已暂停状态');
+      assertEqual(paused.label, '继续提示滚动', '暂停后按钮应提示继续动作');
+      assertEqual(paused.state, 'paused', '移开指针后仍应保持暂停');
+      await tap(cdp, '[data-tip-toggle]');
+      await cdp.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:0, y:0 });
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.home-tips-track')).animationPlayState`), 'running', '点击继续后应恢复滚动');
+      await cdp.send('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'reduce' }] });
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.home-tips-track')`), { label: '减少动态效果提示带' });
+      const reduced = await cdp.evaluate(`(() => {
+        const viewport = document.querySelector('.home-tips-viewport');
+        return {
+          animation: getComputedStyle(document.querySelector('.home-tips-track')).animationName,
+          duplicate: getComputedStyle(document.querySelectorAll('.home-tips-group')[1]).display,
+          toggle: getComputedStyle(document.querySelector('[data-tip-toggle]')).display,
+          overflowX: getComputedStyle(viewport).overflowX,
+          pageOverflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      })()`);
+      assertEqual(reduced.animation, 'none', '减少动态效果下不得自动滚动');
+      assertEqual(reduced.duplicate, 'none', '减少动态效果下应移除重复副本');
+      assertEqual(reduced.toggle, 'none', '减少动态效果下无需暂停按钮');
+      assertEqual(reduced.overflowX, 'auto', '减少动态效果下应允许手动横向查阅');
+      assert(reduced.pageOverflow <= 1, '减少动态效果下页面不应横向溢出');
+      await cdp.send('Emulation.setEmulatedMedia', { features:[{ name:'prefers-reduced-motion', value:'no-preference' }] });
+    },
+  },
+  {
+    name: 'home/tips-themes-and-responsive',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/');
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await cdp.evaluate(`localStorage.setItem('tiangong.portal.theme', '${theme}')`);
+        await cdp.send('Page.reload');
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${theme}' && !!document.querySelector('.home-tips-track')`), { label: `${theme} 首页提示带` });
+        for (const [width, height] of [[1440, 900], [805, 700], [390, 844]]) {
+          await cdp.viewport(width, height);
+          await sleep(100);
+          const view = await cdp.evaluate(`(() => {
+            const bar = document.querySelector('[data-tips]');
+            const wrap = bar.querySelector('.wrap');
+            const viewport = bar.querySelector('.home-tips-viewport');
+            const button = bar.querySelector('[data-tip-toggle]');
+            const wr = wrap.getBoundingClientRect();
+            const br = bar.getBoundingClientRect();
+            return {
+              overflow: document.documentElement.scrollWidth - innerWidth,
+              scrollX,
+              inside: br.left >= -1 && br.right <= innerWidth + 1 && wr.width <= br.width + 1,
+              viewportWidth: viewport.getBoundingClientRect().width,
+              buttonHeight: button.getBoundingClientRect().height,
+              barHeight: br.height,
+            };
+          })()`);
+          assert(view.overflow <= 1, `${theme} / ${width}px 提示带不得使页面横向溢出（${view.overflow}px）`);
+          assertEqual(view.scrollX, 0, `${theme} / ${width}px 页面不应保留横向滚动位置`);
+          assert(view.inside, `${theme} / ${width}px 提示带应保持在页面容器内`);
+          assert(view.viewportWidth > 80, `${theme} / ${width}px 提示正文应有可用宽度`);
+          assert(view.buttonHeight >= 44, `${theme} / ${width}px 暂停按钮触控高度至少 44px`);
+          if (theme === '05-graphite') {
+            await cdp.evaluate(`window.scrollTo(0, scrollY); document.querySelector('[data-tips]').scrollIntoView({ block:'center' })`);
+            await cdp.screenshot(`home-tips-graphite-${width}`);
+          }
+        }
+      }
+      await cdp.evaluate(`localStorage.removeItem('tiangong.portal.theme')`);
+      await cdp.viewport(1440, 900);
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '01-navy'`), { label: '提示带用例恢复默认主题' });
+    },
+  },
+  {
     name: 'detail/no-empty-fields',
     async run(cdp) {
       await cdp.viewport(1440, 900);

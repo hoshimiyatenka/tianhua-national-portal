@@ -797,6 +797,14 @@
       const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
       return `<a class="ink-row" href="${orgHref(id)}"><span class="idx">0${i+1}</span><span class="ink-main"><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p></span><span class="ink-fn">${esc(d.name)}</span>${arrow}</a>`;
     }).join('')}</div></div>`;
+    const tips = [
+      '输入机构简称、职责或专题关键词，可统一检索六类站内资料',
+      '机构名录支持选择 2–3 个机构，比较上级、层级与职责',
+      '机构详情保留职责原文与资料来源，未标注事项不作推断',
+      '从海军总府可进入战舰名录，舰船记录保留原始编号与归属',
+    ];
+    const tipItems = tips.map(tip => `<span class="home-tip">${esc(tip)}</span>`).join('');
+    const tipGroup = `<div class="home-tips-group">${tipItems}</div>`;
     const info = [
       ['国家制度概览','三处最高机关 / 组织层级','#/governance'],
       ['三个平级最高机关','组织原则 / 党、政、议',topicHref('three-bodies')],
@@ -820,6 +828,7 @@
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
   <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">国家领导层</a><a href="#/topics">专题公开</a></div>
 </div></section>
+<section class="home-tips" data-tips aria-label="门户使用提示"><div class="wrap"><span class="home-tips-label">提示</span><div class="home-tips-viewport"><div class="home-tips-track">${tipGroup}<div class="home-tips-group" aria-hidden="true">${tipItems}</div></div></div><button class="home-tips-toggle" type="button" data-tip-toggle aria-pressed="false" aria-label="暂停提示滚动"><span aria-hidden="true">Ⅱ</span><span data-tip-toggle-label>暂停</span></button></div></section>
 <section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}${supremeInk}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
   <div><div class="section-head"><div><div class="eyebrow">INSTITUTIONS &amp; GOVERNANCE</div><h2>制度公开</h2></div><a class="text-link" href="#/governance">阅读制度概览 ${arrow}</a></div>
@@ -1951,6 +1960,17 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retryWarships) { render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.hasAttribute('data-tip-toggle')) {
+      const tipsBar = btn.closest('[data-tips]');
+      if (!tipsBar) return;
+      const paused = tipsBar.dataset.paused !== 'true';
+      tipsBar.dataset.paused = String(paused);
+      btn.setAttribute('aria-pressed', String(paused));
+      btn.setAttribute('aria-label', paused ? '继续提示滚动' : '暂停提示滚动');
+      const label = btn.querySelector('[data-tip-toggle-label]');
+      if (label) label.textContent = paused ? '继续' : '暂停';
+      return;
+    }
     if (btn.dataset.unitFilter) {
       const [key, value] = btn.dataset.unitFilter.split(':');
       if (key === 'branch') state.unitBranch = value; else state.unitKind = value;
