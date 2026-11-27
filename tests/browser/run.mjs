@@ -2045,10 +2045,28 @@ const cases = [
         await cdp.evaluate(`localStorage.setItem('tiangong.portal.theme', '${theme.id}')`);
         await cdp.send('Page.reload');
         await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${theme.id}' && !!document.querySelector('.naval-page')`), { label: `${theme.id} 战舰档案` });
-        const state = await cdp.evaluate(`(() => ({ theme: document.documentElement.dataset.theme, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), overflow: document.documentElement.scrollWidth - innerWidth }))()`);
+        const state = await cdp.evaluate(`(() => ({
+          theme: document.documentElement.dataset.theme,
+          brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(),
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          eyebrow: Math.round((document.querySelector('.naval-hero .eyebrow') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height),
+        }))()`);
         assertEqual(state.theme, theme.id, `${theme.id} 应在战舰档案页生效`);
         assertEqual(state.brand, theme.brand, `${theme.id} 的品牌色应正确注入`);
         assert(state.overflow <= 1, `${theme.id} 桌面布局横向溢出 ${state.overflow}px`);
+        assert(state.eyebrow >= 12, `${theme.id} 的档案页小标签应可见（高度 ${state.eyebrow}px）`);
+
+        // 主题层会整站隐藏 .eyebrow，换到海军总府页再核一遍没有被吞掉
+        await cdp.open_('#/navy-command');
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-command-page')`), { label: `${theme.id} 海军总府` });
+        const command = await cdp.evaluate(`(() => ({
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          eyebrow: Math.round((document.querySelector('.naval-hero .eyebrow') || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height),
+          facts: !!document.querySelector('.naval-command-facts'),
+        }))()`);
+        assert(command.overflow <= 1, `${theme.id} 海军总府横向溢出 ${command.overflow}px`);
+        assert(command.eyebrow >= 12, `${theme.id} 的海军总府小标签应可见（高度 ${command.eyebrow}px）`);
+        assert(command.facts, `${theme.id} 的海军总府页应显示编制概览`);
       }
 
       await cdp.viewport(390, 844);

@@ -202,3 +202,8 @@
   .naval-timeline li { grid-template-columns:76px minmax(0,1fr); }
   .naval-source { font-size:8px; }
 }
+
+/* ---------- 主题层适配 ---------- */
+/* 第四、第五主题层会整站隐藏 .eyebrow；档案页的小标签是信息层级的一部分，按页恢复 */
+html[data-theme="04-modern"] .naval-page .eyebrow,
+html[data-theme="05-graphite"] .naval-page .eyebrow { display:flex; }
