@@ -10,6 +10,14 @@ html { scroll-padding-top:96px; }
 body { font-size:16px; overflow-x:hidden; }
 h1,h2,h3,p,li,dd,dt { overflow-wrap:anywhere; }
 button,a { min-height:0; }
+/* 刊头扩展件：时间天气、头像、导航图标，只在第五主题的浮岛形态里出现 */
+.pill-entry,
+.pill-meta,
+.pill-user,
+.pill-sep,
+.nav-ico { display:none; }
+/* 第五主题的胶囊容器对其余主题透明：子元素直接回到 .wrap 的弹性排布里，版式与改版前一致 */
+html:not([data-theme="05-graphite"]) .masthead .pill { display:contents; }
 
 /* ---------- 操作反馈 ---------- */
 #view .searchbox:focus-within {
@@ -116,6 +124,7 @@ button,a { min-height:0; }
 .form-hint { margin:10px 0 0; font-size:12px; color:var(--action); }
 .form-hint[hidden] { display:none; }
 .a-branches .branch-card { min-height:96px; }
+.a-branches .branch-ink { display:none; }
 .a-branches .branch-card .full-name { display:block; font-size:10px; color:var(--muted); margin-top:6px; line-height:1.5; }
 .a-services .topic-item { min-height:64px; }
 .a-services .topic-item .topic-org { display:block; font-size:10px; color:var(--muted); margin-top:3px; }
