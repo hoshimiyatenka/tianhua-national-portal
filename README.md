@@ -4,7 +4,7 @@
 
 采用 **A 首页 + B 机构名录 + C 制度与专题**：首页提供统一入口，名录支持组织树与三栏查阅，制度和专题采用章节阅读布局。保留玄蓝·瓷白、墨紫·银白、绛红·暖白、石墨·纸白四套全站主题，界面不使用绿色及青绿色。
 
-当前工程为原生 HTML/CSS/JavaScript 静态站点，无第三方运行时依赖；全量目录为 **4,137 条机构**，首页与专题使用 **45 条精选记录**。这些数量描述初始化时的实际数据，后续以源文档及检查输出为准。
+当前工程为原生 HTML/CSS/JavaScript 静态站点，无第三方运行时依赖；全量目录为 **4,137 条机构**，首页与专题使用 **46 条精选记录**，战舰档案收录 **2,486 艘战舰**及其所属的 **8 个海军编制**。这些数量描述初始化时的实际数据，后续以源文档及检查输出为准。
 
 ## 启动与检查
 
@@ -22,6 +22,12 @@ python tools/check_repository.py
 
 # 两份机构源文档变更后，重新生成正式数据
 python tools/build_directory.py
+
+# 从仓库内战舰快照重新生成懒加载档案
+node tools/build_warships.mjs
+
+# 官网设定集更新后，先更新仓库快照并重新生成
+node tools/build_warships.mjs --from-official <lore.js 路径>
 
 # 浏览器回归；需要本机 Edge 或 Chrome，可用 PORTAL_BROWSER 指定路径
 node tests/browser/run.mjs
@@ -50,7 +56,7 @@ python tools/install_hooks.py
 
 ## 地址
 
-`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/overview`：机构概览；`#/favorites`：收藏与最近浏览；`#/search?q=<关键词>`：全站检索；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文。
+`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/overview`：机构概览；`#/favorites`：收藏与最近浏览；`#/search?q=<关键词>`：全站检索；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文；`#/navy-command`：海军总府独立页，包含机构概况与战舰名录；`#/warships`：战舰档案直达地址，兼容既有链接。海军总府的首页卡片、机构名录、组织树与检索结果统一进入独立页；其检索、编制、舰种、排序、分页与选中舰船均保存在地址中。
 
 正式站点继续使用现有 hash 路由，不因引入 GitHub 管理而改写地址。详细功能见[使用说明](使用说明.md)。
 
@@ -63,4 +69,4 @@ python tools/install_hooks.py
 - [仓库初始化状态](docs/仓库状态.md)：实际设置、首次 CI 与分支保护的账户限制。
 - [自动化代理工作约定](AGENTS.md)：供后续模型和编码代理读取。
 
-数据事实以当前两份机构源 DOCX 为准，职责名录提供名称与职责，机构名录用于层级交叉校验；历史设计稿不覆盖已更新的名录。生成结果不能单独作为未经说明的设定修改来源。
+数据事实以当前两份机构源 DOCX 为准，职责名录提供名称与职责，机构名录用于层级交叉校验；历史设计稿不覆盖已更新的名录。战舰以官网设定集的聚焦快照 `data/warships-source.json` 为准，保留原记录的 ID、`parent` 与全部字段，不按门户机构 ID 改写。生成结果不能单独作为未经说明的设定修改来源。

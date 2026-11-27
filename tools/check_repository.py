@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 from collections import Counter
+from hashlib import sha256
 from html.parser import HTMLParser
 import json
 import os
@@ -132,6 +133,68 @@ def check_records(directory, curated):
         require(item["id"] in by_id, f"Curated institution missing in directory: {item['id']}")
         require(item == by_id[item["id"]], f"Curated and directory record differ: {item['id']}")
     print(f"Institutions: passed ({len(directory)} total, {len(curated)} curated, branches {dict(Counter(r['branch'] for r in directory))})")
+
+
+def check_warships(snapshot, generated, directory):
+    require(isinstance(snapshot, dict) and isinstance(generated, dict), "Warship data must be an object")
+    require(generated == snapshot, "Generated warship asset differs from data/warships-source.json")
+    source = snapshot.get("source") or {}
+    require(source.get("name") and source.get("file"), "Warship snapshot is missing its source record")
+    require(isinstance(source.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", source["sha256"]), "Invalid official source SHA-256")
+    require(isinstance(source.get("entries"), int) and source["entries"] > 0, "Invalid official source entry count")
+
+    records = {key: snapshot.get(key) for key in ("navy", "units", "ships")}
+    encoded = json.dumps(records, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    require(snapshot.get("recordsSha256") == sha256(encoded).hexdigest(), "Warship record digest mismatch")
+
+    navy = records["navy"]
+    units = records["units"]
+    ships = records["ships"]
+    require(isinstance(navy, dict) and navy.get("id") == "navy-command", "Warship snapshot must contain navy-command")
+    require(isinstance(units, list) and len(units) == 8, "Warship snapshot must contain exactly 8 naval units")
+    require(isinstance(ships, list) and ships, "Warship snapshot contains no ships")
+
+    unit_ids = set()
+    for unit in units:
+        require(isinstance(unit, dict), "Naval unit must be an object")
+        for key in ("id", "name", "parent"):
+            require(isinstance(unit.get(key), str) and unit[key].strip(), f"Missing naval unit field: {key}")
+        require(unit["id"] not in unit_ids, f"Duplicate naval unit ID: {unit['id']}")
+        require(unit["parent"] == navy["id"], f"Naval unit is not under navy-command: {unit['id']}")
+        unit_ids.add(unit["id"])
+
+    ship_ids = set()
+    parents = Counter()
+    for ship in ships:
+        require(isinstance(ship, dict), "Warship must be an object")
+        for key in ("id", "name", "parent"):
+            require(isinstance(ship.get(key), str) and ship[key].strip(), f"Missing warship field: {key}")
+        require(ship["id"] not in ship_ids, f"Duplicate warship ID: {ship['id']}")
+        require(ship["id"] not in unit_ids and ship["id"] != navy["id"], f"Warship ID collides with a naval office: {ship['id']}")
+        require(ship["parent"] in unit_ids, f"Warship has an unknown naval parent: {ship['id']}")
+        require(ship.get("category") == "military" and isinstance(ship.get("spec"), list), f"Invalid warship record: {ship['id']}")
+        ship_ids.add(ship["id"])
+        parents[ship["parent"]] += 1
+
+    by_name = {}
+    for item in directory:
+        by_name.setdefault(item["name"], []).append(item)
+
+    def portal_record(name):
+        matches = by_name.get(name, [])
+        require(len(matches) == 1, f"Naval office does not map uniquely to the portal directory: {name}")
+        return matches[0]
+
+    portal_navy = portal_record(navy["name"])
+    for unit in units:
+        portal_unit = portal_record(unit["name"])
+        require(portal_unit["parent"] == portal_navy["id"], f"Portal naval hierarchy differs for: {unit['name']}")
+        require(parents[unit["id"]] > 0, f"Naval unit has no warships: {unit['id']}")
+
+    print(
+        f"Warships: passed ({len(ships)} ships, {len(units)} naval units, "
+        f"source entries {source['entries']}; parent links and portal hierarchy preserved)"
+    )
 
 
 def check_local_government(data):
@@ -345,12 +408,14 @@ def reproduce():
         "tools/build_presentation.py",
         "tools/build_content.py",
         "tools/build_local_government.py",
+        "tools/build_warships.mjs",
         "data/presentation.json",
         "data/import-profiles.json",
         "data/curated.json",
         "data/local-government-aliases.json",
         "data/local-government-organs.json",
         "data/local-government-units.json",
+        "data/warships-source.json",
         "data/content/documents.json",
         "data/content/review.json",
         "设计稿/源文件/天华帝国党政议机构职责名录.docx",
@@ -371,7 +436,8 @@ def reproduce():
         run([sys.executable, str(temporary / "tools/build_presentation.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_content.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_local_government.py")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js", "assets/local-government.js"):
+        run(["node", str(temporary / "tools/build_warships.mjs")], cwd=temporary)
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js", "assets/local-government.js", "assets/warships.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")
@@ -408,6 +474,8 @@ def main():
     print("Import rules: passed (unittest discover)")
     directory = assignment(ROOT / "assets/directory.js", "PORTAL_DIRECTORY")
     check_records(directory, assignment(ROOT / "assets/data.js", "PORTAL_DATA"))
+    warship_snapshot = json.loads((ROOT / "data/warships-source.json").read_text(encoding="utf-8-sig"))
+    check_warships(warship_snapshot, assignment(ROOT / "assets/warships.js", "PORTAL_WARSHIPS"), directory)
     local = assignment(ROOT / "assets/local-government.js", "PORTAL_LOCAL")
     check_local_government(local)
     check_organ_central(local, directory)

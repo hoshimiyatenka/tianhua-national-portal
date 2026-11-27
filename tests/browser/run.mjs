@@ -147,7 +147,7 @@ class Cdp {
       const view = document.querySelector(${JSON.stringify(ready)});
       if (!view || !view.textContent.trim()) return false;
       if (document.querySelector('.view-loading')) return false;
-      if (location.hash.indexOf('institutions') >= 0 && !document.querySelector('#org-list')) return false;
+      if (location.hash.indexOf('institutions') >= 0 && !document.querySelector('#org-list, .naval-command-page')) return false;
       return true;
     })()`), { label: `render ${hash}` });
     await sleep(120);
@@ -363,6 +363,7 @@ const cases = [
       assertEqual(links.length, 7, '窄屏主导航应保留七项');
       assert(links.includes('国家制度') && links.includes('专题公开'), '窄屏主导航缺少制度或专题');
       assert(links.includes('国家标准') && links.includes('国家领导层'), '窄屏主导航缺少标准或领导层');
+      assert(!links.includes('战舰档案'), '战舰档案不应放在主导航');
       assert(links.includes('设置'), '窄屏主导航缺少设置入口');
     },
   },
@@ -476,8 +477,17 @@ const cases = [
       const nav = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].map(a => a.textContent)`);
       assert(nav.includes('机构名录'), `主导航应统一用机构名录（实际 ${JSON.stringify(nav)}）`);
       assert(!nav.includes('国家机构'), '主导航不应混用国家机构');
+      assert(!nav.includes('战舰档案'), '主导航不应包含战舰档案');
       const foot = await cdp.evaluate(`[...document.querySelectorAll('.footer-links a')].map(a => a.textContent)`);
       assert(foot.includes('机构名录'), '页脚应统一用机构名录');
+      assert(!foot.includes('战舰档案'), '页脚不应提供独立战舰档案入口');
+      const quick = await cdp.evaluate(`[...document.querySelectorAll('.quick-links a')].map(a => a.textContent)`);
+      assert(!quick.includes('战舰档案'), '首页快速访问不应提供独立战舰档案入口');
+      const picked = await cdp.evaluate(`[...document.querySelectorAll('.picked-item')].map(a => a.getAttribute('href'))`);
+      assertEqual(JSON.stringify(picked), JSON.stringify([
+        '#/institutions/party', '#/institutions/government', '#/institutions/parliament',
+        '#/navy-command', '#/institutions/party-law', '#/institutions/procuratorate',
+      ]), '精选机构首行应为三个最高机关，第二行第一个应为海军总府');
       assertEqual(await cdp.evaluate(`document.querySelector('.searchbox[data-search-form="home"] button[type="submit"]').textContent.trim()`), '搜索', '首页搜索按钮应统一为搜索');
       const trade = await cdp.evaluate(`(() => {
         const card = [...document.querySelectorAll('.a-services .topic-item')].find(a => a.textContent.includes('商贸与流通'));
@@ -961,7 +971,8 @@ const cases = [
         }
         return out;
       })()`);
-      assert(hits.length === 7, `快捷链接应有 7 个入口（实际 ${hits.length}）`);
+      assertEqual(hits.length, 7, `快捷链接应有 7 个入口（实际 ${hits.length}）`);
+      assert(!hits.some(row => row.text === '战舰档案'), '首页快捷链接不应包含战舰档案');
       for (const row of hits) assert(row.mid && row.top && row.bottom, `快捷链接「${row.text}」的可点区域不足 44px（${JSON.stringify(row)}）`);
     },
   },
@@ -1623,7 +1634,7 @@ const cases = [
       assertEqual(modernAgain.action, MODERN.action, '切回现代后 --action 不应残留前三主题值');
 
       // 5. 跨路由生效，无加载残留与横向溢出
-      const routes = ['#/', '#/institutions', '#/governance', '#/leader', '#/standards', '#/topics', '#/favorites'];
+      const routes = ['#/', '#/institutions', '#/warships', '#/governance', '#/leader', '#/standards', '#/topics', '#/favorites'];
       for (const route of routes) {
         await cdp.open_(route);
         const state = await cdp.evaluate(`(() => ({
@@ -1660,13 +1671,14 @@ const cases = [
       const searchBtn = await cdp.evaluate(`Math.round(document.querySelector('.searchbox .primary')?.getBoundingClientRect().height || 0)`);
       assert(searchBtn >= 44, `窄屏搜索提交按钮高度不足 44px：${searchBtn}`);
 
-      // 7. 窄屏导航不破坏：七项可到达，设置入口存在
+      // 7. 窄屏导航不破坏：七项可到达，设置入口存在，无独立战舰入口
       const nav = await cdp.evaluate(`(() => {
         const links = [...document.querySelectorAll('.main-nav a')];
-        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]') };
+        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]'), hasWarships: !!document.querySelector('[data-nav="warships"]') };
       })()`);
       assertEqual(nav.count, 7, '窄屏主导航应保留七项');
       assert(nav.hasSettings, '窄屏导航应有设置入口');
+      assert(!nav.hasWarships, '窄屏导航不应有独立战舰档案入口');
 
       // 9. 禁色巡检：可见计算色不落入 HSL 70°–180° 绿/青绿
       const colors = await cdp.evaluate(`(() => {
@@ -1719,6 +1731,180 @@ const cases = [
       await waitFor(() => cdp.evaluate(`document.querySelectorAll('#search-results .search-hit').length > 0`), { label: '按简称检索审计署' });
       const audit = await cdp.evaluate(`[...document.querySelectorAll('#search-results .search-hit h3')].map(h => h.textContent.trim())`);
       assert(audit.includes('帝国国家审计署'), `按简称「审计署」应命中审计署（实际 ${audit.slice(0, 8).join('、')}）`);
+    },
+  },
+  {
+    name: 'naval/navy-command-entry',
+    async run(cdp) {
+      await cdp.viewport(1440, 1000);
+      await cdp.open_('#/institutions?q=' + encodeURIComponent('海军总府'));
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('#org-list [data-org="g-a84b3f44d0cd"]')`), { label: '检索海军总府' });
+      await tap(cdp, '#org-list [data-org="g-a84b3f44d0cd"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/navy-command' && !!document.querySelector('.naval-command-page')`), { label: '进入海军总府页' });
+      const command = await cdp.evaluate(`(() => ({
+        title: document.querySelector('.naval-hero h1')?.textContent.trim(),
+        duty: document.querySelector('.naval-command-duty p')?.textContent.trim(),
+        parent: document.querySelector('.naval-command-facts')?.textContent,
+        rows: document.querySelectorAll('.naval-ship-row').length,
+        activeNav: document.querySelector('.main-nav [aria-current="page"]')?.dataset.nav,
+      }))()`);
+      assertEqual(command.title, '海军总府', '海军总府应进入独立页面');
+      assertIncludes(command.duty, '负责海军的建设、训练与作战指挥', '海军总府页应展示机构职责');
+      assertIncludes(command.parent, '中央军事委员会', '海军总府页应展示直接上级');
+      assertEqual(command.rows, 25, '海军总府页应直接呈现战舰名录');
+      assertEqual(command.activeNav, 'institutions', '海军总府页应归属机构名录导航');
+      await cdp.screenshot('naval-command-desktop');
+      await tap(cdp, '[data-naval-page="2"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/navy-command?page=2'`), { label: '海军总府页战舰分页地址' });
+
+      await cdp.open_('#/institutions/g-a84b3f44d0cd');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-command-page')`), { label: '旧海军总府深链接' });
+      assertEqual(await cdp.evaluate(`document.querySelector('.naval-hero h1')?.textContent.trim()`), '海军总府', '旧海军总府深链接应进入独立页');
+      await cdp.open_('#/');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.picked-item[href="#/navy-command"]')`), { label: '首页海军总府卡片' });
+      await tap(cdp, '.picked-item[href="#/navy-command"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/navy-command' && !!document.querySelector('.naval-command-page')`), { label: '首页进入海军总府' });
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/navy-command');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-command-page')`), { label: '窄屏海军总府页' });
+      const narrow = await cdp.evaluate(`(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        rows: document.querySelectorAll('.naval-ship-row').length,
+        brief: document.querySelector('.naval-command-brief')?.getBoundingClientRect().width,
+      }))()`);
+      assert(narrow.overflow <= 1, `窄屏海军总府页不应横向溢出（${narrow.overflow}px）`);
+      assertEqual(narrow.rows, 25, '窄屏海军总府页应保留战舰名录');
+      await cdp.screenshot('naval-command-mobile');
+    },
+  },
+  {
+    name: 'naval/lossless-archive',
+    async run(cdp) {
+      await cdp.viewport(1440, 1000);
+      await cdp.open_('#/warships');
+      await waitFor(() => cdp.evaluate(`!!window.PORTAL_WARSHIPS && !!document.querySelector('.naval-page')`), { label: '战舰档案载入' });
+      const integrity = await cdp.evaluate(`(async () => {
+        const generated = window.PORTAL_WARSHIPS;
+        const snapshot = await (await fetch('data/warships-source.json')).json();
+        const keys = ['source', 'recordsSha256', 'navy', 'units', 'ships'];
+        const same = keys.every(key => JSON.stringify(generated[key]) === JSON.stringify(snapshot[key]));
+        const first = generated.ships[0];
+        const sourceFirst = snapshot.ships[0];
+        const unitIds = new Set(generated.units.map(unit => unit.id));
+        return {
+          same,
+          ships: generated.ships.length,
+          units: generated.units.length,
+          parentsPreserved: generated.ships.every(ship => unitIds.has(ship.parent)),
+          firstRecordUnchanged: JSON.stringify(first) === JSON.stringify(sourceFirst),
+          externalLinks: document.querySelectorAll('.naval-page a[href^="http"]').length,
+          rows: document.querySelectorAll('.naval-ship-row').length,
+        };
+      })()`);
+      assertEqual(integrity.same, true, '门户生成数据应与官网快照逐字段一致');
+      assertEqual(integrity.ships, 2486, '应完整收录 2,486 艘战舰');
+      assertEqual(integrity.units, 8, '应完整收录 8 个海军编制');
+      assertEqual(integrity.parentsPreserved, true, '每艘战舰的 parent 都应指向原编制');
+      assertEqual(integrity.firstRecordUnchanged, true, '运行时索引不得改写原始记录');
+      assertEqual(integrity.externalLinks, 0, '战舰档案页不得提供外部跳转');
+      assertEqual(integrity.rows, 25, '默认每页应显示 25 艘');
+
+      const firstId = await cdp.evaluate(`document.querySelector('.naval-ship-row').dataset.navalShip`);
+      await tap(cdp, `.naval-ship-row[data-naval-ship="${firstId}"]`);
+      await waitFor(() => cdp.evaluate(`location.hash.includes('/${firstId}')`), { label: '舰船深链接' });
+      await cdp.click('.naval-raw > summary');
+      const raw = await cdp.evaluate(`(() => {
+        const ship = window.PORTAL_WARSHIPS.ships.find(item => item.id === document.querySelector('.naval-detail-title h2').textContent.trim() || item.id === location.hash.split('/')[2].split('?')[0]);
+        return { text: document.querySelector('.naval-raw pre').textContent, expected: JSON.stringify(ship, null, 2), title: document.querySelector('.naval-detail-title h2').textContent.trim() };
+      })()`);
+      assertEqual(raw.text, raw.expected, '原始记录 JSON 应与源记录完全一致');
+      assert(!raw.text.includes('"_order"') && !raw.text.includes('"_search"'), '原始 JSON 不得混入运行时索引字段');
+      assertIncludes(await cdp.evaluate(`document.querySelector('.naval-path').textContent`), '海军总府', '详情应显示海军总府归属路径');
+      await cdp.screenshot('naval-archive-desktop');
+    },
+  },
+  {
+    name: 'naval/search-filter-pagination-history',
+    async run(cdp) {
+      await cdp.viewport(1440, 1000);
+      await cdp.open_('#/warships');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-page')`), { label: '战舰档案列表' });
+      const firstId = await cdp.evaluate(`document.querySelector('.naval-ship-row').dataset.navalShip`);
+      await tap(cdp, '[data-naval-page="2"]');
+      await waitFor(() => cdp.evaluate(`location.hash.includes('page=2')`), { label: '第二页地址' });
+      const secondId = await cdp.evaluate(`document.querySelector('.naval-ship-row').dataset.navalShip`);
+      assert(secondId !== firstId, '第二页应显示不同舰船');
+      await cdp.evaluate(`history.back()`);
+      await waitFor(() => cdp.evaluate(`!location.hash.includes('page=2') && document.querySelector('.naval-ship-row')?.dataset.navalShip === '${firstId}'`), { label: '返回第一页' });
+      await sleep(350);
+      assertEqual(await cdp.evaluate(`document.querySelector('.naval-ship-row').dataset.navalShip`), firstId, '浏览器后退应恢复第一页内容');
+
+      await tap(cdp, '[data-naval-unit="tianying-cherry-navy"]');
+      await waitFor(() => cdp.evaluate(`location.hash.includes('unit=tianying-cherry-navy')`), { label: '编制筛选地址' });
+      assertIncludes(await cdp.evaluate(`document.querySelector('.naval-result-bar').textContent`), '378', '天樱海军府应显示 378 艘');
+      await tap(cdp, '[data-naval-reset]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/warships'`), { label: '重置筛选' });
+      await tap(cdp, '[data-naval-type="驱逐舰"]');
+      await waitFor(() => cdp.evaluate(`location.hash.includes('type=')`), { label: '舰种筛选地址' });
+      assertIncludes(await cdp.evaluate(`document.querySelector('.naval-result-bar').textContent`), '1,218', '驱逐舰应显示 1,218 艘');
+      const types = await cdp.evaluate(`[...document.querySelectorAll('.naval-ship-type')].map(el => el.textContent.trim())`);
+      assert(types.length && types.every(type => type === '驱逐舰'), '舰种筛选后每行都应是驱逐舰');
+
+      await tap(cdp, '[data-naval-reset]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/warships'`), { label: '重置后检索' });
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-naval-query]');
+        input.value = '逸仙';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitFor(() => cdp.evaluate(`location.hash.includes('q=%E9%80%B8%E4%BB%99') && document.querySelectorAll('.naval-ship-row').length === 1`), { label: '检索逸仙' });
+      assertEqual(await cdp.evaluate(`document.querySelector('.naval-ship-main strong').textContent.trim()`), '逸仙', '检索应命中同名战舰');
+      await tap(cdp, '.naval-ship-row');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.naval-detail-title h2')?.textContent.trim() === '逸仙'`), { label: '逸仙详情' });
+    },
+  },
+  {
+    name: 'naval/themes-and-mobile-layout',
+    async run(cdp) {
+      await cdp.viewport(1440, 1000);
+      const themes = await cdp.evaluate(`window.PORTAL_THEMES.map(theme => ({ id: theme.id, brand: theme.brand }))`);
+      for (const theme of themes) {
+        await cdp.evaluate(`localStorage.setItem('tiangong.portal.theme', '${theme.id}')`);
+        await cdp.send('Page.reload');
+        await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '${theme.id}' && !!document.querySelector('.naval-page')`), { label: `${theme.id} 战舰档案` });
+        const state = await cdp.evaluate(`(() => ({ theme: document.documentElement.dataset.theme, brand: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim(), overflow: document.documentElement.scrollWidth - innerWidth }))()`);
+        assertEqual(state.theme, theme.id, `${theme.id} 应在战舰档案页生效`);
+        assertEqual(state.brand, theme.brand, `${theme.id} 的品牌色应正确注入`);
+        assert(state.overflow <= 1, `${theme.id} 桌面布局横向溢出 ${state.overflow}px`);
+      }
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/warships');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-page')`), { label: '手机战舰档案' });
+      const narrow = await cdp.evaluate(`(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        units: document.querySelectorAll('.naval-unit').length,
+        rows: document.querySelectorAll('.naval-ship-row').length,
+        unitHeight: Math.round(document.querySelector('.naval-unit').getBoundingClientRect().height),
+        rowHeight: Math.round(document.querySelector('.naval-ship-row').getBoundingClientRect().height),
+      }))()`);
+      assert(narrow.overflow <= 1, `手机布局不应横向滚动（超出 ${narrow.overflow}）`);
+      assertEqual(narrow.units, 9, '手机应保留全部编制与全部选项');
+      assertEqual(narrow.rows, 25, '手机默认仍应显示 25 艘');
+      assert(narrow.unitHeight >= 40, `手机编制按钮高度不足：${narrow.unitHeight}`);
+      assert(narrow.rowHeight >= 44, `手机舰船行高度不足：${narrow.rowHeight}`);
+      await tap(cdp, '.naval-ship-row');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.naval-detail-title h2')`), { label: '手机舰船详情' });
+      await sleep(500);
+      const detail = await cdp.evaluate(`(() => { const r = document.querySelector('.naval-detail-title h2').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: innerHeight, overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
+      assert(detail.top >= 0 && detail.bottom <= detail.height, `手机详情标题应进入视口：${JSON.stringify(detail)}`);
+      assert(detail.overflow <= 1, `手机详情不应横向溢出（超出 ${detail.overflow}）`);
+      await cdp.click('.naval-raw > summary');
+      const rawWrap = await cdp.evaluate(`(() => { const pre = document.querySelector('.naval-raw pre'); return { pageOverflow: document.documentElement.scrollWidth - innerWidth, preOverflow: pre.scrollWidth - pre.clientWidth }; })()`);
+      assert(rawWrap.pageOverflow <= 1, '展开 JSON 后手机页面仍不应横向溢出');
+      assert(rawWrap.preOverflow <= 1, 'JSON 应在容器内换行而非撑宽页面');
+      await cdp.screenshot('naval-archive-mobile');
     },
   },
   {

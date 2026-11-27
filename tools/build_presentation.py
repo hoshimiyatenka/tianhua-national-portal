@@ -6,11 +6,11 @@ Usage:
 
 Inputs:
     data/presentation.json   人工摘要与待补说明（只写需要压缩的长职责）
-    assets/data.js           45 条精选的 ID 与顺序
+    assets/data.js           46 条精选的 ID 与顺序
     assets/directory.js      全量目录（名称与原始职责）
 
 Output:
-    assets/presentation.js   首批 67 个机构的摘要、来源类型与待补说明
+    assets/presentation.js   首批 68 个机构的摘要、来源类型与待补说明
 
 摘要只做压缩，不增写职掌：短职责原样摘录，长职责由人工摘要覆盖。
 待补事项单独记录，不进入摘要。
