@@ -689,5 +689,18 @@ window.PORTAL_DATA = [
     "tags": [
       "生产"
     ]
+  },
+  {
+    "id": "g-a84b3f44d0cd",
+    "name": "海军总府",
+    "branch": "government",
+    "parent": "government-military",
+    "depth": 2,
+    "duty": "负责海军的建设、训练与作战指挥；统辖各海军编制，拟订造舰与舰队编制计划，组织远海训练与海上防卫。",
+    "sector": "国防",
+    "type": "组成机构",
+    "tags": [
+      "国防"
+    ]
   }
 ];

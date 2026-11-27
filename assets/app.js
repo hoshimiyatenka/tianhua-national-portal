@@ -14,7 +14,8 @@
   const BRANCH = { party:'党务体系', government:'政府体系', parliament:'议会体系' };
   const SECTORS = ['全部领域','中枢','对外','生产','民生','司法','国防'];
   const SUPREME = ['party','government','parliament'];
-  const PICKED = ['state-council','science','audit','parliament','party-law','procuratorate'];
+  const NAVY_COMMAND_ID = 'g-a84b3f44d0cd';
+  const PICKED = ['party','government','parliament','g-a84b3f44d0cd','party-law','procuratorate'];
   // 层级名按目录深度给：中央机关整体高于地方，故一级即帝国级，往下依次为州、省、司局、处、科
   const LEVELS = ['帝国级','州级','省级','司局级','处级','科级'];
   const LEVEL_FILTERS = [['all','全部层级'],['top','帝国级'],['major','州级'],['bureau','省级'],['division','司局级及以下']];
@@ -68,7 +69,7 @@
     const item = presentationOf(d);
     return item && item.summary ? item.summary : excerptOf(d.duty);
   }
-  const orgHref = id => '#/institutions/' + encodeURIComponent(id);
+  const orgHref = id => id === NAVY_COMMAND_ID ? '#/navy-command' : '#/institutions/' + encodeURIComponent(id);
   const topicHref = slug => '#/topics/' + encodeURIComponent(slug);
   const dirHref = () => '#/institutions';
   const safeDecode = v => { try { return decodeURIComponent(v); } catch { return v; } };
@@ -161,7 +162,8 @@
   const state = {
     view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
     parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:'',
-    localId:'', badLocal:'', localQ:'', unitBranch:'all', unitKind:'all'
+    localId:'', badLocal:'', localQ:'', unitBranch:'all', unitKind:'all',
+    naval:{ q:'', unit:'all', type:'all', ship:'', sort:'official', page:1, size:25 }
   };
   const store = {
     get(k){ try { return localStorage.getItem(k); } catch { return null; } },
@@ -536,6 +538,8 @@
     if (state.view === 'overview') return '#/overview';
     if (state.view === 'favorites') return '#/favorites';
     if (state.view === 'topics') return '#/topics';
+    if (state.view === 'navy-command') return window.PORTAL_NAVAL.buildHash(state.naval, '/navy-command');
+    if (state.view === 'warships') return window.PORTAL_NAVAL.buildHash(state.naval);
     if (state.view === 'search') {
       const p = new URLSearchParams();
       if (state.q) p.set('q', state.q);
@@ -583,15 +587,20 @@
     const p = new URLSearchParams(qs || '');
     const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', localId:'', badLocal:'' };
     if (seg[0] === 'institutions') {
-      next.view = 'directory';
-      next.org = seg[1] ? safeDecode(seg[1]) : '';
-      next.q = p.get('q') || '';
-      next.branch = ['all','party','government','parliament'].includes(p.get('branch')) ? p.get('branch') : 'all';
-      next.sector = SECTORS.includes(p.get('sector')) ? p.get('sector') : '全部领域';
-      next.level = LEVEL_FILTERS.some(([v]) => v === p.get('level')) ? p.get('level') : 'all';
-      next.parent = p.get('parent') || '';
-      next.page = Math.max(1, Number(p.get('page')) || 1);
-      next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
+      if (seg[1] === NAVY_COMMAND_ID) {
+        next.view = 'navy-command';
+        next.naval = window.PORTAL_NAVAL.parseRoute(['navy-command', ...seg.slice(2)], p);
+      } else {
+        next.view = 'directory';
+        next.org = seg[1] ? safeDecode(seg[1]) : '';
+        next.q = p.get('q') || '';
+        next.branch = ['all','party','government','parliament'].includes(p.get('branch')) ? p.get('branch') : 'all';
+        next.sector = SECTORS.includes(p.get('sector')) ? p.get('sector') : '全部领域';
+        next.level = LEVEL_FILTERS.some(([v]) => v === p.get('level')) ? p.get('level') : 'all';
+        next.parent = p.get('parent') || '';
+        next.page = Math.max(1, Number(p.get('page')) || 1);
+        next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
+      }
     } else if (seg[0] === 'local-government') {
       next.view = 'local';
       // 地址里带全部上级段便于分享时看出归属，解析只认最后一段，前段不符时就地改正
@@ -601,6 +610,12 @@
       next.view = 'overview';
     } else if (seg[0] === 'settings') {
       next.view = 'settings';
+    } else if (seg[0] === 'navy-command') {
+      next.view = 'navy-command';
+      next.naval = window.PORTAL_NAVAL.parseRoute(seg, p);
+    } else if (seg[0] === 'warships') {
+      next.view = 'warships';
+      next.naval = window.PORTAL_NAVAL.parseRoute(seg, p);
     } else if (seg[0] === 'favorites') {
       next.view = 'favorites';
     } else if (seg[0] === 'search') {
@@ -1666,9 +1681,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   }
   function render(){
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-a', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-a', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', 'navy-command':'layout-c', warships:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', leader:'leader', standards:'standards', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', leader:'leader', standards:'standards', 'navy-command':'institutions', warships:'institutions', reading: state.doc === 'governance' ? 'governance' : 'topics', topics:'topics' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -1717,6 +1732,24 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       renderSearch();
     } else if (state.view === 'local') {
       renderLocal();
+    } else if (state.view === 'navy-command' || state.view === 'warships') {
+      const command = state.view === 'navy-command';
+      if (!window.PORTAL_NAVAL.ready()) {
+        view.innerHTML = window.PORTAL_NAVAL.loadingHtml(command);
+        window.PORTAL_NAVAL.load()
+          .then(() => { if (state.view === 'navy-command' || state.view === 'warships') render(); })
+          .catch(() => {
+            if (state.view === 'navy-command' || state.view === 'warships') {
+              view.innerHTML = window.PORTAL_NAVAL.errorHtml(command);
+              document.title = (command ? '海军总府' : '战舰档案') + ' — 天华帝国 · 国家综合门户';
+            }
+          });
+        return;
+      }
+      window.PORTAL_NAVAL.setState(state.naval);
+      const commandOrg = command ? org(NAVY_COMMAND_ID) : null;
+      window.PORTAL_NAVAL.render(state.naval, { command, org: commandOrg ? { duty: commandOrg.duty, parentName: parentName(commandOrg) } : null });
+      document.title = (command ? '海军总府' : '战舰档案') + ' — 天华帝国 · 国家综合门户';
     } else if (state.view === 'overview') {
       renderOverview();
     } else if (state.view === 'favorites') {
@@ -1860,6 +1893,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
   /* ---------------- 交互 ---------------- */
   function selectOrg(id, scroll, { fromRow = false } = {}){
     if (!org(id)) return;
+    if (id === NAVY_COMMAND_ID) { location.hash = '#/navy-command'; return; }
     if (fromRow) recordOrigin(id);
     state.org = id;
     state.badOrg = '';
@@ -1909,6 +1943,8 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
     const retryLocal = e.target.closest('[data-retry-local]');
     if (retryLocal) { localPromise = null; LOCAL = null; render(); return; }
+    const retryWarships = e.target.closest('[data-retry-warships]');
+    if (retryWarships) { render(); return; }
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.unitFilter) {
@@ -2357,6 +2393,9 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     });
   }
   setupSearchSuggest();
+
+  /* 海军档案：路由解析与渲染都在 naval.js，这里只把 URL 同步函数交给它 */
+  if (window.PORTAL_NAVAL) window.PORTAL_NAVAL.connect(syncUrl);
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
   applyRoute();
 })();
