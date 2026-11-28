@@ -8,62 +8,55 @@
    原则：直角、细线、无阴影；数字用 Georgia；不引入绿色与青绿。
    ============================================================ */
 
-/* ---------- 刊头 ---------- */
-.std-cover{background:var(--hero);border-bottom:1px solid var(--line)}
-.std-cover .wrap{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:44px;align-items:center;padding:30px 0 26px}
-.std-cover .eyebrow{color:var(--hero-muted)}
-.std-cover h1{font-family:"SimSun","Songti SC",serif;font-size:36px;font-weight:600;letter-spacing:5px;line-height:1.25;color:var(--brand);margin:14px 0 10px}
-.std-cover .lede{font-size:12.5px;line-height:1.95;color:var(--hero-muted);max-width:52em;margin:0}
-.std-meta{display:flex;flex-wrap:wrap;gap:0;margin-top:18px;border-top:1px solid var(--arch-stroke)}
-.std-meta div{padding:9px 22px 0 0;margin-right:22px;border-right:1px solid var(--arch-stroke)}
-.std-meta div:last-child{border-right:0;margin-right:0;padding-right:0}
-.std-meta dt{font-size:10px;letter-spacing:1.5px;color:var(--hero-muted);margin-bottom:4px}
-.std-meta dd{margin:0;font-size:12px;color:var(--brand)}
-.std-meta dd em{font-family:Georgia,serif;font-style:normal}
+/* ---------- 新版公开库页头 ---------- */
+.publication-cover{padding:34px 0 0}
+.publication-card{position:relative;background:var(--hero);border:1px solid var(--line);border-radius:18px;padding:34px 38px 0;overflow:hidden}
+.publication-topline{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.publication-badge{display:inline-flex;align-items:center;min-height:26px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--action);font-size:11px;line-height:1.6;white-space:nowrap}
+.publication-code{font:12px Georgia,serif;color:var(--muted);letter-spacing:.6px;white-space:nowrap}
+.publication-card h1{margin:22px 0 30px;color:var(--brand);font-size:clamp(32px,3.2vw,44px);font-weight:600;line-height:1.25;letter-spacing:-.02em}
+.publication-summary{max-width:780px;margin:-14px 0 28px;color:var(--hero-muted);font-size:13px;line-height:1.9}
+.publication-meta{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:24px;margin:0 -38px;padding:20px 38px 24px;border-top:1px solid var(--line)}
+.publication-meta dt{margin:0 0 7px;color:var(--muted);font-size:11px;line-height:1.6}
+.publication-meta dd{margin:0;color:var(--ink);font-size:13px;font-weight:500;line-height:1.7}
 
-/* 刊头右侧：文书版式线稿 */
-.std-sheet{background:var(--surface);border:1px solid var(--arch-stroke);padding:15px 15px 0;margin:0;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}
-.std-sheet svg{width:100%;height:auto;display:block}
-.std-sheet figcaption{font-size:9px;color:var(--muted);letter-spacing:.5px;padding:9px 0 10px;border-top:1px solid var(--line);margin-top:11px;text-align:center}
+/* ---------- 横向分册 / 章节导航 ---------- */
+.publication-tabs{border-bottom:1px solid var(--line);background:transparent}
+.publication-tabs .wrap{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.publication-tabs a{position:relative;display:flex;flex:1 0 0;align-items:center;justify-content:center;gap:10px;min-width:0;min-height:58px;padding:0 18px;border-bottom:2px solid transparent;color:var(--muted);white-space:nowrap}
+.publication-tabs a:hover{background:var(--soft);color:var(--action)}
+.publication-tabs a[aria-current="step"],.publication-tabs a[aria-current="location"]{border-bottom-color:var(--action);color:var(--action)}
+.publication-tabs .n{font:12px Georgia,serif;letter-spacing:.4px}
+.publication-tabs .t{font-size:14px;font-weight:500}
 
-/* ---------- 分册导航 ---------- */
-.std-plates{background:var(--surface);border-bottom:1px solid var(--line)}
-.std-plates .wrap{display:grid;grid-template-columns:repeat(4,1fr)}
-.std-plate{display:block;text-align:left;padding:15px 22px 15px 0;border-right:1px solid var(--line);background:none;border-top:0;border-bottom:0;border-left:0;color:inherit;position:relative}
-.std-plate:not(:first-child){padding-left:22px}
-.std-plate:last-child{border-right:0}
-.std-plate .n{font:12px Georgia,serif;color:var(--accent);letter-spacing:1px}
-.std-plate .t{display:block;font-size:15px;margin:6px 0 5px;font-weight:500;color:var(--ink)}
-.std-plate .d{display:block;font-size:10.5px;color:var(--muted);line-height:1.7}
-.std-plate[aria-current="step"]{background:var(--soft)}
-.std-plate[aria-current="step"] .t{color:var(--action)}
-.std-plate[aria-current="step"]:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--action)}
-.std-plate.is-pending .t{color:var(--muted)}
-.std-plate.is-pending .n{color:var(--muted)}
-
-/* ---------- 主体两栏：宽刊头 + 窄版心，收成出版物内页的比例 ---------- */
-.std-shell{display:none;grid-template-columns:186px minmax(0,700px);gap:64px;justify-content:center;padding:28px 0 10px;align-items:start}
+/* ---------- 主体两栏：左目录 + 连续条文 ---------- */
+.std-shell{display:none;width:min(1040px,calc(100% - 96px));margin:0 auto;grid-template-columns:200px minmax(0,1fr);gap:64px;justify-content:start;padding:42px 0 68px;align-items:start}
 .std-shell.is-on{display:grid}
-.std-toc{position:sticky;top:26px;border-top:2px solid var(--brand);padding-top:14px}
-.std-toc .eyebrow{font-size:9px;margin-bottom:14px}
+.std-toc{position:sticky;top:96px;min-width:0;padding-top:0;border-top:0}
+.std-toc h2{margin:0 0 15px;color:var(--ink);font-size:15px;font-weight:600;line-height:1.6}
 .std-toc ol{list-style:none;margin:0;padding:0}
 .std-toc li{border-bottom:1px solid var(--line)}
-.std-toc a{display:flex;gap:9px;padding:9px 0;font-size:11.5px;color:var(--muted);line-height:1.6}
-.std-toc a span{font-family:Georgia,serif;color:var(--accent);flex:none}
-.std-toc a:hover,.std-toc a[aria-selected="true"]{color:var(--action)}
-.std-toc a[aria-selected="true"] span{color:var(--action)}
-.std-toc .toc-note{font-size:10px;line-height:1.9;color:var(--muted);margin-top:16px}
+.std-toc a{display:flex;align-items:baseline;gap:10px;min-height:44px;padding:11px 2px;color:var(--muted);font-size:12px;line-height:1.6}
+.std-toc a span{width:20px;flex:none;font-family:Georgia,serif;color:var(--accent)}
+.std-toc a:hover,.std-toc a[aria-current="location"]{color:var(--action)}
+.std-toc a[aria-current="location"] span{color:var(--action)}
+.std-toc .toc-note{margin-top:16px;color:var(--muted);font-size:10.5px;line-height:1.9}
+.std-article{min-width:0}
+.std-article-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.std-article-head .eyebrow{margin-bottom:8px;font-size:10px}
+.std-article-head h2{margin:0;color:var(--ink);font-size:24px;font-weight:600;line-height:1.4;letter-spacing:-.01em}
 
-/* ---------- 条文 ---------- */
-.std-clause{display:none;border-top:2px solid var(--brand);padding:24px 0 26px;grid-template-columns:112px minmax(0,1fr);gap:28px}
-.std-clause.is-on{display:grid}
-.std-clause>header .cn{display:block;font:15px Georgia,serif;color:var(--accent);letter-spacing:2px}
-.std-clause>header h2{font-size:19px;margin:7px 0 0;letter-spacing:1px;font-weight:500}
+/* ---------- 连续条文 ---------- */
+.std-clause{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:30px 0 34px;border-top:0;border-bottom:1px solid var(--line);scroll-margin-top:96px}
+.std-clause:last-child{border-bottom:0}
+.std-clause>header{display:flex;align-items:baseline;gap:10px;min-width:0}
+.std-clause>header .cn{display:inline;flex:none;color:var(--action);font:600 16px/1.6 Georgia,serif;letter-spacing:0}
+.std-clause>header h2{margin:0;color:var(--ink);font-size:20px;font-weight:600;line-height:1.5;letter-spacing:0}
 .std-clause>div{min-width:0}
-.std-clause p{font-size:13px;line-height:2.1;color:var(--ink);margin:0 0 12px;text-wrap:pretty}
+.std-clause p{margin:0 0 12px;color:var(--ink);font-size:13.5px;line-height:2.05;text-wrap:pretty}
 .std-clause p:last-child{margin-bottom:0}
 .std-clause p .k{color:var(--muted)}
-.std-note{font-size:11px;line-height:1.95;color:var(--muted);border-left:2px solid var(--line);padding:2px 0 2px 14px;margin:16px 0 0}
+.std-note{margin:16px 0 0;padding:2px 0 2px 14px;border-left:2px solid var(--line);color:var(--muted);font-size:11px;line-height:1.95}
 
 /* ---------- 字体规范表 ---------- */
 .type-table{margin-top:20px;border-top:1px solid var(--line)}
@@ -135,11 +128,11 @@
 /* ---------- 待编分册：各自成面，切换显示，不再堆在页尾 ---------- */
 .std-book{display:none;background:var(--surface);border-bottom:1px solid var(--line);min-height:400px}
 .std-book.is-on{display:block}
-.std-book .wrap{max-width:950px;padding:32px 0 56px}
-.book-head{position:relative;border-bottom:2px solid var(--brand);padding-bottom:14px;margin-bottom:20px}
-.book-head .eyebrow{margin-bottom:6px}
-.book-head h2{font-size:24px;margin:0;font-weight:500;letter-spacing:1px}
-.book-head .no{position:absolute;right:0;bottom:16px;font:12px Georgia,serif;color:var(--accent);letter-spacing:1px}
+.std-book .wrap{width:min(1040px,calc(100% - 96px));max-width:none;padding:48px 0 64px}
+.book-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;border-bottom:1px solid var(--brand);padding-bottom:18px;margin-bottom:24px}
+.book-head .eyebrow{grid-column:1;margin:0}
+.book-head h2{grid-column:1;margin:0;color:var(--ink);font-size:26px;font-weight:600;letter-spacing:-.01em}
+.book-head .no{grid-column:2;grid-row:2;align-self:end;color:var(--accent);font:13px Georgia,serif;letter-spacing:.6px}
 .book-body p{font-size:13px;line-height:2.05;margin:0 0 14px;max-width:46em;text-wrap:pretty}
 .book-body .state{display:inline-block;font-size:10px;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);padding:3px 9px;margin-bottom:16px}
 .book-body .scope{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0 18px}
@@ -150,47 +143,52 @@
 .std-foot-note{font-size:10px;color:var(--muted);line-height:1.9;margin-top:10px}
 
 @media (max-width:1150px){
-  .std-cover .wrap{grid-template-columns:minmax(0,1fr) 240px;gap:34px}
-  .std-shell{grid-template-columns:160px minmax(0,640px);gap:38px}
+  .publication-card{padding:30px 32px 0}
+  .publication-meta{margin:0 -32px;padding:20px 32px 22px;gap:18px}
+  .std-shell{width:min(960px,calc(100% - 56px));grid-template-columns:180px minmax(0,1fr);gap:48px}
   .type-row{grid-template-columns:80px 128px 60px minmax(0,1fr);gap:14px}
 }
 @media (max-width:960px){
-  .std-cover .wrap{grid-template-columns:1fr;gap:26px;align-items:start}
-  .std-sheet{max-width:320px}
-  .std-shell{grid-template-columns:1fr;gap:0}
-  .std-toc{position:static;border-top:0;border-bottom:1px solid var(--line);padding:0 0 12px;margin-bottom:6px;min-width:0;overflow:hidden}
-  .std-toc ol{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;scrollbar-width:none;padding-bottom:2px;min-width:0}
+  .publication-meta{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .std-shell{width:calc(100% - 56px);grid-template-columns:1fr;gap:28px;padding:32px 0 52px}
+  .std-toc{position:static;min-width:0;padding:0 0 16px;border-top:0;border-bottom:1px solid var(--line)}
+  .std-toc h2{margin-bottom:12px}
+  .std-toc ol{display:flex;flex-wrap:nowrap;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-bottom:2px;min-width:0}
   .std-toc ol::-webkit-scrollbar{display:none}
-  .std-toc li{border-bottom:0;flex:none}
-  .std-toc a{border:1px solid var(--line);padding:6px 12px;font-size:11px;white-space:nowrap;gap:7px}
-  .std-toc a[aria-selected="true"]{border-color:var(--action);background:var(--soft)}
+  .std-toc li{flex:none;border-bottom:0}
+  .std-toc a{min-height:40px;padding:7px 12px;border:1px solid var(--line);font-size:11px;white-space:nowrap;gap:7px}
+  .std-toc a[aria-current="location"]{border-color:var(--action);background:var(--soft)}
   .std-toc a:hover{border-color:var(--action)}
   .std-toc .toc-note{display:none}
-  .std-clause{grid-template-columns:1fr;gap:10px}
-  .std-clause>header .cn{display:inline;margin-right:10px}
-  .std-clause>header h2{display:inline;font-size:18px}
-  .docs{grid-template-columns:1fr}
+  .std-article-head h2{font-size:22px}
+  .std-clause{scroll-margin-top:84px}
   .levels{grid-template-columns:1fr 1fr}
   .levels div:nth-child(2){border-right:0}
-  .std-book .wrap{max-width:none}
+  .std-book .wrap{width:calc(100% - 56px)}
   .gal-stage img{max-width:100%}
   .gal-thumbs button{width:38px}
 }
 @media (max-width:720px){
-  .std-meta{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;border-top:0}
-  .std-meta div{border-right:0;margin-right:0;padding:11px 0 12px;border-top:1px solid var(--arch-stroke)}
-  .std-cover .std-sheet{display:none}
-  .std-cover .wrap{padding:26px 0 22px}
-  .std-cover h1{font-size:29px;letter-spacing:5px;margin:15px 0 11px}
-  .std-cover .lede{font-size:11.5px;line-height:1.95}
-  .std-meta div{padding:10px 16px 0 0;margin-right:16px}
-  .std-meta dd{font-size:11px}
-  .std-plates .wrap{grid-template-columns:1fr 1fr}
-  .std-plate{padding:12px 12px 12px 0;border-bottom:1px solid var(--line)}
-  .std-plate:not(:first-child){padding-left:12px}
-  .std-plate:nth-child(2n){border-right:0}
-  .std-plate .d{display:none}
-  .std-shell{padding-top:26px}
+  .publication-cover{padding:20px 0 0}
+  .publication-card{padding:24px 22px 0;border-radius:14px}
+  .publication-topline{gap:12px}
+  .publication-badge{min-height:24px;padding:2px 8px;font-size:10px}
+  .publication-code{font-size:10px}
+  .publication-card h1{margin:20px 0 24px;font-size:30px;line-height:1.3}
+  .publication-meta{grid-template-columns:1fr 1fr;gap:16px 20px;margin:0 -22px;padding:18px 22px 20px}
+  .publication-meta div:last-child{grid-column:1/-1}
+  .publication-meta dt{margin-bottom:5px;font-size:10px}
+  .publication-meta dd{font-size:12px}
+  .publication-tabs .wrap{width:calc(100% - 32px)}
+  .publication-tabs a{flex:0 0 156px;justify-content:flex-start;min-height:52px;padding:0 12px;gap:8px}
+  .publication-tabs .n{font-size:11px}
+  .publication-tabs .t{font-size:13px}
+  .std-shell{width:calc(100% - 32px);padding:26px 0 44px;gap:24px}
+  .std-article-head{padding-bottom:20px}
+  .std-article-head h2{font-size:20px}
+  .std-clause{gap:11px;padding:24px 0 28px;scroll-margin-top:80px}
+  .std-clause>header h2{font-size:19px}
+  .std-clause p{font-size:13px;line-height:2}
   .type-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 0}
   .type-row.head{display:none}
   .ty-part{grid-column:1}
@@ -204,6 +202,8 @@
   .specimen{padding:20px 18px}
   .specimen .sp-org{font-size:19px}
   .specimen .sp-title{font-size:16px}
+  .std-book .wrap{width:calc(100% - 32px);padding:34px 0 46px}
+  .book-head h2{font-size:23px}
 }
 
 @media print{
@@ -214,13 +214,15 @@
   .masthead .wrap{min-height:auto;padding:0 0 6mm;border-bottom:1px solid #000;display:block;text-align:center}
   .layout-a .masthead .brand{font-size:20pt;letter-spacing:6px;margin:0;padding:0}
   .layout-a .masthead .subbrand{display:block;margin-top:2mm}
-  .std-cover{background:#fff;border-bottom:2px solid #000}
-  .std-cover .wrap{grid-template-columns:1fr;padding:0 0 10mm}
-  .std-shell{grid-template-columns:1fr;gap:0;padding:0;justify-content:stretch}
+  .publication-cover{padding:0}
+  .publication-card{background:#fff;border:0;border-radius:0;padding:0}
+  .publication-meta{margin:0;padding:8mm 0 0;border-top:1px solid #000}
+  .publication-tabs{display:none}
+  .std-shell{display:grid!important;width:auto;grid-template-columns:1fr;gap:0;padding:0;justify-content:stretch}
+  .std-toc{display:none}
   .std-article{min-width:0;max-width:none}
-  /* 分册与分节在纸面上必须全部展开，否则只打当前一节 */
-  .std-shell{display:grid!important}
-  .std-clause{display:grid!important}
+  .std-article-head{padding-bottom:6mm}
+  .std-clause{display:grid!important;scroll-margin-top:0}
   .std-book{display:block!important}
   .gal-thumbs{display:none}
   .gal-stage img{max-width:72%}

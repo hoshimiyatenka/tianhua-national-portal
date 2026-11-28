@@ -15,18 +15,26 @@
   const SECTORS = ['全部领域','中枢','对外','生产','民生','司法','国防'];
   const SUPREME = ['party','government','parliament'];
   const NAVY_COMMAND_ID = 'g-a84b3f44d0cd';
-  const PICKED = ['party','government','parliament','g-a84b3f44d0cd','party-law','procuratorate'];
+  const HOME_PICKS = [
+    { id:'g-6e2947e483bf', name:'中央天礼委员会', kind:'政府 · 中央政府直辖', summary:'执行国家礼仪、历法颁行、祭祀大典、封册位阶、舆服仪卫与天文观测。' },
+    { id:'g-dfd078ad49cd', name:'天华帝国中央银行', kind:'政府 · 中央政府直辖', summary:'负责货币发行、金融宏观调控、经理国库、黄金外汇储备与支付清算。' },
+    { id:'g-adf7e62fde2e', name:'中央历史文化事务委员会', kind:'政府 · 中央政府直辖', summary:'负责国史编纂、国家档案管理、朝政记录、典籍整理与对外文书译传。' },
+    { id:'g-8ec67b4a41e3', name:'帝国金融监管委员会', kind:'政府 · 国务院直属', summary:'依法对银行、证券、保险及其他金融机构与市场实施审慎监管。' },
+    { id:'g-2023cd747eea', name:'帝国中央法院', kind:'政府 · 国务院司法序列 · 独立审判', summary:'国家最高审判机关，审理刑事、民事与行政案件，监督地方法院并管理司法行政。' },
+    { id:'procuratorate', name:'帝国中央检察院', kind:'政府 · 国务院司法序列 · 独立检察', summary:'国家最高检察机关，独立行使公诉、侦查监督与公益诉讼职权，维护法律统一实施。' }
+  ];
   // 层级名按目录深度给：中央机关整体高于地方，故一级即帝国级，往下依次为州、省、司局、处、科
   const LEVELS = ['帝国级','州级','省级','司局级','处级','科级'];
   const LEVEL_FILTERS = [['all','全部层级'],['top','帝国级'],['major','州级'],['bureau','省级'],['division','司局级及以下']];
   const PUBLIC_TOPICS = [
-    { label:'教育', sub:'学校、学政、考选', org:'education' },
-    { label:'卫生与防疫', sub:'医政、防疫、药品', org:'health' },
-    { label:'就业与社会保险', sub:'就业、社会保险、劳动监察', org:'labor' },
-    { label:'交通与邮政', sub:'公路、水路、邮政', org:'transport' },
-    { label:'住房与建设', sub:'住房保障、房地产、营造', org:'construction' },
-    { label:'商贸与流通', sub:'内贸、市场、对外贸易与关税', topic:'finance-trade', action:'查看商贸分工', note:'商务部 · 对外经济贸易部 · 海关总署' },
-    { label:'货币与金融', sub:'发行、监管、国库', topic:'finance-trade', action:'查看金融分工', note:'中央银行 · 金融监管委员会 · 金融法院' }
+    { label:'教育与考试', sub:'教育部', org:'education', icon:'education' },
+    { label:'卫生与医疗保障', sub:'帝国卫生总局 · 医保局', org:'health', icon:'health' },
+    { label:'就业与社会保险', sub:'劳动部', org:'labor', icon:'labor' },
+    { label:'住房与城乡建设', sub:'国家建设总局', org:'construction', icon:'construction' },
+    { label:'交通与国家邮政', sub:'交通部', org:'transport', icon:'transport' },
+    { label:'货币金融与商贸', sub:'央行 · 金监委 · 海关', topic:'finance-trade', icon:'bank' },
+    { label:'天礼历法与天典', sub:'中央天礼委员会', topic:'rites', icon:'rites' },
+    { label:'国家法典与公报', sub:'最高人民议会（9 部）', href:'#/governance', icon:'law' }
   ];
 
   /* ---------------- 数据层 ---------------- */
@@ -34,6 +42,7 @@
   const baseById = new Map(D.map(d => [d.id, d]));
   let DIR = null;
   let dirPromise = null;
+  let dirError = '';
   const dirById = new Map();
   const dirKids = new Map();
   const treeOpen = new Set(SUPREME);
@@ -41,6 +50,7 @@
   let detailOpen = false;
   let scopeFocus = null;   // 撤销一个范围条件后，焦点要落到第几个条件上
   let filterPending = false;   // 恢复路径里清掉了无效条件，等位置落定再改地址
+  const COMPARE_LIMIT = 3;
 
   function org(id){ return dirById.get(id) || baseById.get(id) || null; }
   function childrenOf(id){
@@ -126,14 +136,16 @@
   function loadDirectory(){
     if (DIR) return Promise.resolve(DIR);
     if (dirPromise) return dirPromise;
+    dirError = '';
     dirPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'assets/directory.js';
       script.async = true;
       script.onload = () => {
         const data = window.PORTAL_DIRECTORY;
-        if (!Array.isArray(data) || !data.length) { reject(new Error('目录数据为空')); return; }
+        if (!Array.isArray(data) || !data.length) { dirPromise = null; dirError = '目录数据为空'; reject(new Error(dirError)); return; }
         DIR = data;
+        dirError = '';
         sectorMemo.clear();
         for (const d of data) dirById.set(d.id, d);
         for (const d of data) {
@@ -153,7 +165,7 @@
         }
         resolve(data);
       };
-      script.onerror = () => reject(new Error('无法载入 assets/directory.js'));
+      script.onerror = () => { dirPromise = null; dirError = '无法载入机构目录'; reject(new Error(dirError)); };
       document.head.appendChild(script);
     });
     return dirPromise;
@@ -161,7 +173,7 @@
 
   const state = {
     view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
-    parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:'',
+    parent:'', page:1, size:25, theme:'', missing:'', searchType:'all', badOrg:'', compare:[], compareNotice:'',
     localId:'', badLocal:'', localQ:'', unitBranch:'all', unitKind:'all',
     naval:{ q:'', unit:'all', type:'all', ship:'', sort:'official', page:1, size:25 }
   };
@@ -176,6 +188,7 @@
   // 的体例拼出，不逐条落盘，改体例只改那一份。
   let LOCAL = null;
   let localPromise = null;
+  let localError = '';
   const localById = new Map();
   let localStates = [];
   let ORGANS = null;
@@ -271,12 +284,13 @@
       script.async = true;
       script.onload = () => {
         const data = window.PORTAL_LOCAL;
-        if (!data || !Array.isArray(data.states) || !data.states.length) { reject(new Error('地方名录为空')); return; }
+        if (!data || !Array.isArray(data.states) || !data.states.length) { localPromise = null; localError = '地方名录为空'; reject(new Error(localError)); return; }
         LOCAL = data;
+        localError = '';
         indexLocalGovernment(data);
         resolve(data);
       };
-      script.onerror = () => reject(new Error('无法载入 assets/local-government.js'));
+      script.onerror = () => { localPromise = null; localError = '无法载入地方名录'; reject(new Error(localError)); };
       document.head.appendChild(script);
     });
     return localPromise;
@@ -414,6 +428,10 @@
     const raw = JSON.stringify(value);
     if (canStore) store.set(key, raw); else MEMO.set(key, raw);
   }
+  function removeStored(key){
+    if (canStore) { try { localStorage.removeItem(key); } catch {} }
+    MEMO.delete(key);
+  }
   const idList = value => Array.isArray(value) ? [...new Set(value.filter(v => typeof v === 'string' && v.trim()))] : [];
   const visitList = value => Array.isArray(value)
     ? value.filter(v => v && typeof v.id === 'string' && v.id.trim()).slice(0, RECENT_LIMIT)
@@ -444,11 +462,16 @@
     recent = [{ id, at: Date.now() }, ...recent.filter(v => v.id !== id)].slice(0, RECENT_LIMIT);
     writeStored(RECENT_KEY, recent);
   }
+  function clearFavorites(){
+    favorites = [];
+    writeStored(FAV_KEY, favorites);
+    if (state.view !== 'settings') renderFavorites();
+  }
   function clearRecent(){
     recent = [];
     notedId = '';
     writeStored(RECENT_KEY, recent);
-    renderFavorites();
+    if (state.view !== 'settings') renderFavorites();
   }
   const scrollMemo = new Map();   // 按历史条目标识存位置，同一地址访问两次各存各的
   let restoring = false;
@@ -517,7 +540,7 @@
   }
 
   /* ---------------- 主题 ---------------- */
-  function applyTheme(id){
+  function applyTheme(id, remember = true){
     const t = T.find(x => x.id === id) || T[0];
     state.theme = t.id;
     document.documentElement.dataset.theme = t.id;
@@ -526,7 +549,7 @@
         document.documentElement.style.setProperty('--' + k.replaceAll('_','-'), v);
     $$('[data-theme-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeButton === t.id)));
     const label = $('#settings-current-theme'); if (label) label.textContent = t.name;
-    store.set('tiangong.portal.theme', t.id);
+    if (remember) store.set('tiangong.portal.theme', t.id);
   }
 
   /* ---------------- URL 状态 ---------------- */
@@ -560,6 +583,7 @@
     if (state.parent) p.set('parent', state.parent);
     if (state.page > 1) p.set('page', String(state.page));
     if (state.size !== 25) p.set('size', String(state.size));
+    if (state.compare.length) p.set('compare', state.compare.join(','));
     return '#' + path + (p.size ? '?' + p.toString() : '');
   }
   function syncUrl(push){
@@ -585,7 +609,7 @@
     const [path, qs] = raw.split('?');
     const seg = path.split('/').filter(Boolean);
     const p = new URLSearchParams(qs || '');
-    const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', localId:'', badLocal:'' };
+    const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', searchType:'all', badOrg:'', compare:[], compareNotice:'', localId:'', badLocal:'' };
     if (seg[0] === 'institutions') {
       if (seg[1] === NAVY_COMMAND_ID) {
         next.view = 'navy-command';
@@ -600,6 +624,7 @@
         next.parent = p.get('parent') || '';
         next.page = Math.max(1, Number(p.get('page')) || 1);
         next.size = [25,50,100].includes(Number(p.get('size'))) ? Number(p.get('size')) : 25;
+        next.compare = [...new Set((p.get('compare') || '').split(',').map(id => id.trim()).filter(Boolean))];
       }
     } else if (seg[0] === 'local-government') {
       next.view = 'local';
@@ -621,7 +646,7 @@
     } else if (seg[0] === 'search') {
       next.view = 'search';
       next.q = p.get('q') || '';
-      next.searchType = ['all','org','local','doc'].includes(p.get('type')) ? p.get('type') : 'all';
+      next.searchType = ['all','org','local','doc','standard','leader','ship'].includes(p.get('type')) ? p.get('type') : 'all';
     } else if (seg[0] === 'governance') {
       next.view = 'reading'; next.doc = 'governance';
     } else if (seg[0] === 'leader') {
@@ -677,6 +702,102 @@
       if (!hitAll(head + ' ' + body, toks)) return null;
       return { doc, where: hitAll(head, toks) ? '标题与导读' : '正文' };
     }).filter(Boolean);
+  }
+  let standardSearchIndex = null;
+  function standardClauses(){
+    if (standardSearchIndex) return standardSearchIndex;
+    const template = document.createElement('template');
+    template.innerHTML = window.standardsHtml();
+    standardSearchIndex = [...template.content.querySelectorAll('.std-clause')].map((section, index) => {
+      const title = section.querySelector('h2')?.textContent.trim() || `第 ${index + 1} 条`;
+      const body = section.textContent.replace(/\s+/g, ' ').trim();
+      return { id:section.id, no:section.querySelector('.cn')?.textContent.trim() || String(index + 1), title, body };
+    });
+    return standardSearchIndex;
+  }
+  function searchStandards(toks){
+    return standardClauses().filter(clause => {
+      const head = `${clause.no} ${clause.title} TH/GB 001 文书格式标准`.toLowerCase();
+      return hitAll(head + ' ' + clause.body.toLowerCase(), toks);
+    }).map(clause => ({ ...clause, where:hitAll(`${clause.no} ${clause.title} TH/GB 001 文书格式标准`.toLowerCase(), toks) ? '条款标题' : '条款正文' }));
+  }
+  function searchLeaders(toks){
+    const source = window.PORTAL_LEADER;
+    if (!source || !Array.isArray(source.groups)) return [];
+    const people = new Map();
+    for (const group of source.groups) {
+      for (const seat of group.people || []) {
+        const id = seat.pid || seat.id;
+        if (!id) continue;
+        if (!people.has(id)) people.set(id, { id, name:seat.name || '', posts:[], groups:[], profile:{} });
+        const person = people.get(id);
+        if (!person.name && seat.name) person.name = seat.name;
+        const post = seat.postFull || seat.post || '';
+        if (post && !person.posts.includes(post)) person.posts.push(post);
+        if (!person.groups.includes(group.name)) person.groups.push(group.name);
+        Object.assign(person.profile, seat.profile || {});
+      }
+    }
+    return [...people.values()].filter(person => {
+      const name = person.name.toLowerCase();
+      const posts = person.posts.join(' ').toLowerCase();
+      const profile = JSON.stringify(person.profile).toLowerCase();
+      const hay = [name, posts, person.groups.join(' '), profile].join(' ').toLowerCase();
+      return hitAll(hay, toks);
+    }).map(person => {
+      const scope = [];
+      if (hitAll(person.name.toLowerCase(), toks)) scope.push('姓名');
+      if (hitAll(person.posts.join(' ').toLowerCase(), toks)) scope.push('职务');
+      if (hitAll(JSON.stringify(person.profile).toLowerCase(), toks)) scope.push('略历');
+      if (!scope.length) scope.push('所属体系');
+      return { ...person, scope };
+    });
+  }
+  function shipSpec(ship, key){
+    for (const group of ship.spec || []) {
+      for (const [name, value] of group.rows || []) if (name === key) return value;
+    }
+    return '';
+  }
+  let warshipSearchIndex = null;
+  function warshipRecords(){
+    if (warshipSearchIndex) return warshipSearchIndex;
+    const data = window.PORTAL_WARSHIPS;
+    if (!data || !Array.isArray(data.ships)) return [];
+    const units = new Map((data.units || []).map(unit => [unit.id, unit.name]));
+    warshipSearchIndex = data.ships.map(ship => {
+      const type = shipSpec(ship, '舰种') || '未分类';
+      const shipClass = shipSpec(ship, '舰级');
+      const hull = shipSpec(ship, '舷号');
+      const unit = units.get(ship.parent) || '';
+      return { ship, type, shipClass, hull, unit, search:JSON.stringify(ship).toLowerCase() };
+    });
+    return warshipSearchIndex;
+  }
+  function searchWarships(toks, limit = 40){
+    const rows = [];
+    for (const record of warshipRecords()) {
+      const { ship, type, shipClass, hull, unit, search } = record;
+      if (!hitAll(search, toks)) continue;
+      const scope = [];
+      if (hitAll(String(ship.name || '').toLowerCase(), toks)) scope.push('舰名');
+      if (hitAll(`${type} ${shipClass} ${hull}`.toLowerCase(), toks)) scope.push('舰种与参数');
+      if (hitAll(unit.toLowerCase(), toks)) scope.push('所属编制');
+      if (!scope.length) scope.push('档案正文');
+      rows.push({ ...record, scope });
+    }
+    rows.sort((a, b) => {
+      const score = row => {
+        const name = row.ship.name.toLowerCase();
+        const q = state.q.toLowerCase();
+        if (name === q) return 4;
+        if (name.startsWith(q)) return 3;
+        if (name.includes(q)) return 2;
+        return 1;
+      };
+      return score(b) - score(a);
+    });
+    return { rows, total:rows.length, shown:rows.slice(0, limit) };
   }
   function searchOrgs(toks, limit){
     const src = DIR || D;
@@ -797,28 +918,19 @@
       const hint = { party:'党务机构 · 组织与决策', government:'行政机构 · 治理与服务', parliament:'民意机关 · 议事与立法' }[id];
       return `<a class="ink-row" href="${orgHref(id)}"><span class="idx">0${i+1}</span><span class="ink-main"><h3>${esc(shortName(d))}</h3><p>${esc(hint)}</p></span><span class="ink-fn">${esc(d.name)}</span>${arrow}</a>`;
     }).join('')}</div></div>`;
-    const tips = [
-      '输入机构简称、职责或专题关键词，可统一检索六类站内资料',
-      '机构名录支持选择 2–3 个机构，比较上级、层级与职责',
-      '机构详情保留职责原文与资料来源，未标注事项不作推断',
-      '从海军总府可进入战舰名录，舰船记录保留原始编号与归属',
-    ];
+    const tips = ['人生而平等'];
     const tipItems = tips.map(tip => `<span class="home-tip">${esc(tip)}</span>`).join('');
     const tipGroup = `<div class="home-tips-group">${tipItems}</div>`;
     const info = [
-      ['国家制度概览','三处最高机关 / 组织层级','#/governance'],
-      ['三个平级最高机关','组织原则 / 党、政、议',topicHref('three-bodies')],
-      ['中央政府委员会与国务院','机构关系 / 政府体系',topicHref('administration')]
-    ].map(([t,s,h],i) => `<a class="info-row" href="${h}"><span class="serial">0${i+1}</span><span><h3>${esc(t)}</h3><p>${esc(s)}</p></span>${arrow}</a>`).join('');
+      ['三处平级分掌与权力制衡','党掌议政 · 议会立法 · 政府行政 · 议长分立',topicHref('three-bodies')],
+      ['首都天京直辖与四级行政区划','中央—州—省—市；天州职权止于城门外','#/local-government'],
+      ['TH/GB 国家基础标准体系','文书格式现行 · 计量 / 历法 / 符号编制中','#/standards']
+    ].map(([t,s,h]) => `<a class="info-row" href="${h}"><span class="info-copy"><h3>${esc(t)}</h3><p>${esc(s)}</p></span>${arrow}</a>`).join('');
     const services = PUBLIC_TOPICS.map(t => {
-      const href = t.topic ? topicHref(t.topic) : orgHref(t.org);
-      const note = t.note ? `${t.action ? t.action + '：' : ''}${t.note}` : `主管机关：${org(t.org)?.name || ''}`;
-      return `<a class="topic-item" href="${href}">${iconFor(t.topic ? 'finance' : t.org)}<span>${esc(t.label)}<small>${esc(t.sub)}</small><span class="topic-org">${esc(note)}</span></span><span class="topic-arrow">↗</span></a>`;
+      const href = t.href || (t.topic ? topicHref(t.topic) : orgHref(t.org));
+      return `<a class="topic-item" href="${href}"><span class="topic-icon">${iconFor(t.icon)}</span><span class="topic-copy"><strong>${esc(t.label)}</strong><small>${esc(t.sub)}</small></span><span class="topic-arrow" aria-hidden="true">↗</span></a>`;
     }).join('');
-    const picked = PICKED.map(id => {
-      const d = org(id);
-      return `<a class="picked-item" href="${orgHref(id)}"><h3>${esc(d.name)}</h3><p>${esc(briefOf(d))}</p><small>${esc(BRANCH[d.branch])}　查看机构 →</small></a>`;
-    }).join('');
+    const picked = HOME_PICKS.map(item => `<a class="picked-item" href="${orgHref(item.id)}" data-org-id="${esc(item.id)}"><span class="picked-top"><span class="picked-kind">${esc(item.kind)}</span><span class="picked-arrow" aria-hidden="true">↗</span></span><h3>${esc(item.name)}</h3><p>${esc(item.summary)}</p></a>`).join('');
     return `
 <section class="a-hero">${arch}<div class="wrap hero-content">
   <div class="eyebrow">国家信息 / 公共服务 / 统一入口</div>
@@ -826,17 +938,19 @@
   <p>查阅机关职责、组织关系和公共事务主管机关。</p>
   <form class="searchbox" data-search-form="home" role="search">${searchIcon}<input type="search" class="query-input" aria-label="全站搜索" placeholder="输入机构名称、职责或专题关键词"><button type="submit" class="primary">搜索</button></form>
   <p class="form-hint" data-form-hint role="alert" hidden>请输入关键词</p>
-  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">国家领导层</a><a href="#/topics">专题公开</a></div>
+  <div class="quick-links"><span>快速访问</span><a href="${dirHref()}">机构名录</a><a href="#/local-government">地方政府</a><a href="#/overview">机构概览</a><a href="#/favorites">收藏与最近</a><a href="#/governance">国家制度</a><a href="#/leader">干部资料库</a><a href="#/topics">专题公开</a></div>
 </div></section>
-<section class="home-tips" data-tips aria-label="门户使用提示"><div class="wrap"><span class="home-tips-label">提示</span><div class="home-tips-viewport"><div class="home-tips-track">${tipGroup}<div class="home-tips-group" aria-hidden="true">${tipItems}</div></div></div><button class="home-tips-toggle" type="button" data-tip-toggle aria-pressed="false" aria-label="暂停提示滚动"><span aria-hidden="true">Ⅱ</span><span data-tip-toggle-label>暂停</span></button></div></section>
+<section class="home-tips" data-tips aria-label="门户提示"><div class="wrap"><span class="home-tips-label">提示</span><div class="home-tips-viewport"><div class="home-tips-track">${tipGroup}<div class="home-tips-group" aria-hidden="true">${tipItems}</div></div></div><button class="home-tips-toggle" type="button" data-tip-toggle aria-pressed="false" aria-label="暂停提示滚动"><span aria-hidden="true">Ⅱ</span><span data-tip-toggle-label>暂停</span></button></div></section>
 <section class="a-branches" aria-label="三个平级最高机关"><div class="wrap">${supreme}${supremeInk}</div></section>
 <section class="a-primary" id="understand"><div class="wrap a-primary-grid">
-  <div><div class="section-head"><div><div class="eyebrow">INSTITUTIONS &amp; GOVERNANCE</div><h2>制度公开</h2></div><a class="text-link" href="#/governance">阅读制度概览 ${arrow}</a></div>
-    <div class="info-list">${info}</div><p class="intro-note">党、政、议为三个平级最高机关，各司其职，共掌国政。</p></div>
-  <div id="services"><div class="section-head"><div><div class="eyebrow">PUBLIC AFFAIRS</div><h2>公共事务</h2></div></div><div class="a-services">${services}</div></div>
+  <div><div class="section-head home-section-head"><div><div class="eyebrow">GOVERNANCE &amp; LAWS</div><h2>制度公开</h2><p>以发丝线梳理制度骨架与现行顶层法典</p></div></div>
+    <div class="info-list">${info}</div>
+    <a class="governance-library" href="#/governance"><span class="library-head"><strong>现行高层宪法典库</strong><span>9 部已施行</span></span><span class="library-copy">已备《宪法》《帝国党章》《选举法》《立法监督法》《中央政府与国务院组织法》《法检组织法》《天礼法》《中央与天京基本法》及《国防与紧急状态法》。</span><span class="library-link">进入制度与法典总览 <span aria-hidden="true">↗</span></span></a>
+  </div>
+  <div id="services"><div class="section-head home-section-head"><div><div class="eyebrow">PUBLIC AFFAIRS</div><h2>公共事务</h2></div><span class="home-section-note">2 列平衡网格 · 消除单列冗长</span></div><div class="a-services">${services}</div></div>
 </div></section>
 <section class="a-directory" id="directory"><div class="wrap">
-  <div class="section-head"><div><div class="eyebrow">SELECTED INSTITUTIONS</div><h2>精选机构入口</h2></div><a class="text-link" href="${dirHref()}">进入完整机构名录 ${arrow}</a></div>
+  <div class="section-head home-section-head"><div><div class="eyebrow">SELECTED INSTITUTIONS</div><h2>精选机构入口</h2><p>直达中央核心与特色直属机关详情</p></div><a class="text-link" href="${dirHref()}">查看全部 4,137 个机构 ${arrow}</a></div>
   <div class="picked-list">${picked}</div>
 </div></section>
 <section class="a-bottom"><div class="wrap"><div><div class="eyebrow">AN ORDERED PUBLIC REALM</div><h2>机构有序，信息可达。</h2><p>统一目录，让机关职责与组织层级清楚呈现。</p></div><div class="a-facts"><div><strong>·</strong><span>正式名称与职掌按设定稿展示</span></div><div><strong>·</strong><span>隶属、统协与任职分别表达</span></div><div><strong>·</strong><span>未收录的资料不设入口</span></div></div></div></section>`;
@@ -849,7 +963,10 @@
       transport:'M5 3h14v16H5zM5 11h14M9 15h.01M15 15h.01',
       construction:'m2 11 10-8 10 8M5 9v12h14V9M10 21v-7h4v7',
       commerce:'M4 8h16l1 13H3L4 8Zm4 0V6a4 4 0 0 1 8 0v2',
-      finance:'M12 3v18M8 7h8a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8'
+      finance:'M12 3v18M8 7h8a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h8',
+      bank:'m3 9 9-5 9 5M4 10h16M6 10v8m4-8v8m4-8v8m4-8v8M3 21h18M4 18h16',
+      rites:'m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm6 13 .8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8L18 16Z',
+      law:'M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4V4Zm16 0h-4a3 3 0 0 0-3 3v14a4 4 0 0 1 4-3h3V4Z'
     };
     return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[id] || paths.commerce}"/></svg>`;
   }
@@ -899,6 +1016,83 @@
     node.focus({ preventScroll: true });
   }
 
+  function normalizeCompare(){
+    const requested = state.compare;
+    const valid = requested.filter(id => org(id));
+    const next = valid.slice(0, COMPARE_LIMIT);
+    const dropped = requested.length - next.length;
+    state.compare = next;
+    state.compareNotice = dropped
+      ? `地址中有 ${dropped} 个无效或超出的机构 ID，已忽略；最多对比 3 个机构。`
+      : '';
+    return dropped > 0;
+  }
+  function compareValue(d, field){
+    if (field === 'branch') return BRANCH[d.branch] || '未标注';
+    if (field === 'parent') return parentName(d);
+    if (field === 'level') return levelLabel(d);
+    if (field === 'type') return d.type || '未标注';
+    if (field === 'children') return `${childrenOf(d.id).length} 个`;
+    return d.duty || '名录未记录职责。';
+  }
+  function comparisonHtml(){
+    const selected = state.compare.map(org).filter(Boolean);
+    const chips = selected.map(d => `<button type="button" class="compare-chip" data-compare-remove="${esc(d.id)}" aria-label="从对比中移除${esc(d.name)}">${esc(d.name)}<i aria-hidden="true">×</i></button>`).join('');
+    const notice = state.compareNotice ? `<p class="form-hint" role="status">${esc(state.compareNotice)}</p>` : '';
+    if (selected.length < 2) {
+      return `<div class="compare-picks">${chips || '<span class="compare-placeholder">尚未选择机构</span>'}</div>
+<p class="compare-help">点击机构结果右侧的「对比」，选择 2–3 个机构后在这里逐项比较。选择会写入地址栏，可复制分享。</p>${notice}`;
+    }
+    const fields = [
+      ['branch','所属体系'], ['parent','直接上级'], ['level','机构层级'],
+      ['type','机构类型'], ['duty','职能（职责原文）'], ['children','直属机构数量'],
+    ];
+    const rows = fields.map(([key, label]) => `<tr data-compare-field="${key}"><th scope="row">${label}</th>${selected.map(d => `<td>${esc(compareValue(d, key))}</td>`).join('')}</tr>`).join('');
+    return `<div class="compare-head"><span>逐项比较</span><div class="compare-head-actions"><span class="compare-count" role="status">已选 ${selected.length} / ${COMPARE_LIMIT}</span><button type="button" class="compare-clear" data-compare-clear>清空对比</button></div></div>
+${notice}
+<div class="compare-table-wrap" tabindex="0" role="region" aria-label="机构字段对比表，可横向滚动">
+<table class="compare-table"><caption>仅展示机构名录中的真实字段；直属机构数量按当前全量目录统计。窄屏可左右滑动表格。</caption><thead><tr><th scope="col">对比字段</th>${selected.map(d => `<th scope="col"><button type="button" class="compare-org-link" data-org="${esc(d.id)}">${esc(d.name)}</button><button type="button" data-compare-remove="${esc(d.id)}" aria-label="从对比中移除${esc(d.name)}">移除 ×</button></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+</div>`;
+  }
+  function updateComparison(){
+    const panel = $('#compare-panel');
+    if (panel) {
+      panel.hidden = state.compare.length === 0 && !state.compareNotice;
+      panel.open = state.compare.length > 0 || Boolean(state.compareNotice);
+      const content = $('#compare-content');
+      if (content) content.innerHTML = comparisonHtml();
+      const count = $('#compare-count');
+      if (count) count.textContent = `已选 ${state.compare.length} / ${COMPARE_LIMIT}`;
+    }
+    $$('#org-list [data-compare]').forEach(btn => {
+      const selected = state.compare.includes(btn.dataset.compare);
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.setAttribute('aria-label', `${selected ? '从对比中移除' : '加入对比'}：${org(btn.dataset.compare)?.name || ''}`);
+      btn.textContent = selected ? '已选' : '对比';
+      btn.disabled = !selected && state.compare.length >= COMPARE_LIMIT;
+      btn.title = btn.disabled ? '最多选择 3 个机构，请先移除一个' : '';
+    });
+  }
+  function toggleCompare(id){
+    if (!org(id)) return;
+    state.compareNotice = '';
+    if (state.compare.includes(id)) state.compare = state.compare.filter(item => item !== id);
+    else if (state.compare.length < COMPARE_LIMIT) state.compare.push(id);
+    updateComparison();
+    syncUrl(true);
+    document.querySelector(`#org-list [data-compare="${CSS.escape(id)}"]`)?.focus({ preventScroll:true });
+  }
+  function removeCompared(id){
+    const at = state.compare.indexOf(id);
+    if (at < 0) return;
+    state.compare.splice(at, 1);
+    state.compareNotice = '';
+    updateComparison();
+    syncUrl(true);
+    const next = $('#compare-panel [data-compare-remove]') || $('#compare-panel [data-compare-clear]') || document.querySelector('#org-list [data-compare]');
+    next?.focus({ preventScroll:true });
+  }
+
   function directoryHtml(){
     const tabs = [['all','全部机构'],['party','党务体系'],['government','政府体系'],['parliament','议会体系']]
       .map(([v,t]) => `<button type="button" data-branch="${v}" aria-pressed="false">${t}</button>`).join('');
@@ -913,10 +1107,11 @@
 </details></aside>
 <section class="b-main" id="directory">
   <nav class="b-breadcrumb" aria-label="面包屑"><a href="#/">国家综合门户</a>　/　机构名录</nav>
-  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>沿组织层级查找，或按名称、简称与职责搜索；党政议三系自帝国级至基层内设逐一收录。</p></div><div class="b-title-actions">${modeSwitch('institutions')}<a class="text-link" href="#/overview">机构概览 →</a></div></div>
+  <div class="b-title-row"><div><div class="eyebrow">NATIONAL INSTITUTIONS</div><h1>机构名录</h1><p>党政议三系全量收录；点击结果右侧「对比」，可比较 2–3 个机构的体系、上级、层级与职能。</p></div><div class="b-title-actions">${modeSwitch('institutions')}<a class="text-link" href="#/overview">机构概览 →</a></div></div>
   <div class="b-inline-detail" id="inline-detail" hidden></div>
   <div class="b-search"><form class="searchbox" data-search-form="directory" role="search">${searchIcon}<input class="query-input" type="search" aria-label="搜索机构名录" placeholder="搜索机构名称、简称、职责或所属路径"><button type="submit" class="primary">搜索</button></form>
     <div class="b-active-scope" id="active-scope" aria-live="polite"></div></div>
+  <details class="compare-panel" id="compare-panel"><summary id="compare-title"><span>机构对比</span><span id="compare-count" role="status">已选 0 / 3</span></summary><div id="compare-content"></div></details>
   <details class="filter-panel" id="filter-panel" open><summary>展开筛选条件</summary>
     <div class="filterbar"><div class="tabs" role="group" aria-label="所属体系">${tabs}</div></div>
     <div class="sector-chips" role="group" aria-label="职能领域"></div>
@@ -1129,8 +1324,9 @@ ${parent ? `<div class="local-list">${localRowHtml(parent, true)}</div>` : '<p c
     const head = node
       ? `<div class="local-head"><div class="eyebrow">LOCAL GOVERNMENT</div><h1>${esc(node.name)}</h1><p class="local-category">${esc(localTierLabel(node))}　·　${esc(localPath(node))}</p></div>`
       : `<div class="local-head"><div class="eyebrow">LOCAL GOVERNMENT</div><h1>地方政府</h1><p class="local-category">按州、省、市逐级查看行政区划与归属。名录只收录源文件写明的名称与上下级。</p></div>`;
+    const parent = chain.length > 1 ? localOf(node.parent) : null;
     return `<div class="wrap local-page" id="main">
-  <div class="local-topline"><nav class="local-crumb" aria-label="面包屑">${crumb}</nav>${modeSwitch('local')}</div>
+  <div class="local-topline"><nav class="local-crumb" aria-label="面包屑">${crumb}</nav><div class="local-top-actions">${modeSwitch('local')}${parent ? `<a class="local-parent-back" href="${localHref(parent)}">← 返回${esc(parent.name)}</a>` : ''}</div></div>
   ${missing}
   ${head}
   ${localBodyHtml(node)}
@@ -1307,6 +1503,7 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
   function updateDirectory(keepOrg = true, push = false){
     // 校验可能当轮清掉无效组合：此时就地改正地址，不新开一条历史
     const cleaned = normalizeFilters();
+    const compareChanged = normalizeCompare();
     const rows = matched();
     const pages = Math.max(1, Math.ceil(rows.length / state.size));
     state.page = Math.min(state.page, pages);
@@ -1344,7 +1541,9 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     if (list) list.innerHTML = rows.slice((state.page-1)*state.size, state.page*state.size).map(d => {
       const kids = childrenOf(d.id);
       const context = nameCounts.get(d.name) > 1 ? `<p class="org-context">${esc(d._path || pathOf(d))}</p>` : '';
-      return `<button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '三者平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button>`;
+      const selected = state.compare.includes(d.id);
+      const compareLabel = selected ? '已选' : '对比';
+      return `<div class="org-entry"><button class="org-row" type="button" data-org="${d.id}" aria-pressed="${state.org===d.id}"><div><h3>${esc(d.name)}</h3>${context}<p>${esc(briefOf(d))}</p><small><span class="tag">${esc(BRANCH[d.branch])}</span><span class="tag tag-quiet">${esc(levelLabel(d))}</span>${d.parent ? '上级：'+esc(parentName(d)) : '三者平级'}${kids.length ? `<span class="org-children">　直属 ${kids.length} 个机构</span>` : ''}</small></div>${arrow}</button><button class="compare-toggle" type="button" data-compare="${d.id}" aria-pressed="${selected}" aria-label="${selected ? '从对比中移除' : '加入对比'}：${esc(d.name)}"${!selected && state.compare.length >= COMPARE_LIMIT ? ' disabled title="最多选择 3 个机构，请先移除一个"' : ''}>${compareLabel}</button></div>`;
     }).join('') || emptyResultHtml();
     const start = Math.max(1, Math.min(state.page-2, pages-4));
     const nums = Array.from({ length:Math.min(5,pages) }, (_,i) => start+i);
@@ -1355,8 +1554,9 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     $$('.query-input').forEach(i => { if (i.value !== state.q) i.value = state.q; });
     updateTree();
     updateDetail();
+    updateComparison();
     syncUrl(push && !cleaned);
-    if (cleaned && restoring) filterPending = true;
+    if ((cleaned || compareChanged) && restoring) filterPending = true;
   }
 
   /* ---------------- 视图：C 制度 / 专题 ---------------- */
@@ -1376,7 +1576,8 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     const name = contentEntries.get(id);
     return name ? { id, name } : null;
   };
-  function chapterHtml(ch){
+  let readingProgressCleanup = () => {};
+  function chapterHtml(ch, multi){
     const hasGroups = ch.groups && ch.groups.length;
     const groups = hasGroups ? `<div class="doc-groups">${ch.groups.map(g => `<div class="doc-group"><h3>${esc(g.name)}</h3>${g.items.map(i => `<div class="doc-item"><a class="doc-name" href="${orgHref(i.org)}">${esc(i.name)} →</a><p>${esc(i.duty)}</p>${(i.children || []).map(c => `<div class="doc-item doc-child"><a class="doc-name" href="${orgHref(c.org)}">${esc(c.name)} →</a><p>${esc(c.duty)}</p></div>`).join('')}</div>`).join('')}</div>`).join('')}</div>` : '';
     const bullets = ch.bullets ? `<ul>${ch.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
@@ -1385,21 +1586,97 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     return `<section class="chapter-block" id="ch-${ch.anchor}"><div class="chapter-rail"><span class="chapter-number">${ch.no}</span><h2 tabindex="-1">${esc(ch.title)}</h2><div class="eyebrow">${esc(ch.kind || 'GOVERNANCE NOTES')}</div></div>
 <div class="chapter-body">${(ch.paras || []).map(p => `<p>${esc(p)}</p>`).join('')}${bullets}${tail}${groups}
   ${related.length ? `<div class="related-orgs"><span>关联机构</span>${related.map(d => `<a href="${orgHref(d.id)}">${esc(d.name)} →</a>`).join('')}</div>` : ''}
+  ${multi ? '<p class="chapter-return"><a href="#" data-reading-toc>返回页内目录 ↑</a></p>' : ''}
 </div></section>`;
   }
+  function setupReadingProgress(doc){
+    readingProgressCleanup();
+    const multi = doc.chapters.length > 1;
+    if (!multi) return;
+    const bar = $('.reading-progress-bar');
+    const label = $('.reading-progress-label');
+    const toc = $('#reading-toc');
+    if (!bar || !label || !toc) return;
+    const chapters = [...$$('.chapter-block[id^="ch-"]')];
+    const links = [...$$('.reading-toc [data-anchor], .governance-tabs [data-anchor]')];
+    let current = -1;
+    const update = () => {
+      const top = scrollY + Math.min(180, innerHeight * .28);
+      let index = 0;
+      for (let i = 0; i < chapters.length; i++) if (chapters[i].getBoundingClientRect().top + scrollY <= top) index = i;
+      const chapter = doc.chapters[index];
+      const chapterStart = chapters[index].getBoundingClientRect().top + scrollY;
+      const chapterEnd = index + 1 < chapters.length ? chapters[index + 1].getBoundingClientRect().top + scrollY : document.documentElement.scrollHeight;
+      const percent = Math.max(0, Math.min(100, Math.round((top - chapterStart) / Math.max(1, chapterEnd - chapterStart) * 100)));
+      label.textContent = `第 ${chapter.no} / ${String(doc.chapters.length).padStart(2,'0')} 章 · ${chapter.title}`;
+      bar.style.width = `${percent}%`;
+      bar.parentElement?.setAttribute('aria-valuenow', String(percent));
+      if (index !== current) {
+        current = index;
+        links.forEach(link => {
+          const selected = link.dataset.anchor === chapters[index].id;
+          link.classList.toggle('is-current', selected);
+          if (selected) link.setAttribute('aria-current', 'location'); else link.removeAttribute('aria-current');
+        });
+      }
+    };
+    const onScroll = () => requestAnimationFrame(update);
+    addEventListener('scroll', onScroll, { passive:true });
+    addEventListener('resize', onScroll);
+    readingProgressCleanup = () => {
+      removeEventListener('scroll', onScroll);
+      removeEventListener('resize', onScroll);
+      readingProgressCleanup = () => {};
+    };
+    update();
+  }
   function readingHtml(doc){
+    const multi = doc.chapters.length > 1;
     const toc = doc.chapters.map(ch => `<li><a href="#" data-anchor="ch-${ch.anchor}"><span class="toc-no">${ch.no}</span>${esc(ch.title)}</a></li>`).join('');
-    const tocBlock = doc.chapters.length > 1
+    const tocBlock = multi
       ? `<details class="reading-toc-list" open><summary>页内目录 <span>${doc.chapters.length} 章</span></summary><ol>${toc}</ol></details>`
-      : `<div class="reading-toc-list"><h2>页内目录</h2><ol>${toc}</ol></div>`;
+      : '';
     const back = store.get(LAST_DIR) || dirHref();
     const related = (doc.related || []).map(slug => DOCS.topics.find(t => t.slug === slug)).filter(Boolean);
-    return `<div class="wrap" id="main"><div class="reading-lead">
+    if (doc.slug === 'governance') {
+      const chapterTabs = doc.chapters.map(ch => `<a href="#" class="governance-tab" data-anchor="ch-${ch.anchor}"><span class="n">${ch.no}</span><span class="t">${esc(ch.title)}</span></a>`).join('');
+      return `<div class="wrap governance-reading" id="main">
+  <section class="governance-cover publication-cover">
+    <div class="publication-card">
+      <div class="publication-topline"><span class="publication-badge">国家制度公开</span><span class="publication-code">GOVERNANCE OVERVIEW</span></div>
+      <h1>天华帝国${esc(doc.title)}</h1>
+      <p class="publication-summary">${esc(doc.subtitle)}</p>
+      <dl class="publication-meta">
+        <div><dt>制度范围</dt><dd>党 · 政府 · 议会</dd></div>
+        <div><dt>最高机关</dt><dd>3 处平级</dd></div>
+        <div><dt>公开章节</dt><dd>${doc.chapters.length} 章</dd></div>
+        <div><dt>关联入口</dt><dd>机构名录</dd></div>
+        <div><dt>页面状态</dt><dd>现行公开</dd></div>
+      </dl>
+    </div>
+  </section>
+  <nav class="governance-tabs publication-tabs" aria-label="国家制度章节"><div class="wrap">${chapterTabs}</div></nav>
+  <aside class="reading-progress" aria-label="章节阅读进度"><div class="reading-progress-track" role="progressbar" aria-label="当前章节进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="reading-progress-bar"></span></div><span class="reading-progress-label"></span><a href="#" data-reading-toc>返回目录</a></aside>
+  <div class="governance-layout">
+    <aside class="reading-toc" id="reading-toc"><h2>制度目录</h2>${tocBlock}
+      <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a><br><a href="#/standards">查阅国家标准 →</a></div>
+    </aside>
+    <div class="governance-article">${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
+      <section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>${related.length ? '延伸阅读' : '继续查阅'}</h2></div><div class="chapter-body">
+        ${related.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)} →<small>${esc(t.subtitle)}</small></a>`).join('')}
+        <a class="reading-back" href="${esc(back)}">返回机构名录 ${arrow}</a>
+        <p class="reading-source">本页内容依据${esc(doc.source)}；未收录的公报、统计与地方资料不设栏目。</p>
+      </div></section>
+    </div>
+  </div>
+</div>`;
+    }
+    return `<div class="wrap" id="main">${multi ? `<aside class="reading-progress" aria-label="章节阅读进度"><div class="reading-progress-track" role="progressbar" aria-label="当前章节进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="reading-progress-bar"></span></div><span class="reading-progress-label"></span><a href="#" data-reading-toc>返回目录</a></aside>` : ''}<div class="reading-lead">
   <div class="c-feature">${arch}<div class="eyebrow">${esc(doc.kicker || doc.kind)}</div><h1>${esc(doc.title)}</h1><p class="lead-text">${esc(doc.subtitle)}<br>${esc(doc.lead)}</p></div>
-  <div class="c-overview"><div class="reading-toc">${tocBlock}
-    <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a></div></div></div>
+  <div class="c-overview">${multi ? `<div class="reading-toc" id="reading-toc">${tocBlock}
+    <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a></div></div>` : ''}</div>
 </div>
-${doc.chapters.map(chapterHtml).join('')}
+${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
 <section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>${related.length ? '延伸阅读' : '继续查阅'}</h2></div><div class="chapter-body">
   ${related.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)} →<small>${esc(t.subtitle)}</small></a>`).join('')}
   <a class="reading-back" href="${esc(back)}">返回机构名录 ${arrow}</a>
@@ -1407,7 +1684,12 @@ ${doc.chapters.map(chapterHtml).join('')}
 </div></section></div>`;
   }
   function topicsHtml(){
-    const cards = DOCS.topics.map(t => `<a class="topic-card" href="${topicHref(t.slug)}"><span class="topic-no">${t.no}</span><h3>${esc(t.title)}</h3><p>${esc(t.subtitle)}</p><span class="topic-more">阅读专题 →</span></a>`).join('');
+    const cards = DOCS.topics.map(t => {
+      const ids = [...new Set(t.chapters.flatMap(ch => ch.orgs || []))];
+      const related = ids.map(id => org(id) || contentEntry(id)).filter(Boolean);
+      const links = related.slice(0, 3).map(d => `<a href="${orgHref(d.id)}">${esc(d.name)}</a>`).join('');
+      return `<article class="topic-card"><span class="topic-no">${t.no}</span><h3><a href="${topicHref(t.slug)}">${esc(t.title)}</a></h3><p>${esc(t.subtitle)}</p><div class="topic-question"><span>核心问题</span><p>${esc(t.question || '')}</p></div><div class="topic-related"><span>关联机构</span><div>${links}${related.length > 3 ? `<small>等 ${related.length} 个机构</small>` : ''}</div></div><a class="topic-more" href="${topicHref(t.slug)}">阅读专题 →</a></article>`;
+    }).join('');
     const back = store.get(LAST_DIR) || dirHref();
     const notice = state.missing === 'topic'
       ? `<div class="notice" role="status">未找到该专题，可能已改名或合并。<a href="#/topics">返回专题目录</a></div>`
@@ -1421,20 +1703,44 @@ ${doc.chapters.map(chapterHtml).join('')}
   }
 
   /* ---------------- 视图：检索 ---------------- */
+  const SEARCH_TYPES = [
+    ['all','全部'], ['org','机构'], ['local','地方'], ['doc','制度与专题'],
+    ['standard','标准条款'], ['leader','干部资料库'], ['ship','战舰档案'],
+  ];
+  let navalSearchError = '';
   function searchHtml(){
-    const tabs = [['all','全部'],['org','机构'],['local','地方'],['doc','制度与专题']]
+    const tabs = SEARCH_TYPES
       .map(([v,t]) => `<button type="button" data-search-type="${v}" aria-pressed="false">${t}</button>`).join('');
     return `<div class="wrap search-page" id="main">
   <div class="search-head">
     <div class="eyebrow">全站搜索</div>
     <h1>搜索</h1>
-    <p class="lead-text">机构名称、简称、职责与所属路径，以及国家制度与专题正文。多个词用空格分隔，结果同时包含这些词。</p>
-    <form class="searchbox" data-search-form="global" role="search">${searchIcon}<input class="query-input" type="search" value="${esc(state.q)}" aria-label="全站搜索" placeholder="输入关键词，多个词用空格分隔"><button type="submit" class="primary">搜索</button></form>
+    <p class="lead-text">统一检索机构、地方政府、国家制度与专题、标准条款、干部资料库和战舰档案。多个词用空格分隔，结果同时包含这些词。</p>
+    <form class="searchbox" data-search-form="global" role="search">${searchIcon}<input class="query-input" type="search" value="${esc(state.q)}" aria-label="全站搜索" placeholder="输入名称、职务、舰名或关键词"><button type="submit" class="primary">搜索</button></form>
     <div class="tabs search-tabs" role="group" aria-label="结果分类">${tabs}</div>
     <div class="b-active-scope" id="search-scope" aria-live="polite"></div>
   </div>
   <div id="search-results" aria-live="polite"></div>
 </div>`;
+  }
+  function ensureSearchData(){
+    if (!tokensOf(state.q).length) return;
+    if ((state.searchType === 'all' || state.searchType === 'local') && !LOCAL && !localError) {
+      loadLocalGovernment()
+        .then(() => { if (state.view === 'search') updateSearchResults(); })
+        .catch(() => { if (state.view === 'search') updateSearchResults(); });
+    }
+    if ((state.searchType === 'all' || state.searchType === 'org') && !DIR && !dirError) {
+      loadDirectory()
+        .then(() => { if (state.view === 'search') updateSearchResults(); })
+        .catch(() => { if (state.view === 'search') updateSearchResults(); });
+    }
+    if ((state.searchType === 'all' || state.searchType === 'ship') && !window.PORTAL_NAVAL.ready() && !navalSearchError) {
+      navalSearchError = '';
+      window.PORTAL_NAVAL.load()
+        .then(() => { if (state.view === 'search') updateSearchResults(); })
+        .catch(() => { navalSearchError = '战舰档案载入失败'; if (state.view === 'search') updateSearchResults(); });
+    }
   }
   function updateSearchResults(){
     const box = $('#search-results'); if (!box) return;
@@ -1445,28 +1751,38 @@ ${doc.chapters.map(chapterHtml).join('')}
       if (scope) scope.innerHTML = '';
       box.innerHTML = `<div class="search-empty">
   <h3>输入关键词开始搜索</h3>
-  <p>例：科学技术、财政 预算、帝国党中央办公厅、长安市政府委员会。多个关键词需同时命中。</p>
-  <div class="search-quick"><a class="text-link" href="#/institutions">浏览机构名录 ${arrow}</a><a class="text-link" href="#/governance">阅读国家制度 ${arrow}</a><a class="text-link" href="#/topics">查看专题 ${arrow}</a><a class="text-link" href="#/overview">机构概览 ${arrow}</a></div>
+  <p>例：科学技术、财政 预算、帝国党中央办公厅、郑天茉、海军总府、天元元年。多个关键词需同时命中。</p>
+  <div class="search-quick"><a class="text-link" href="#/institutions">浏览机构名录 ${arrow}</a><a class="text-link" href="#/standards">查阅国家标准 ${arrow}</a><a class="text-link" href="#/leader">查看干部资料库 ${arrow}</a><a class="text-link" href="#/warships">打开战舰档案 ${arrow}</a></div>
 </div>`;
       return;
     }
-    if (state.searchType === 'local' && !LOCAL) {
-      box.innerHTML = '<p class="search-loading">正在载入地方名录……</p>';
-      return;
-    }
-    const docs = state.searchType === 'org' || state.searchType === 'local' ? [] : searchDocs(toks);
-    const orgs = state.searchType === 'doc' || state.searchType === 'local' ? { rows: [], total: 0, shown: [] } : searchOrgs(toks, 40);
-    const locals = state.searchType === 'org' || state.searchType === 'doc' ? { rows: [], total: 0, shown: [], organ: false } : searchLocal(toks);
-    const total = docs.length + orgs.total + locals.total;
+    const wantDocs = state.searchType === 'all' || state.searchType === 'doc';
+    const wantOrgs = state.searchType === 'all' || state.searchType === 'org';
+    const wantLocal = state.searchType === 'all' || state.searchType === 'local';
+    const wantStandards = state.searchType === 'all' || state.searchType === 'standard';
+    const wantLeaders = state.searchType === 'all' || state.searchType === 'leader';
+    const wantShips = state.searchType === 'all' || state.searchType === 'ship';
+    const docs = wantDocs ? searchDocs(toks) : [];
+    const standards = wantStandards ? searchStandards(toks) : [];
+    const leaders = wantLeaders ? searchLeaders(toks) : [];
+    const orgReady = wantOrgs && Boolean(DIR);
+    const localReady = wantLocal && Boolean(LOCAL);
+    const shipReady = wantShips && window.PORTAL_NAVAL.ready();
+    const orgs = orgReady ? searchOrgs(toks, 40) : { rows:[], total:0, shown:[] };
+    const locals = localReady ? searchLocal(toks) : { rows:[], total:0, shown:[], organ:false };
+    const ships = shipReady ? searchWarships(toks) : { rows:[], total:0, shown:[] };
+    const total = docs.length + standards.length + leaders.length + orgs.total + locals.total + ships.total;
+    const pending = [!orgReady && !dirError, !localReady && !localError, !shipReady && !navalSearchError].filter((value, index) => value && [wantOrgs, wantLocal, wantShips][index]).length;
     if (scope) {
-      const typeLabel = { all:'全部结果', org:'仅机构', local:'仅地方', doc:'仅制度与专题' }[state.searchType];
+      const typeLabel = SEARCH_TYPES.find(([value]) => value === state.searchType)[1];
       scope.innerHTML = `<span>关键词</span><span class="tag">${esc(state.q)}</span><span class="tag tag-quiet">${esc(typeLabel)}</span><button type="button" data-reset-search>清除 ×</button>`;
     }
-    if (!total) {
+    const failed = (wantOrgs && dirError) || (wantLocal && localError) || (wantShips && navalSearchError);
+    if (!total && !pending && !failed) {
       box.innerHTML = `<div class="empty search-empty"><h3>未找到相关结果</h3>
-  <p>请减少关键词，或按名称、简称搜索。已输入的关键词与筛选条件仍保留在地址栏。</p>
+  <p>请减少关键词，或按名称、简称、职务、舰名搜索。已输入的关键词与筛选条件仍保留在地址栏。</p>
   <p><button type="button" data-reset-search>清除关键词</button></p>
-  <p class="search-quick"><a class="text-link" href="#/institutions">进入机构名录 ${arrow}</a><a class="text-link" href="#/overview">查看机构概览 ${arrow}</a></p></div>`;
+  <p class="search-quick"><a class="text-link" href="#/institutions">进入机构名录 ${arrow}</a><a class="text-link" href="#/warships">查看战舰档案 ${arrow}</a></p></div>`;
       return;
     }
     const orgHits = orgs.shown.map(({ d, scope: where }) => `<a class="search-hit" href="${orgHref(d.id)}">
@@ -1480,6 +1796,24 @@ ${doc.chapters.map(chapterHtml).join('')}
   <h3>${mark(doc.title, toks)}</h3>
   <p>${mark(doc.lead || doc.subtitle, toks)}</p>
   <small>${esc(doc.subtitle)}<span class="hit-scope">匹配于${esc(where)}</span></small>
+</a>`).join('');
+    const standardHits = standards.map(clause => `<a class="search-hit" href="#/standards/${encodeURIComponent(clause.id)}">
+  <span class="hit-kind">国家标准</span>
+  <h3>${mark(clause.title, toks)}</h3>
+  <p>${mark(snippet(clause.body, toks), toks)}</p>
+  <small>TH/GB 001 · ${esc(clause.no)}<span class="hit-scope">匹配于${esc(clause.where)}</span></small>
+</a>`).join('');
+    const leaderHits = leaders.map(person => `<a class="search-hit" href="#/leader/${encodeURIComponent(person.id)}">
+  <span class="hit-kind">干部资料库</span>
+  <h3>${mark(person.name || person.posts[0] || '姓名与职务未定', toks)}</h3>
+  <p>${mark(person.posts.join(' / '), toks)}</p>
+  <small>${esc(person.groups.join(' · '))}<span class="hit-scope">匹配于${esc(person.scope.join('、'))}</span>${person.name ? '' : '<span class="hit-scope">姓名未定，按职务收录</span>'}</small>
+</a>`).join('');
+    const shipHits = ships.shown.map(({ ship, type, shipClass, hull, unit, scope: where }) => `<a class="search-hit" href="#/warships/${encodeURIComponent(ship.id)}">
+  <span class="hit-kind">战舰档案</span>
+  <h3>${mark(ship.name, toks)}</h3>
+  <p>${mark(snippet(ship.summary, toks), toks)}</p>
+  <small>${esc(type)}${shipClass ? ' · ' + esc(shipClass) : ''}${hull ? ' · ' + esc(hull) : ''} · ${esc(unit)}<span class="hit-scope">匹配于${esc(where.join('、'))}</span></small>
 </a>`).join('');
     const localHits = locals.shown.map(({ node, scope: where, organ }) => {
       const parents = localChain(node).slice(0, -1).map(x => x.name).join(' / ') || '直隶中央';
@@ -1502,32 +1836,38 @@ ${doc.chapters.map(chapterHtml).join('')}
         : '';
     const more = orgs.total > orgs.shown.length
       ? `<p class="search-more"><a class="text-link" href="#/institutions?q=${encodeURIComponent(state.q)}">在机构名录中查看其余 ${orgs.total - orgs.shown.length} 条 ${arrow}</a></p>` : '';
-    box.innerHTML = `<div class="result-line"><span>共 <strong>${total.toLocaleString('zh-CN')}</strong> 条结果　/　机构 ${orgs.total.toLocaleString('zh-CN')} · 地方 ${locals.total.toLocaleString('zh-CN')} · 制度与专题 ${docs.length}</span><span class="search-note">结果同时包含这些词</span></div>
-${localHits || organNote ? `<div class="search-group"><div class="search-group-head">行政区划</div>${organNote}${localHits}${localMore}</div>` : ''}
-${docHits ? `<div class="search-group"><div class="search-group-head">制度与专题</div>${docHits}</div>` : ''}
-${orgHits ? `<div class="search-group"><div class="search-group-head">机构</div>${orgHits}${more}</div>` : ''}`;
+    const shipMore = ships.total > ships.shown.length
+      ? `<p class="search-more"><a class="text-link" href="#/warships?q=${encodeURIComponent(state.q)}">在战舰档案中查看其余 ${ships.total - ships.shown.length} 艘 ${arrow}</a></p>` : '';
+    const loadingState = text => `<div class="search-group-state" role="status">${text}</div>`;
+    const errorState = (text, retry) => `<div class="search-group-state is-error">${text}<button type="button" ${retry}>重新加载</button></div>`;
+    const localState = !localReady
+      ? (localError ? errorState('地方名录暂时无法加载。', 'data-retry-local') : loadingState('正在载入地方名录……'))
+      : (localHits || organNote || localMore ? `${organNote}${localHits}${localMore}` : '<p class="search-group-state">本类没有命中。</p>');
+    const group = (key, title, count, body) => `<section class="search-group" data-search-group="${key}"><div class="search-group-head"><h2>${title}</h2><span>${count}</span></div>${body}</section>`;
+    const localCount = localReady ? locals.total.toLocaleString('zh-CN') : (localError ? '载入失败' : '载入中');
+    const orgCount = orgReady ? orgs.total.toLocaleString('zh-CN') : (dirError ? '载入失败' : '载入中');
+    const shipCount = shipReady ? ships.total.toLocaleString('zh-CN') : (navalSearchError ? '载入失败' : '载入中');
+    const countParts = [];
+    if (wantOrgs) countParts.push(`机构 ${orgCount}`);
+    if (wantLocal) countParts.push(`地方 ${localCount}`);
+    if (wantDocs) countParts.push(`制度与专题 ${docs.length}`);
+    if (wantStandards) countParts.push(`标准条款 ${standards.length}`);
+    if (wantLeaders) countParts.push(`干部资料库 ${leaders.length}`);
+    if (wantShips) countParts.push(`战舰档案 ${shipCount}`);
+    box.innerHTML = `<div class="result-line"><span>${pending ? `已载入 <strong>${total.toLocaleString('zh-CN')}</strong> 条 · ${pending} 类载入中` : `共 <strong>${total.toLocaleString('zh-CN')}</strong> 条结果`}　/　${countParts.join(' · ')}</span><span class="search-note">结果同时包含这些词</span></div>
+${wantLocal ? group('local', '行政区划', localCount, localState) : ''}
+${wantDocs ? group('doc', '制度与专题', docs.length.toLocaleString('zh-CN'), docHits || '<p class="search-group-state">本类没有命中。</p>') : ''}
+${wantOrgs ? group('org', '机构', orgCount, !orgReady ? (dirError ? errorState('机构名录暂时无法加载。', 'data-retry-directory') : loadingState('正在载入机构目录……')) : (orgHits ? orgHits + more : '<p class="search-group-state">本类没有命中。</p>')) : ''}
+${wantStandards ? group('standard', '标准条款', standards.length.toLocaleString('zh-CN'), standardHits || '<p class="search-group-state">本类没有命中。</p>') : ''}
+${wantLeaders ? group('leader', '干部资料库', leaders.length.toLocaleString('zh-CN'), leaderHits || '<p class="search-group-state">本类没有命中。</p>') : ''}
+${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearchError ? errorState('战舰档案暂时无法加载。', 'data-retry-warships') : loadingState('正在载入战舰档案……')) : (shipHits ? shipHits + shipMore : '<p class="search-group-state">本类没有命中。</p>')) : ''}`;
   }
   function renderSearch(){
     const view = $('#view');
     view.innerHTML = searchHtml();
     document.title = '检索 — 天华帝国 · 国家综合门户';
-    // 地方名录与本页同站按需加载：只在结果需要时取，取到后就地补一次结果
-    if ((state.searchType === 'all' || state.searchType === 'local') && !LOCAL) {
-      loadLocalGovernment()
-        .then(() => { if (state.view === 'search') updateSearchResults(); })
-        .catch(() => { /* 地方名录不可用时其余结果照常显示 */ });
-    }
-    if (!DIR) {
-      const box = $('#search-results');
-      if (box) box.innerHTML = '<p class="search-loading">正在载入机构目录……</p>';
-      loadDirectory()
-        .then(() => { if (state.view === 'search') updateSearchResults(); })
-        .catch(err => {
-          if (state.view !== 'search') return;
-          const target = $('#search-results');
-          if (target) target.innerHTML = `<div class="empty"><h3>机构名录暂时无法加载</h3><p>请重试。</p><button type="button" data-retry-directory>重新加载</button></div>`;
-        });
-    } else updateSearchResults();
+    updateSearchResults();
+    ensureSearchData();
   }
 
   /* ---------------- 视图：机构概览 ---------------- */
@@ -1538,29 +1878,119 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     return '#/institutions?level=division';
   }
   function settingsHtml(){
-    const cards = T.map(t => `<button type="button" class="theme-card" data-theme-button="${esc(t.id)}" aria-pressed="${t.id === state.theme}" style="--swatch:${esc(t.brand)}">
-  <i class="theme-card-swatch" aria-hidden="true"></i>
-  <span class="theme-card-main"><strong>${esc(t.name)}</strong><small>${esc(t.label)} · ${esc(t.subtitle)}</small></span>
+    const current = T.find(t => t.id === state.theme) || T[0];
+    const cards = T.map(t => `<button type="button" class="theme-card" data-theme-button="${esc(t.id)}" aria-pressed="${t.id === current.id}" style="--swatch:${esc(t.brand)};--swatch-action:${esc(t.action)};--swatch-accent:${esc(t.accent)}">
+  <span class="theme-card-swatch" aria-hidden="true"><i></i><i></i><i></i></span>
+  <span class="theme-card-main"><strong>${esc(t.name)}</strong><small>${esc(t.label)}</small></span>
   <span class="theme-card-tag">${esc(t.recommend)}</span>
-  <span class="theme-card-check" aria-hidden="true">当前</span>
+  <span class="theme-card-check" aria-hidden="true">✓</span>
 </button>`).join('');
-    return `<div class="wrap" id="main">
-<div class="search-head ov-head">
-  <div class="eyebrow">SETTINGS</div>
-  <h1>站点设置</h1>
-  <p class="lead-text">这里的设置只存放在本机浏览器，不写入国家设定，也不随检索地址分享。</p>
+    return `<div class="wrap settings-page" id="main">
+<header class="settings-head">
+  <div>
+    <div class="settings-kicker"><span>PORTAL SETTINGS</span><span class="settings-local-badge">仅本机</span></div>
+    <h1>站点设置</h1>
+    <p>调整门户配色，并管理收藏、最近浏览和检索记录。偏好仅保存在当前浏览器，不会随页面地址分享。</p>
+  </div>
+  <button type="button" class="settings-reset" data-clear-theme>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    恢复默认配色
+  </button>
+</header>
+<div class="settings-layout">
+  <aside class="settings-side" aria-label="设置分类">
+    <div class="settings-side-label">设置分类</div>
+    <div class="settings-nav" role="tablist" aria-label="设置分类" aria-orientation="vertical">
+      <button type="button" id="settings-tab-appearance" role="tab" data-settings-target="settings-appearance" aria-controls="settings-appearance" aria-selected="true" tabindex="0">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>
+        <span>界面配色</span><span class="settings-nav-arrow" aria-hidden="true">›</span>
+      </button>
+      <button type="button" id="settings-tab-privacy" role="tab" data-settings-target="settings-privacy" aria-controls="settings-privacy" aria-selected="false" tabindex="-1">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>数据与隐私</span><span class="settings-nav-arrow" aria-hidden="true">›</span>
+      </button>
+      <button type="button" id="settings-tab-about" role="tab" data-settings-target="settings-about" aria-controls="settings-about" aria-selected="false" tabindex="-1">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>
+        <span>关于门户</span><span class="settings-nav-arrow" aria-hidden="true">›</span>
+      </button>
+    </div>
+    <div class="settings-storage">
+      <div class="settings-storage-title"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h5"/></svg><strong>${canStore ? '本机存储可用' : '本机存储受限'}</strong></div>
+      <p>${canStore ? '偏好与查阅进度会在下次打开时恢复。' : '当前浏览器禁止本地存储，本次修改可能无法保留。'}</p>
+      <a href="#/favorites">查看收藏与最近浏览 <span aria-hidden="true">→</span></a>
+    </div>
+  </aside>
+  <div class="settings-main">
+    <section class="settings-section" id="settings-appearance" data-settings-section="appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" tabindex="0">
+      <div class="settings-section-head">
+        <div><span class="settings-section-index">01 / APPEARANCE</span><h2>界面配色</h2><p>四套主题共用同一信息结构，仅改变全站颜色与细节；机构名称、职掌与组织关系一律不变。</p></div>
+        <span class="settings-current">当前配色 <strong id="settings-current-theme">${esc(current.name)}</strong></span>
+      </div>
+      <div class="theme-cards" role="group" aria-label="站点配色">${cards}</div>
+      <p class="settings-value"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg>选择后立即生效，并自动保存到当前浏览器。</p>
+    </section>
+    <section class="settings-section" id="settings-privacy" data-settings-section="privacy" role="tabpanel" aria-labelledby="settings-tab-privacy" tabindex="0" hidden>
+      <div class="settings-section-head">
+        <div><span class="settings-section-index">02 / PRIVACY</span><h2>数据与隐私</h2><p>门户没有账号，也不会上传浏览记录。清除本机数据不会删除门户中的正式设定与机构记录。</p></div>
+      </div>
+      <div class="settings-privacy-note">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <div><strong>不上传、不跨设备同步</strong><p>下列数据保存在当前浏览器的 localStorage 中；清除浏览器站点数据后同样会消失。检索地址可能包含关键词与筛选条件，分享地址即会分享这些条件。</p>${canStore ? '' : '<p class="settings-storage-warning">当前浏览器禁止本地存储，本次打开期间的修改可能无法保留。</p>'}</div>
+      </div>
+      <div class="privacy-list">
+        <div class="privacy-row">
+          <div class="privacy-row-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></div>
+          <div class="privacy-row-main"><h3>收藏与最近浏览</h3><p>收藏保存机构稳定 ID；最近浏览最多保存 12 条机构 ID 与查看时间。可在收藏页逐条移除，或在此清空。</p><small>当前收藏 <b>${favorites.length}</b> 条 · 最近浏览 <b>${recent.length}</b> 条</small></div>
+          <div class="privacy-actions"><button type="button" data-clear-favorites ${favorites.length ? '' : 'disabled'}>清空收藏</button><button type="button" data-clear-recent ${recent.length ? '' : 'disabled'}>清空最近浏览</button></div>
+        </div>
+        <div class="privacy-row">
+          <div class="privacy-row-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></div>
+          <div class="privacy-row-main"><h3>检索记录</h3><p>首页搜索框最多保留 6 个最近检索词，仅用于本机联想；不会保存检索结果。</p><small>存储键：<code>tiangong.portal.searchRecent</code></small></div>
+          <div class="privacy-actions"><button type="button" data-clear-search>清空检索记录</button></div>
+        </div>
+        <div class="privacy-row">
+          <div class="privacy-row-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/></svg></div>
+          <div class="privacy-row-main"><h3>界面主题</h3><p>保存当前配色 ID，下次打开时恢复。恢复默认不会更改机构内容或组织关系。</p><small>存储键：<code>tiangong.portal.theme</code></small></div>
+          <div class="privacy-actions"><button type="button" data-clear-theme>恢复默认配色</button></div>
+        </div>
+      </div>
+      <p class="privacy-status" id="privacy-status" role="status" aria-live="polite"></p>
+    </section>
+    <section class="settings-section" id="settings-about" data-settings-section="about" role="tabpanel" aria-labelledby="settings-tab-about" tabindex="0" hidden>
+      <div class="settings-section-head">
+        <div><span class="settings-section-index">03 / ABOUT</span><h2>关于门户</h2><p>国家信息、制度文本与公共服务的统一入口，保持静态只读与可追溯的数据边界。</p></div>
+      </div>
+      <div class="settings-about-grid">
+        <div><span>站点结构</span><strong>A / B / C</strong><small>首页 · 机构名录 · 制度与专题</small></div>
+        <div><span>视觉主题</span><strong>4</strong><small>四套主题，全站一致</small></div>
+        <div><span>数据边界</span><strong>静态只读</strong><small>不引入账户与云端编辑</small></div>
+      </div>
+      <div class="settings-source"><h3>资料来源</h3><p>机构名称、职掌与组织关系依据《天华帝国党政议机构职责名录》《天华帝国党政议机构名录》；区划名称依据《天华帝国行政区划名录（含辖市）》。未收录的公报、统计发布、负责人及联系资料不设栏目。</p></div>
+      <div class="settings-links"><a href="#/institutions">进入机构名录 <span aria-hidden="true">→</span></a><a href="#/search">使用统一检索 <span aria-hidden="true">→</span></a></div>
+    </section>
+  </div>
 </div>
-<section class="settings-section">
-  <h2>界面配色</h2>
-  <p class="settings-note">五套配色只改变站点外观，机构的名称、职掌与组织关系一律不变。</p>
-  <div class="theme-cards" role="group" aria-label="站点配色">${cards}</div>
-  <p class="settings-value">当前配色：<strong id="settings-current-theme">${esc((T.find(x => x.id === state.theme) || T[0]).name)}</strong></p>
-</section>
-<section class="settings-section">
-  <h2>关于资料来源</h2>
-  <p class="settings-note">机构名称、职掌与组织关系依据《天华帝国党政议机构职责名录》《天华帝国党政议机构名录》；区划名称依据《天华帝国行政区划名录（含辖市）》。未收录的公报、统计发布、负责人及联系资料不设栏目。</p>
-</section>
 </div>`;
+  }
+  function selectSettingsTab(tab, moveFocus = false){
+    if (!tab) return;
+    const panel = document.getElementById(tab.dataset.settingsTarget);
+    if (!panel) return;
+    $$('[data-settings-target]').forEach(button => {
+      const selected = button === tab;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+    });
+    $$('[data-settings-section]').forEach(section => { section.hidden = section !== panel; });
+    if (moveFocus) tab.focus();
+  }
+  function updateSettingsPrivacyCounts(){
+    const counts = $$('#settings-privacy .privacy-row:first-child small b');
+    if (counts[0]) counts[0].textContent = String(favorites.length);
+    if (counts[1]) counts[1].textContent = String(recent.length);
+    const actions = $$('#settings-privacy .privacy-row:first-child .privacy-actions button');
+    if (actions[0]) actions[0].disabled = !favorites.length;
+    if (actions[1]) actions[1].disabled = !recent.length;
   }
   function overviewHtml(){
     const o = OV;
@@ -1693,6 +2123,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     document.title = '机构名录 — 天华帝国 · 国家综合门户';
   }
   function render(){
+    readingProgressCleanup();
     const view = $('#view');
     const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-a', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', 'navy-command':'layout-c', warships:'layout-c' };
     document.body.className = layouts[state.view];
@@ -1725,17 +2156,18 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       const doc = state.doc === 'governance' ? DOCS.governance : DOCS.topics.find(t => t.slug === state.doc);
       view.innerHTML = readingHtml(doc); document.title = `${doc.title} — 天华帝国 · 国家综合门户`;
       const toc = $('.reading-toc-list');
-      if (toc instanceof HTMLDetailsElement) toc.open = doc.chapters.length <= 1 || !matchMedia('(max-width:720px)').matches;
+      if (toc instanceof HTMLDetailsElement) toc.open = !matchMedia('(max-width:720px)').matches;
+      setupReadingProgress(doc);
     } else if (state.view === 'leader') {
       const personHtml = state.person ? window.leaderPersonHtml(state.person) : '';
       if (personHtml) {
         view.innerHTML = personHtml;
-        document.title = `${window.leaderPersonTitle(state.person)} — 国家领导层 — 天华帝国 · 国家综合门户`;
+        document.title = `${window.leaderPersonTitle(state.person)} — 干部资料库 — 天华帝国 · 国家综合门户`;
       } else {
         // 地址里的姓名段已失效时退回总览，不让空页面留在历史里
         state.person = '';
         view.innerHTML = window.leaderHtml();
-        document.title = '国家领导层 — 天华帝国 · 国家综合门户';
+        document.title = '干部资料库 — 天华帝国 · 国家综合门户';
       }
     } else if (state.view === 'standards') {
       view.innerHTML = window.standardsHtml();
@@ -1873,6 +2305,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (state.parent) p.set('parent', state.parent);
     if (state.page > 1) p.set('page', String(state.page));
     if (state.size !== 25) p.set('size', String(state.size));
+    if (state.compare.length) p.set('compare', state.compare.join(','));
     return '#/institutions' + (p.size ? '?' + p.toString() : '');
   }
   function recordOrigin(orgId){
@@ -1933,9 +2366,17 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     updateDirectory(false, true);
   }
   document.addEventListener('click', e => {
-    const confirmed = e.target.closest('[data-org],[data-branch],[data-sector],[data-level],[data-page],[data-tree-parent],[data-clear-org],[data-search-type]');
+    const confirmed = e.target.closest('[data-org],[data-compare],[data-compare-remove],[data-compare-clear],[data-branch],[data-sector],[data-level],[data-page],[data-tree-parent],[data-clear-org],[data-search-type]');
     const link = e.target.closest('a[href^="#/"]');
     if (confirmed || link) scrollMemo.set(location.hash, positionOf());
+    const skip = e.target.closest('[data-skip-content]');
+    if (skip) {
+      e.preventDefault();
+      const main = $('#view');
+      main?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
+      main?.focus({ preventScroll:true });
+      return;
+    }
     const themeBtn = e.target.closest('[data-theme-button]');
     if (themeBtn) { applyTheme(themeBtn.dataset.themeButton); return; }
     const anchorBtn = e.target.closest('[data-anchor]');
@@ -1950,16 +2391,49 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
       heading?.focus({ preventScroll:true });
       return;
     }
+    const tocReturn = e.target.closest('[data-reading-toc]');
+    if (tocReturn) {
+      e.preventDefault();
+      const toc = $('#reading-toc');
+      const heading = toc?.querySelector('h2, summary');
+      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+      toc?.scrollIntoView({ behavior, block:'start' });
+      if (toc) {
+        if (heading instanceof HTMLDetailsElement || heading?.tagName === 'SUMMARY') {
+          const details = heading.tagName === 'SUMMARY' ? heading.parentElement : heading;
+          if (details instanceof HTMLDetailsElement) details.open = true;
+        }
+        toc.setAttribute('tabindex','-1');
+        requestAnimationFrame(() => toc.focus({ preventScroll:true }));
+      }
+      return;
+    }
     const retry = e.target.closest('[data-retry-directory]');
-    if (retry) { dirPromise = null; render(); return; }
+    if (retry) {
+      dirPromise = null; dirError = '';
+      if (state.view === 'search') { updateSearchResults(); ensureSearchData(); } else render();
+      return;
+    }
     const retryOv = e.target.closest('[data-retry-overview]');
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
     const retryLocal = e.target.closest('[data-retry-local]');
-    if (retryLocal) { localPromise = null; LOCAL = null; render(); return; }
+    if (retryLocal) {
+      localPromise = null; LOCAL = null; localError = '';
+      if (state.view === 'search') { updateSearchResults(); ensureSearchData(); } else render();
+      return;
+    }
     const retryWarships = e.target.closest('[data-retry-warships]');
-    if (retryWarships) { render(); return; }
+    if (retryWarships) {
+      navalSearchError = '';
+      if (state.view === 'search') { updateSearchResults(); ensureSearchData(); } else render();
+      return;
+    }
     const btn = e.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.settingsTarget) {
+      selectSettingsTab(btn);
+      return;
+    }
     if (btn.hasAttribute('data-tip-toggle')) {
       const tipsBar = btn.closest('[data-tips]');
       if (!tipsBar) return;
@@ -1986,8 +2460,40 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     }
     if (btn.dataset.fav) { toggleFavorite(btn.dataset.fav); return; }
     if (btn.dataset.unfav) { toggleFavorite(btn.dataset.unfav); return; }
-    if (btn.hasAttribute('data-clear-recent')) { clearRecent(); return; }
-    if (btn.dataset.searchType) { state.searchType = btn.dataset.searchType; syncUrl(true); updateSearchResults(); return; }
+    if (btn.dataset.compare) { toggleCompare(btn.dataset.compare); return; }
+    if (btn.hasAttribute('data-compare-remove')) { removeCompared(btn.dataset.compareRemove); return; }
+    if (btn.hasAttribute('data-compare-clear')) {
+      state.compare = [];
+      state.compareNotice = '';
+      updateComparison();
+      syncUrl(true);
+      document.querySelector('#org-list [data-compare]')?.focus({ preventScroll:true });
+      return;
+    }
+    if (btn.hasAttribute('data-clear-recent')) {
+      clearRecent();
+      updateSettingsPrivacyCounts();
+      const status = $('#privacy-status'); if (status) status.textContent = '最近浏览已清空。';
+      return;
+    }
+    if (btn.hasAttribute('data-clear-favorites')) {
+      clearFavorites();
+      updateSettingsPrivacyCounts();
+      const status = $('#privacy-status'); if (status) status.textContent = '收藏已清空。';
+      return;
+    }
+    if (btn.hasAttribute('data-clear-search')) {
+      removeStored('tiangong.portal.searchRecent');
+      const status = $('#privacy-status'); if (status) status.textContent = '检索记录已清空。';
+      return;
+    }
+    if (btn.hasAttribute('data-clear-theme')) {
+      removeStored('tiangong.portal.theme');
+      applyTheme(T[0].id, false);
+      const status = $('#privacy-status'); if (status) status.textContent = '已恢复默认配色，并清除已保存的主题偏好。';
+      return;
+    }
+    if (btn.dataset.searchType) { state.searchType = btn.dataset.searchType; syncUrl(true); updateSearchResults(); ensureSearchData(); return; }
     if (btn.hasAttribute('data-reset-search')) {
       state.q = '';
       $$('.query-input').forEach(i => i.value = '');
@@ -2021,6 +2527,20 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (btn.dataset.page && !btn.disabled) { state.page = Number(btn.dataset.page); updateDirectory(true, true); $('#directory')?.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
     if (btn.hasAttribute('data-reset')) { scopeFocus = 0; reset(); return; }
   });
+  document.addEventListener('keydown', e => {
+    const tab = e.target.closest('[data-settings-target][role="tab"]');
+    if (!tab) return;
+    const tabs = $$('[data-settings-target][role="tab"]');
+    const index = tabs.indexOf(tab);
+    let next = index;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    selectSettingsTab(tabs[next], true);
+  });
   document.addEventListener('submit', e => {
     const form = e.target.closest('[data-search-form]'); if (!form) return;
     e.preventDefault();
@@ -2034,7 +2554,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     }
     if (hint) hint.hidden = true;
     if (kind === 'home') { location.hash = '#/search?q=' + encodeURIComponent(value); return; }
-    if (kind === 'global') { state.q = value; syncUrl(true); updateSearchResults(); return; }
+    if (kind === 'global') { state.q = value; syncUrl(true); updateSearchResults(); ensureSearchData(); return; }
     state.q = value; state.page = 1; updateDirectory(false, true);
   });
   document.addEventListener('input', e => {
@@ -2048,7 +2568,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     if (!e.target.matches('.query-input')) return;
     const hint = e.target.closest('.searchbox')?.parentElement?.querySelector('[data-form-hint]');
     if (hint) hint.hidden = true;
-    if (state.view === 'search') { state.q = e.target.value; syncUrl(false); updateSearchResults(); return; }
+    if (state.view === 'search') { state.q = e.target.value; syncUrl(false); updateSearchResults(); ensureSearchData(); return; }
     if (state.view !== 'directory') return;
     state.q = e.target.value; state.page = 1; updateDirectory(false);
   });
@@ -2167,7 +2687,7 @@ ${orgHits ? `<div class="search-group"><div class="search-group-head">机构</di
     ['机构概览', '#/overview', '数量、分支与部门分布'],
     ['国家制度', '#/governance', '制度总览与条文'],
     ['国家标准', '#/standards', '标准目录与合规要求'],
-    ['国家领导层', '#/leader', '领袖与各机关首长'],
+    ['干部资料库', '#/leader', '干部履历与各机关首长'],
     ['专题公开', '#/topics', '专题文章与关联机构'],
     ['地方政府', '#/local-government', '各州区划与地方机构'],
     ['收藏与最近', '#/favorites', '收藏的机构与最近浏览'],

@@ -1,8 +1,10 @@
 .layout-c .naval-page { padding:26px 0 54px; }
+.naval-command-page { width:100%; max-width:none; padding-left:24px; padding-right:24px; }
+.layout-c .naval-command-page { padding-left:24px; padding-right:24px; }
 .naval-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:18px; color:var(--muted); font-size:10px; letter-spacing:.4px; }
 .naval-breadcrumb a { color:var(--action); }
 .naval-breadcrumb a:hover { text-decoration:underline; }
-.naval-hero { position:relative; display:grid; grid-template-columns:minmax(0,1.45fr) minmax(240px,.55fr); gap:30px; align-items:center; min-height:286px; padding:38px 42px; overflow:hidden; border:1px solid var(--line); background:var(--hero); }
+.naval-hero { position:relative; min-height:286px; padding:38px 42px; overflow:hidden; border:1px solid var(--line); background:var(--hero); }
 .naval-hero:after { content:""; position:absolute; inset:14px; border:1px solid var(--line); pointer-events:none; opacity:.55; }
 .naval-hero-copy { position:relative; z-index:1; }
 .naval-hero .eyebrow { color:var(--hero-muted); }
@@ -13,11 +15,6 @@
 .naval-stats > div + div { padding-left:18px; border-left:1px solid var(--line); }
 .naval-stats strong { display:block; color:var(--hero-ink); font:30px/1 Georgia,"Times New Roman",serif; letter-spacing:.5px; }
 .naval-stats span { display:block; margin-top:7px; color:var(--hero-muted); font-size:10px; letter-spacing:1px; }
-.naval-hero-art { position:relative; z-index:1; display:grid; place-items:center; align-self:stretch; min-height:180px; color:var(--brand); }
-.naval-hero-art:before { content:""; position:absolute; width:220px; height:220px; border:1px solid var(--arch-stroke); border-radius:50%; opacity:.65; }
-.naval-hero-art:after { content:""; position:absolute; width:168px; height:168px; border:1px dashed var(--arch-stroke); border-radius:50%; opacity:.55; }
-.naval-ship-mark { position:relative; z-index:1; width:min(100%,270px); height:auto; fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
-.naval-hero-art > span { position:absolute; z-index:1; bottom:4px; color:var(--hero-muted); font-size:10px; letter-spacing:2px; white-space:nowrap; }
 .naval-command-brief { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(300px,.75fr); margin-top:22px; border:1px solid var(--line); background:var(--surface); }
 .naval-command-duty { padding:27px 31px; border-right:1px solid var(--line); }
 .naval-command-duty .eyebrow { font-size:8px; }
@@ -74,6 +71,8 @@
 .naval-ship-main { min-width:0; }
 .naval-ship-main strong { display:block; font-size:14px; font-weight:600; line-height:1.55; overflow-wrap:anywhere; }
 .naval-ship-main small { display:block; margin-top:4px; color:var(--muted); font-size:9px; line-height:1.6; overflow-wrap:anywhere; }
+.naval-ship-state { display:block; margin-top:5px; color:var(--muted); font-size:8px; }
+.naval-ship-meta { display:flex; flex-wrap:wrap; gap:3px 10px; margin-top:6px; color:var(--action); font-size:8px; line-height:1.6; }
 .naval-ship-hull { max-width:130px; color:var(--muted); font:10px/1.5 Georgia,serif; text-align:right; overflow-wrap:anywhere; }
 .naval-ship-row > .icon { width:16px; height:16px; color:var(--action); }
 .naval-empty { padding:46px 18px; text-align:center; color:var(--muted); }
@@ -86,8 +85,6 @@
 .naval-page-ellipsis { padding:0 3px; color:var(--muted); }
 .naval-detail { position:sticky; top:22px; min-width:0; max-height:calc(100vh - 44px); padding:24px 24px 30px; overflow:auto; border-left:1px solid var(--line); background:var(--paper); scrollbar-width:thin; }
 .naval-detail-empty { padding:28px 2px; }
-.naval-detail-emblem { display:grid; place-items:center; width:100%; height:150px; margin-bottom:25px; border:1px solid var(--line); background:var(--surface); color:var(--brand); }
-.naval-detail-emblem .naval-ship-mark { width:190px; }
 .naval-detail-empty .eyebrow { font-size:8px; }
 .naval-detail-empty h2 { margin:12px 0; color:var(--brand); font-size:26px; }
 .naval-detail-empty p { color:var(--muted); font-size:11px; line-height:1.9; }
@@ -97,6 +94,15 @@
 .naval-integrity dt { color:var(--muted); }
 .naval-integrity dd { margin:0; color:var(--ink); overflow-wrap:anywhere; }
 .naval-detail-head { padding-bottom:20px; border-bottom:1px solid var(--line); }
+.naval-detail-return { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px 14px; margin:-4px 0 18px; color:var(--muted); font-size:9px; }
+.naval-detail-return strong { color:var(--action); font-weight:500; }
+.naval-list-return { min-height:36px; padding:5px 11px; border:1px solid var(--line); background:var(--surface); color:var(--action); font-size:10px; }
+.naval-list-return:hover { border-color:var(--action); }
+.naval-pending { margin-top:16px; border:1px solid var(--line); background:var(--surface); }
+.naval-pending > summary { min-height:42px; padding:11px 13px; color:var(--action); font-size:10px; cursor:pointer; }
+.naval-pending > summary span { margin-left:5px; color:var(--muted); }
+.naval-pending .naval-table-wrap { border:0; border-top:1px solid var(--line); }
+.naval-pending > p { margin:0; padding:10px 13px; border-top:1px solid var(--line); color:var(--muted); font-size:9px; line-height:1.7; }
 .naval-detail-head > .eyebrow { font-size:8px; letter-spacing:1px; overflow-wrap:anywhere; }
 .naval-detail-title { display:flex; align-items:start; justify-content:space-between; gap:12px; margin:13px 0 11px; }
 .naval-detail-title h2 { margin:0; color:var(--brand); font-size:27px; line-height:1.4; overflow-wrap:anywhere; }
@@ -136,19 +142,10 @@
 .naval-source { margin:18px 0 0; color:var(--muted); font-size:9px; line-height:1.9; overflow-wrap:anywhere; }
 .naval-source code { color:var(--action); font-size:9px; }
 
-@media(max-width:1200px) {
+@media(max-width:1199px) {
   .naval-hero { padding:34px; }
-  .naval-workspace { grid-template-columns:190px minmax(0,1fr) 340px; }
-  .naval-results { padding:22px 20px 26px; }
-  .naval-detail { padding:22px 20px 28px; }
-  .naval-ship-row { grid-template-columns:58px minmax(0,1fr) auto 16px; gap:9px; }
-}
-
-@media(max-width:1000px) {
-  .naval-hero { grid-template-columns:minmax(0,1fr) 220px; }
-  .naval-command-brief { grid-template-columns:1fr; }
-  .naval-command-duty { border-right:0; border-bottom:1px solid var(--line); }
   .naval-workspace { grid-template-columns:190px minmax(0,1fr); }
+  .naval-results { padding:22px 20px 26px; }
   .naval-detail { position:static; grid-column:1 / -1; max-height:none; padding:28px; border-top:1px solid var(--line); border-left:0; }
   .naval-detail-empty { max-width:620px; margin:auto; }
   .naval-detail-head > .eyebrow { max-width:none; }
@@ -157,8 +154,10 @@
 
 @media(max-width:720px) {
   .layout-c .naval-page { padding-top:18px; padding-bottom:36px; }
+  .layout-c .naval-command-page,
+  .naval-command-page { padding-left:16px; padding-right:16px; }
   .naval-breadcrumb { margin-bottom:13px; font-size:9px; }
-  .naval-hero { grid-template-columns:1fr; gap:10px; min-height:0; padding:27px 23px; }
+  .naval-hero { min-height:0; padding:27px 23px; }
   .naval-hero:after { inset:9px; }
   .naval-hero h1 { margin-top:12px; font-size:34px; letter-spacing:3px; }
   .naval-hero-copy > p { font-size:11px; }
@@ -167,8 +166,8 @@
   .naval-stats > div + div { padding-left:10px; }
   .naval-stats strong { font-size:23px; }
   .naval-stats span { font-size:8px; letter-spacing:.3px; }
-  .naval-hero-art { display:none; }
-  .naval-command-duty { padding:22px 19px; }
+  .naval-command-brief { grid-template-columns:1fr; }
+  .naval-command-duty { padding:22px 19px; border-right:0; border-bottom:1px solid var(--line); }
   .naval-command-duty h2 { font-size:21px; }
   .naval-command-duty p { font-size:11px; }
   .naval-command-facts > div { padding:14px 15px; }
@@ -197,6 +196,8 @@
   .naval-pagination { gap:4px; }
   .naval-page { min-width:34px; min-height:40px; padding:4px 6px; }
   .naval-detail { width:100%; padding:23px 17px 28px; }
+  .naval-detail-return { margin-bottom:15px; }
+  .naval-list-return { min-height:40px; }
   .naval-detail-title h2 { font-size:24px; }
   .naval-facts > div { grid-template-columns:76px minmax(0,1fr); }
   .naval-timeline li { grid-template-columns:76px minmax(0,1fr); }
@@ -204,6 +205,5 @@
 }
 
 /* ---------- 主题层适配 ---------- */
-/* 第四、第五主题层会整站隐藏 .eyebrow；档案页的小标签是信息层级的一部分，按页恢复 */
-html[data-theme="04-modern"] .naval-page .eyebrow,
+/* 第五主题层会整站隐藏 .eyebrow；档案页的小标签是信息层级的一部分，按页恢复 */
 html[data-theme="05-graphite"] .naval-page .eyebrow { display:flex; }

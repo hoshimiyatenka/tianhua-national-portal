@@ -1,104 +1,77 @@
 /* 天华帝国 · 国家标准栏目
    页面内容与交互由本文件提供，app.js 只负责路由与容器。
-   结构：刊头（标准封面）→ 四分册目录条 → 分册内八节切换 → 十二种样张墙。
+   结构：公开库卡片页头 → 横向分册导航 → 左侧目录与连续条文 → 十二种样张墙。
    地址：#/standards 默认第一册第一节；#/standards/clause-N 直达某节；#/standards/measure|calendar|symbol 直达某册。 */
 (function () {
   'use strict';
 
-  var HTML = `<!-- ============ 刊头 ============ -->
-  <section class="std-cover">
+  var HTML = `<!-- ============ 公开库页头 ============ -->
+  <section class="std-cover publication-cover">
     <div class="wrap">
-      <div>
-        <div class="eyebrow">国家标准 · 第一分册</div>
-        <h1>文书格式标准</h1>
-        <p class="lede">本标准规定帝国各级机关公文的用纸、版面、字体、字号、层次序数、色彩与用印。凡以机关名义行文者，一体遵行；此前各家自行排布者，自施行日起改依本标。</p>
-        <dl class="std-meta">
-          <div><dt>标准编号</dt><dd><em>TH/GB 001</em>—2026</dd></div>
-          <div><dt>发布机关</dt><dd>国务院办公厅</dd></div>
-          <div><dt>会同</dt><dd>党中央机要处</dd></div>
-          <div><dt>施行</dt><dd><em>2026</em> 年 <em>12</em> 月 <em>1</em> 日</dd></div>
-          <div><dt>状态</dt><dd>现行</dd></div>
+      <div class="publication-card std-cover-card" data-standard-cover>
+        <div class="publication-topline">
+          <span class="publication-badge" data-cover-badge>现行国家标准</span>
+          <span class="publication-code" data-cover-code>TH/GB 001—2026</span>
+        </div>
+        <h1>天华帝国国家标准公开库</h1>
+        <dl class="std-meta publication-meta">
+          <div><dt>标准编号</dt><dd data-cover-number>TH/GB 001</dd></div>
+          <div><dt>状态</dt><dd data-cover-status>现行有效</dd></div>
+          <div><dt>施行日期</dt><dd data-cover-date>天元元年 1 月 1 日</dd></div>
+          <div><dt>归口机关</dt><dd data-cover-agency>国务院办公厅</dd></div>
+          <div><dt>会同发布</dt><dd data-cover-partner>党中央机要处</dd></div>
         </dl>
       </div>
-
-      <figure class="std-sheet">
-        <svg viewBox="0 0 240 300" role="img" aria-label="公文版式示意：版头、主体、版记三段">
-          <rect x="12" y="10" width="216" height="280" fill="none" stroke="#9FAEC2" stroke-width="1"/>
-          <!-- 版头 -->
-          <rect x="34" y="26" width="172" height="30" fill="none" stroke="#9FAEC2"/>
-          <line x1="34" y1="56" x2="206" y2="56" stroke="#E60000" stroke-width="2"/>
-          <text x="120" y="45" text-anchor="middle" font-size="10" fill="#8A6F3E" font-family="Georgia,serif" letter-spacing="2">版头</text>
-          <!-- 主体 -->
-          <text x="34" y="82" font-size="7.5" fill="#4B566A" font-family="sans-serif" letter-spacing="1">主体</text>
-          <line x1="34" y1="92" x2="206" y2="92" stroke="#C6CFDB"/>
-          <line x1="34" y1="104" x2="206" y2="104" stroke="#C6CFDB"/>
-          <line x1="34" y1="116" x2="186" y2="116" stroke="#C6CFDB"/>
-          <line x1="34" y1="128" x2="206" y2="128" stroke="#C6CFDB"/>
-          <line x1="34" y1="140" x2="172" y2="140" stroke="#C6CFDB"/>
-          <line x1="34" y1="152" x2="206" y2="152" stroke="#C6CFDB"/>
-          <line x1="34" y1="164" x2="196" y2="164" stroke="#C6CFDB"/>
-          <line x1="34" y1="186" x2="150" y2="186" stroke="#C6CFDB"/>
-          <!-- 版记 -->
-          <text x="34" y="216" font-size="7.5" fill="#4B566A" font-family="sans-serif" letter-spacing="1">版记</text>
-          <line x1="34" y1="224" x2="206" y2="224" stroke="#B9CDCA"/>
-          <line x1="34" y1="236" x2="206" y2="236" stroke="#B9CDCA"/>
-          <line x1="34" y1="248" x2="160" y2="248" stroke="#B9CDCA"/>
-          <line x1="34" y1="266" x2="206" y2="266" stroke="#C6CFDB"/>
-          <text x="120" y="283" text-anchor="middle" font-size="6.5" fill="#6B7688" font-family="sans-serif">A4 · 210 × 297 mm</text>
-        </svg>
-        <figcaption>版头 · 主体 · 版记　三段式</figcaption>
-      </figure>
     </div>
   </section>
 
   <!-- ============ 分册导航 ============ -->
-  <nav class="std-plates" aria-label="标准分册">
+  <nav class="std-plates publication-tabs" aria-label="标准分册">
     <div class="wrap">
       <a class="std-plate" href="#/standards/clause-1" data-book="doc" aria-current="step">
-        <span class="n">TH/GB 001</span>
-        <span class="t">文书格式</span>
-        <span class="d">用纸、版面、字体、字号、层次、用印</span>
+        <span class="n">TH/GB 001</span><span class="t">文书格式</span>
       </a>
       <a class="std-plate is-pending" href="#/standards/measure" data-book="measure">
-        <span class="n">TH/GB 002</span>
-        <span class="t">计量</span>
-        <span class="d">长度、容量、重量、时间的基本单位</span>
+        <span class="n">TH/GB 002</span><span class="t">计量</span>
       </a>
       <a class="std-plate is-pending" href="#/standards/calendar" data-book="calendar">
-        <span class="n">TH/GB 003</span>
-        <span class="t">历法</span>
-        <span class="d">纪年、月序、节气与休沐日的排定</span>
+        <span class="n">TH/GB 003</span><span class="t">历法</span>
       </a>
       <a class="std-plate is-pending" href="#/standards/symbol" data-book="symbol">
-        <span class="n">TH/GB 004</span>
-        <span class="t">符号</span>
-        <span class="d">机关代号、公文代字与编号规则</span>
+        <span class="n">TH/GB 004</span><span class="t">符号</span>
       </a>
     </div>
   </nav>
 
   <!-- ============ 正文 ============ -->
-  <div class="wrap std-shell is-on">
+  <div class="wrap std-shell is-on" id="main">
 
     <aside class="std-toc">
-      <div class="eyebrow">本册目录</div>
+      <h2>标准目录</h2>
       <ol>
-        <li><a href="#/standards/clause-1"><span>壹</span>适用范围</a></li>
-        <li><a href="#/standards/clause-2"><span>贰</span>用纸与版面</a></li>
-        <li><a href="#/standards/clause-3"><span>叁</span>字体与字号</a></li>
-        <li><a href="#/standards/clause-4"><span>肆</span>层次序数</a></li>
-        <li><a href="#/standards/clause-5"><span>伍</span>色彩</a></li>
-        <li><a href="#/standards/clause-6"><span>陆</span>文书种类</a></li>
-        <li><a href="#/standards/clause-7"><span>柒</span>用印与落款</a></li>
-        <li><a href="#/standards/clause-8"><span>附</span>施行与修订</a></li>
+        <li><a href="#/standards/clause-1"><span>1.</span>适用范围</a></li>
+        <li><a href="#/standards/clause-2"><span>2.</span>用纸与版面</a></li>
+        <li><a href="#/standards/clause-3"><span>3.</span>字体与字号</a></li>
+        <li><a href="#/standards/clause-4"><span>4.</span>层次序数</a></li>
+        <li><a href="#/standards/clause-5"><span>5.</span>色彩</a></li>
+        <li><a href="#/standards/clause-6"><span>6.</span>文书种类</a></li>
+        <li><a href="#/standards/clause-7"><span>7.</span>用印与落款</a></li>
+        <li><a href="#/standards/clause-8"><span>8.</span>施行与修订</a></li>
       </ol>
       <p class="toc-note">条文以国务院办公厅公布的正式文本为准；本页用于查阅与比对，不作行文依据。</p>
     </aside>
 
     <article class="std-article">
+      <header class="std-article-head">
+        <div>
+          <div class="eyebrow">TH/GB 001—2026</div>
+          <h2>《文书格式》</h2>
+        </div>
+        <span class="publication-badge">现行有效</span>
+      </header>
 
-      <section class="std-clause" id="clause-1">
-        <header><span class="cn">壹</span><h2>适用范围</h2></header>
+      <section class="std-clause is-on" id="clause-1">
+        <header><span class="cn">1.</span><h2>适用范围</h2></header>
         <div>
           <p>本标准规定帝国各级机关公文的用纸、版面、字体、字号、层次序数、色彩与用印。凡以机关名义行文者，一体遵行。</p>
           <p>适用于党中央、国务院、最高人民议会及其所属机关，地方各级政府及其工作部门，以及经授权行文的公营机构。</p>
@@ -107,7 +80,7 @@
       </section>
 
       <section class="std-clause" id="clause-2">
-        <header><span class="cn">贰</span><h2>用纸与版面</h2></header>
+        <header><span class="cn">2.</span><h2>用纸与版面</h2></header>
         <div>
           <p>公文用纸一律为 A4，<span class="k">210 × 297</span> 毫米，纵向单面或双面印刷。页边距上 <span class="k">37</span>、下 <span class="k">35</span>、左 <span class="k">28</span>、右 <span class="k">26</span> 毫米。</p>
           <p>正文每面 <span class="k">22</span> 行，行距固定 <span class="k">28</span> 磅。官署横线纸同为 22 行，横线间距 <span class="k">9</span> 毫米，供手书或逐行录入。</p>
@@ -116,7 +89,7 @@
       </section>
 
       <section class="std-clause" id="clause-3">
-        <header><span class="cn">叁</span><h2>字体与字号</h2></header>
+        <header><span class="cn">3.</span><h2>字体与字号</h2></header>
         <div>
           <p>公文各部位字体、字号按下表执行。字号以磅计，印刷与屏幕排版同此标准。</p>
 
@@ -178,7 +151,7 @@
       </section>
 
       <section class="std-clause" id="clause-4">
-        <header><span class="cn">肆</span><h2>层次序数</h2></header>
+        <header><span class="cn">4.</span><h2>层次序数</h2></header>
         <div>
           <p>条文分层以四级为限，依次用汉字加顿号、括号汉字、阿拉伯数字加脚点、括号阿拉伯数字标示。不得跳级，亦不得自创符号。</p>
           <div class="levels">
@@ -192,7 +165,7 @@
       </section>
 
       <section class="std-clause" id="clause-5">
-        <header><span class="cn">伍</span><h2>色彩</h2></header>
+        <header><span class="cn">5.</span><h2>色彩</h2></header>
         <div>
           <p>公文只设三色：题头用中国红，横线用浅灰青，正文用墨色。三色之外不添装饰色。</p>
           <div class="colors">
@@ -214,7 +187,7 @@
       </section>
 
       <section class="std-clause" id="clause-6">
-        <header><span class="cn">陆</span><h2>文书种类</h2></header>
+        <header><span class="cn">6.</span><h2>文书种类</h2></header>
         <div>
           <p>常用文书定为十二种，各有定格。行文时按事由择一使用，不得混用版头。下列为十二种定格的样张，可点开原尺寸查看。</p>
           <div class="gal" id="gal">
@@ -278,12 +251,11 @@
               <img id="gal-img" src="assets/preview/01.png" alt="官署横线纸样张" width="1072" height="1516">
             </figure>
           </div>
-          </div>
         </div>
       </section>
 
       <section class="std-clause" id="clause-7">
-        <header><span class="cn">柒</span><h2>用印与落款</h2></header>
+        <header><span class="cn">7.</span><h2>用印与落款</h2></header>
         <div>
           <p>署名用机关全称，不得简写；日期用阿拉伯数字，年份不省。落款下方留出用印空间，印章压年盖月，骑缝处不得用印。</p>
           <p>上行文须列签发人姓名，与发文字号同处版头右侧。联合行文时，各机关署名依次排列，印章与署名一一对应。</p>
@@ -295,7 +267,7 @@
             <div class="sp-wno">天政发〔2026〕18 号</div>
             <div class="sp-title">关于加强公文格式管理的通知</div>
             <p class="sp-body">各州政府，国务院各部委：</p>
-            <p class="sp-body">为统一各级机关公文格式，自本年十二月一日起，一律改用新式版头。</p>
+            <p class="sp-body">为统一各级机关公文格式，自天元元年一月一日起，一律改用新式版头。</p>
             <div class="sp-h">一、适用范围</div>
             <p class="sp-body">凡以机关名义行文者，均依本标准执行。</p>
             <div class="sp-h">二、施行安排</div>
@@ -309,9 +281,9 @@
       </section>
 
       <section class="std-clause" id="clause-8">
-        <header><span class="cn">附</span><h2>施行与修订</h2></header>
+        <header><span class="cn">8.</span><h2>施行与修订</h2></header>
         <div>
-          <p>本标准自 2026 年 12 月 1 日起施行。《天华帝国 A4 文书样式库》第四版同时废止，此前据此印制的空白模板可续用至 2027 年 6 月 30 日。</p>
+          <p>本标准自天元元年 1 月 1 日起施行。《天华帝国 A4 文书样式库》第四版同时废止，此前据此印制的空白模板可续用至 2027 年 6 月 30 日。</p>
           <p>本标准由国务院办公厅会同党中央机要处负责解释，每三年复审一次。复审认为无需修订的，公布继续有效；需要修订的，另行公布修订文本。</p>
         </div>
       </section>
@@ -389,6 +361,13 @@
     var clauses = Array.prototype.slice.call(root.querySelectorAll('.std-clause'));
     var curBook = 'doc';
     var curClause = 0;
+    var cover = {
+      doc: ['现行国家标准','TH/GB 001—2026','TH/GB 001','现行有效','天元元年 1 月 1 日','国务院办公厅','党中央机要处'],
+      measure: ['编制中','TH/GB 002','TH/GB 002','编制中','尚未公布','待公布','待公布'],
+      calendar: ['编制中','TH/GB 003','TH/GB 003','编制中','尚未公布','待公布','待公布'],
+      symbol: ['拟议','TH/GB 004','TH/GB 004','拟议','尚未公布','待公布','待公布']
+    };
+    var coverFields = ['badge','code','number','status','date','agency','partner'];
 
     function writeHash(h) {
       // 用 replaceState 只改地址栏：栏目内部的切换不必重建整页，也不占后退键
@@ -403,6 +382,10 @@
         if (p.dataset.book === id) p.setAttribute('aria-current', 'step');
         else p.removeAttribute('aria-current');
       });
+      coverFields.forEach(function (field, i) {
+        var el = root.querySelector('[data-cover-' + field + ']');
+        if (el) el.textContent = cover[id][i];
+      });
       if (!silent) writeHash(id === 'doc' ? '#/standards/clause-' + (curClause + 1) : '#/standards/' + id);
     }
 
@@ -411,26 +394,21 @@
       curClause = i;
       clauses.forEach(function (c, j) { c.classList.toggle('is-on', j === i); });
       tabs.forEach(function (t, j) {
-        if (j === i) t.setAttribute('aria-selected', 'true');
-        else t.removeAttribute('aria-selected');
+        if (j === i) t.setAttribute('aria-current', 'location');
+        else t.removeAttribute('aria-current');
       });
       if (window.__stdWallSync) setTimeout(window.__stdWallSync, 30);
-      if (!silent) writeHash('#/standards/clause-' + (i + 1));
+      if (!silent) {
+        writeHash('#/standards/clause-' + (i + 1));
+        clauses[i].scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
+      }
     }
 
     tabs.forEach(function (t, i) {
-      t.setAttribute('role', 'tab');
       t.addEventListener('click', function (e) {
         e.preventDefault();
         if (curBook !== 'doc') setBook('doc', true);
         showClause(i, false);
-        // 内容换掉后正文可能还在屏外（从刊头直接点目录），需要跟过去
-        var bar = root.querySelector('.std-plates') || shell;
-        var r = bar.getBoundingClientRect();
-        if (r.top < -20 || r.top > 140) {
-          var top = r.top + window.pageYOffset - 8;
-          window.scrollTo({ top: top, behavior: 'smooth' });
-        }
       });
     });
 
@@ -490,10 +468,10 @@
     setBook(mBook ? mBook[1] : 'doc', true);
     showClause(mClause ? (+mClause[1] - 1) : 0, true);
 
-    // 深链直接落到某一节时，把栏目条滚到顶部，免得人还停在刊头上
-    if (mClause && +mClause[1] > 1) {
-      var bar0 = root.querySelector('.std-plates');
-      if (bar0) setTimeout(function () { bar0.scrollIntoView({ block: 'start' }); }, 90);
+    // 深链直接落到某一节时，把该节滚到视口顶部
+    if (mClause) {
+      var target = clauses[Math.max(0, Math.min(clauses.length - 1, +mClause[1] - 1))];
+      if (target) setTimeout(function () { target.scrollIntoView({ block: 'start' }); }, 90);
     }
   };
 })();

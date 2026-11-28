@@ -1,4 +1,4 @@
-/* 国家领导层页 · 数据与渲染
+/* 干部资料库页 · 数据与渲染
    职务名称与机构名取自 assets/directory.js（《天华帝国党政议机构职责名录》）；
    姓名、生年、略历、就任年月未定，一律留位，不作填充。 */
 (function () {
@@ -234,7 +234,7 @@
 
   window.leaderHtml = function () {
     return '<div class="lp">' +
-      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <b>国家领导层</b></div></div>' +
+      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <b>干部资料库</b></div></div>' +
       headHtml() +
       '<div class="wrap">' +
       '<p class="lp-note">' + esc(LEAD) + '</p>' +
@@ -334,7 +334,7 @@
     var titleText = p.sovereign ? '天华帝国最高领袖' : (p.postFull || p.post);
 
     return '<div class="lp">' +
-      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <a href="#/leader">国家领导层</a> / <b>' + esc(personName || '简历') + '</b></div></div>' +
+      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <a href="#/leader">干部资料库</a> / <b>' + esc(personName || '简历') + '</b></div></div>' +
 
       '<section class="lp-person"><div class="wrap">' +
       '<div class="lp-portrait">' +
@@ -357,7 +357,7 @@
 
       '<div class="wrap lp-pfoot">' +
       '<p class="lp-note">' + esc(tailNote) + '</p>' +
-      '<a class="lp-back" href="#/leader">← 返回国家领导层</a>' +
+      '<a class="lp-back" href="#/leader">← 返回干部资料库</a>' +
       '</div></div>';
   }
 

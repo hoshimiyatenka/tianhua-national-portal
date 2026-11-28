@@ -1,4 +1,4 @@
-/* 国家领导层页 · 全部规则以 .lp 作用域限定，不影响站内其他页面 */
+/* 干部资料库页 · 全部规则以 .lp 作用域限定，不影响站内其他页面 */
 .lp{--lp-pic-bg:var(--soft);--lp-gold:var(--accent)}
 .lp .lp-crumb{padding:18px 0 0;font-size:11px;color:var(--muted);letter-spacing:.5px}
 .lp .lp-crumb a{color:var(--muted)}
