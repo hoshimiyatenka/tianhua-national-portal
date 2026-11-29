@@ -407,6 +407,66 @@ const cases = [
     },
   },
   {
+    name: 'account/personal-center-copy',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/login');
+      await tap(cdp, '[data-demo-login]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/account' && document.querySelector('#view').textContent.includes('沈砚清')`), { label: '示例账户进入个人中心' });
+      const overview = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(overview, '沈砚清，您好', '个人中心应使用正式问候');
+      assertIncludes(overview, '状态正常', '正常账号应显示规范状态');
+      assertIncludes(overview, '当前账户类别', '个人中心应使用账户类别表述');
+      assertIncludes(overview, '待处理事项', '个人中心应使用待处理事项表述');
+      assertIncludes(overview, '当前授权', '个人中心应使用当前授权表述');
+      assertIncludes(overview, '公众访问凭证', '个人中心应使用现代访问凭证名称');
+      assertExcludes(overview, '在册', '个人中心不得保留在册表述');
+      assertExcludes(overview, '待核', '个人中心不得保留待核表述');
+      assertExcludes(overview, '你好', '个人中心不得保留口语化问候');
+      assertExcludes(overview, '演示身份', '个人中心不得保留演示身份表述');
+      assertExcludes(overview, '当前上下文', '个人中心不得保留当前上下文表述');
+      await cdp.screenshot('account-personal-center-desktop');
+
+      await tap(cdp, '[data-acct-tab="permission"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/account/permission' && document.querySelector('#view').textContent.includes('可执行操作')`), { label: '访问权限页' });
+      const permission = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(permission, '访问权限', '权限页应使用访问权限标题');
+      assertIncludes(permission, '当前账户类别', '权限页应使用当前账户类别');
+      assertIncludes(permission, '可执行操作', '权限页应使用可执行操作');
+      assertIncludes(permission, '资源范围', '权限页应使用资源范围');
+      assertIncludes(permission, '禁止操作', '权限页应使用禁止操作');
+
+      await tap(cdp, '[data-role-switch="clerk"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('#view').textContent.includes('陆知白')`), { label: '切换承办科员账户' });
+      const clerk = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(clerk, '承办科员', '承办科员账户名称应保留');
+      assertExcludes(clerk, '书手', '承办科员名称不得保留古风别名');
+
+      await tap(cdp, '[data-acct-tab="profile"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/account/profile' && document.querySelector('#view').textContent.includes('身份信息')`), { label: '个人资料页' });
+      const profile = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(profile, '本国公民', '身份信息应使用本国公民表述');
+      assertIncludes(profile, '职业状态', '个人资料应使用职业状态字段');
+      assertExcludes(profile, '在业人员', '个人资料不得保留在业人员表述');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/account');
+      assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, '手机个人中心不应横向溢出');
+      await cdp.screenshot('account-personal-center-mobile');
+
+      await cdp.evaluate(`localStorage.setItem('tiangong.portal.account.session', JSON.stringify({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'待核', at:Date.now() }))`);
+      await cdp.open_('#/account');
+      const pending = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(pending, '账号待审核', '旧待核状态应显示为账号待审核');
+      assertIncludes(pending, '待审核期间暂无访问记录', '待审核空状态应使用规范表述');
+      assertExcludes(pending, '在册', '待审核页面不得保留在册表述');
+      assertExcludes(pending, '待核', '旧状态值不得直接显示给用户');
+      await cdp.screenshot('account-pending-mobile');
+      await tap(cdp, '[data-acct-logout]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出个人中心' });
+    },
+  },
+  {
     name: 'standards/tianyuan-effective-date',
     async run(cdp) {
       await cdp.open_('#/standards');
