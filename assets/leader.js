@@ -183,7 +183,7 @@
       return '<span>' + esc(m.k) + '　<b>' + esc(m.v) + '</b></span>';
     }).join('');
     return '<section class="lp-lead"><div class="wrap lp-lead-in">' +
-      '<div><a class="lp-frame has-photo" href="#/leader/' + esc(GROUPS[0].people[0].pid) + '" aria-label="最高领袖简历">' +
+      '<div><a class="lp-frame has-photo" href="#/database/leaders/' + esc(GROUPS[0].people[0].pid) + '" aria-label="最高领袖简历">' +
       '<img src="' + esc(HEAD.photo) + '" alt="">' +
       '<span class="lp-ph">标 准 像</span></a></div>' +
       '<div><div class="lp-kicker">' + esc(HEAD.kicker) + '</div>' +
@@ -205,7 +205,7 @@
     var cardAlso = (p.also && /^兼\s/.test(p.also) && p.alsoFull && p.alsoFull.length)
       ? '兼 ' + p.alsoFull.join('、')
       : p.also;
-    return '<a class="lp-card' + (p.head ? ' is-head' : '') + '" href="#/leader/' + esc(p.pid) + '">' +
+    return '<a class="lp-card' + (p.head ? ' is-head' : '') + '" href="#/database/leaders/' + esc(p.pid) + '">' +
       '<div class="lp-pic' + (cardPhoto ? ' has-photo' : '') + '">' + (p.badge ? '<span class="badge">' + esc(p.badge) + '</span>' : '') + pic + '</div>' +
       '<div class="lp-info"><div class="nm' + (p.name ? ' is-set' : '') + '">' + esc(p.name || '○ ○ ○') + '</div>' +
       '<div class="ps">' + esc(cardPost) + '</div>' +
@@ -234,7 +234,7 @@
 
   window.leaderHtml = function () {
     return '<div class="lp">' +
-      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <b>干部资料库</b></div></div>' +
+      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/database">国家数据库</a> / <b>干部资料库</b></div></div>' +
       headHtml() +
       '<div class="wrap">' +
       '<p class="lp-note">' + esc(LEAD) + '</p>' +
@@ -334,7 +334,7 @@
     var titleText = p.sovereign ? '天华帝国最高领袖' : (p.postFull || p.post);
 
     return '<div class="lp">' +
-      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/institutions">机构名录</a> / <a href="#/leader">干部资料库</a> / <b>' + esc(personName || '简历') + '</b></div></div>' +
+      '<div class="wrap"><div class="lp-crumb"><a href="#/">首页</a> / <a href="#/database">国家数据库</a> / <a href="#/database/leaders">干部资料库</a> / <b>' + esc(personName || '简历') + '</b></div></div>' +
 
       '<section class="lp-person"><div class="wrap">' +
       '<div class="lp-portrait">' +
@@ -357,7 +357,7 @@
 
       '<div class="wrap lp-pfoot">' +
       '<p class="lp-note">' + esc(tailNote) + '</p>' +
-      '<a class="lp-back" href="#/leader">← 返回干部资料库</a>' +
+      '<a class="lp-back" href="#/database/leaders">← 返回干部资料库</a>' +
       '</div></div>';
   }
 

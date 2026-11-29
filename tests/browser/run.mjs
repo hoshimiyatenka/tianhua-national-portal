@@ -283,6 +283,130 @@ const cases = [
     },
   },
   {
+    name: 'account/login-visual-layout',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/login');
+      await sleep(800);
+      const loginCopy = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(loginCopy, '统一身份认证', '登录页应使用正式身份认证标题');
+      assertIncludes(loginCopy, '授权访问', '登录页应说明授权访问用途');
+      assertExcludes(loginCopy, '一键体验', '登录页不得保留口语化体验措辞');
+      const desktop = await cdp.evaluate(`(() => {
+        const brand = document.querySelector('.auth-brand').getBoundingClientRect();
+        const main = document.querySelector('.auth-main').getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          split: brand.right <= main.left + 1 && brand.width > 400,
+          fullHeight: document.querySelector('.auth-shell').getBoundingClientRect().height >= innerHeight,
+          hiddenChrome: getComputedStyle(document.querySelector('.masthead')).display === 'none',
+          glow: getComputedStyle(document.querySelector('.auth-brand'), '::before').animationName,
+          indicator: getComputedStyle(document.querySelector('.auth-tabs'), '::before').transitionProperty,
+        };
+      })()`);
+      assert(desktop.split, '桌面登录页应保留全屏双栏');
+      assert(desktop.fullHeight, '桌面登录页应铺满视口高度');
+      assert(desktop.hiddenChrome, '登录页应隐藏门户页头');
+      assert(desktop.overflow <= 1, `桌面登录页不应横向溢出：${JSON.stringify(desktop)}`);
+      assertEqual(desktop.glow, 'authGlow', '登录页应启用柔和的品牌光晕动效');
+      assertIncludes(desktop.indicator, 'transform', '登录方式指示条应使用平滑位移动画');
+      await cdp.screenshot('login-desktop');
+
+      await tap(cdp, '[data-auth-tab="sms"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-auth-panel="sms"]').hidden === false && document.querySelector('[data-auth-panel="pwd"]').hidden === true`), { label: '短信登录面板' });
+      await sleep(420);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-auth-tab="sms"]').getAttribute('aria-selected')`), 'true', '短信验证标签应处于选中状态');
+      assertEqual(await cdp.evaluate(`document.querySelector('.auth-panels').style.height`), '', '面板切换结束后应恢复自适应高度');
+      await cdp.evaluate(`document.querySelector('[data-auth-tab="sms"]').click(); document.querySelector('[data-auth-tab="pwd"]').click(); document.querySelector('[data-auth-tab="sms"]').click()`);
+      await sleep(450);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-auth-panel="sms"]').hidden`), false, '快速切换后应保留最终选中的面板');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-auth-panel="pwd"]').hidden`), true, '快速切换后应隐藏另一个面板');
+      await tap(cdp, '[data-auth-tab="pwd"]');
+      await sleep(420);
+      await tap(cdp, '[data-toggle-eye]');
+      assertEqual(await cdp.evaluate(`document.querySelector('#al-password').type`), 'text', '密码显示按钮应切换输入类型');
+      await tap(cdp, '[data-toggle-eye]');
+      assertEqual(await cdp.evaluate(`document.querySelector('#al-password').type`), 'password', '密码显示按钮应可恢复隐藏');
+      await tap(cdp, '[data-demo-login]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/account' && document.querySelector('#view').textContent.includes('沈砚清')`), { label: '示例账号进入个人中心' });
+      await tap(cdp, '[data-acct-logout]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出后返回登录页' });
+      await sleep(500);
+
+      const themeColors = [];
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await tap(cdp, `[data-theme-button="${theme}"]`);
+        const state = await cdp.evaluate(`(() => ({
+          theme: document.documentElement.dataset.theme,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          color: getComputedStyle(document.querySelector('.auth-brand')).backgroundColor,
+        }))()`);
+        assertEqual(state.theme, theme, `登录页应切换到 ${theme} 主题`);
+        assert(state.overflow <= 1, `${theme} 主题登录页不应横向溢出`);
+        themeColors.push(state.color);
+        await cdp.screenshot(`login-theme-${theme}`);
+      }
+      assertEqual(new Set(themeColors).size, 4, '四套主题应在登录页呈现不同品牌色');
+
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await cdp.open_('#/login');
+      const reduced = await cdp.evaluate(`(() => ({
+        glow: getComputedStyle(document.querySelector('.auth-brand'), '::before').animationName,
+        enter: getComputedStyle(document.querySelector('.ab-brand')).animationName,
+        transition: getComputedStyle(document.querySelector('.auth-tabs'), '::before').transitionDuration,
+      }))()`);
+      assertEqual(reduced.glow, 'none', '减少动态效果时应关闭背景光晕');
+      assertEqual(reduced.enter, 'none', '减少动态效果时应关闭入场动画');
+      await tap(cdp, '[data-auth-tab="sms"]');
+      assertEqual(await cdp.evaluate(`document.querySelector('.auth-panels').style.height`), '', '减少动态效果时不应执行面板高度动画');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+
+      await cdp.open_('#/register');
+      await sleep(800);
+      const registerCopy = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      assertIncludes(registerCopy, '门户账号登记', '注册页应使用正式账号登记标题');
+      assertIncludes(registerCopy, '身份与职务信息另行核验', '注册页应明确身份与职务核验要求');
+      assertExcludes(registerCopy, '认的是同一个人', '注册页不得保留文艺化表述');
+      assertExcludes(registerCopy, '约需两分钟', '注册页不得保留非正式时长承诺');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-reg-panel]').length`), 3, '注册页应保留原有三步流程');
+      await cdp.screenshot('register-desktop');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/login');
+      await sleep(800);
+      const mobile = await cdp.evaluate(`(() => {
+        const brand = document.querySelector('.auth-brand').getBoundingClientRect();
+        const main = document.querySelector('.auth-main').getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          stacked: brand.bottom <= main.top + 1,
+          formWidth: document.querySelector('.auth-form').getBoundingClientRect().width,
+          brandHeight: brand.height,
+        };
+      })()`);
+      assert(mobile.stacked, '手机登录页应改为上下布局');
+      assert(mobile.formWidth > 300, '手机登录表单应保留足够宽度');
+      assert(mobile.brandHeight < 260, `手机品牌面板应保持紧凑：${mobile.brandHeight}px`);
+      assert(mobile.overflow <= 1, `手机登录页不应横向溢出：${JSON.stringify(mobile)}`);
+      await cdp.screenshot('login-mobile');
+      await tap(cdp, '[data-auth-tab="sms"]');
+      await sleep(420);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-auth-panel="sms"]').hidden`), false, '手机端登录方式切换应正常工作');
+
+      await cdp.viewport(320, 700);
+      await cdp.open_('#/login');
+      await sleep(700);
+      assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, '320px 窄屏登录页不应横向溢出');
+      await cdp.screenshot('login-mobile-compact');
+      await cdp.open_('#/register');
+      await sleep(700);
+      assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, '320px 窄屏注册页不应横向溢出');
+      await cdp.screenshot('register-mobile-compact');
+      await cdp.open_('#/settings');
+      await tap(cdp, '[data-theme-button="01-navy"]');
+    },
+  },
+  {
     name: 'standards/tianyuan-effective-date',
     async run(cdp) {
       await cdp.open_('#/standards');

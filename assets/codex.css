@@ -1,0 +1,1044 @@
+.governance-article { min-width: 0; }
+.gov-codex-section, .gov-codex-section * { box-sizing: border-box; }
+.codex-reader-page, .codex-reader-page * { box-sizing: border-box; }
+/* 天华帝国 · 国家法典库与独立法典阅览界面样式
+   严格复用全站原生主题变量（--brand / --action / --accent / --paper / --surface / --ink / --muted / --line / --soft / --hero / --on-brand），
+   绝不另造脱离主题的杂色，自动适配 01-navy / 02-plum / 03-burgundy / 05-graphite 全部四套主题。 */
+
+/* === 国家制度页内嵌：国家法典全库区块 === */
+.gov-codex-section {
+  margin: 0 0 36px;
+}
+.gov-codex-banner {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--brand);
+  padding: 24px 28px;
+  margin-bottom: 18px;
+}
+.gov-codex-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.gov-codex-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.gov-codex-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gov-codex-pill {
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 500;
+  text-decoration: none;
+}
+a.gov-codex-pill:hover {
+  border-color: var(--action);
+  color: var(--action);
+}
+.gov-codex-banner h2 {
+  margin: 0 0 6px;
+  font-size: 21px;
+  color: var(--brand);
+}
+.gov-codex-banner p {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.gov-codex-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.gov-codex-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gov-cat-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.gov-cat-btn:hover {
+  background: var(--soft);
+  border-color: var(--action);
+  color: var(--action);
+}
+.gov-cat-btn.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+.gov-codex-search {
+  min-width: 230px;
+  flex: 0 1 290px;
+  padding: 7px 12px;
+  border: 1px solid var(--search-line, var(--line));
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  outline: none;
+}
+.gov-codex-search:focus {
+  border-color: var(--action);
+  outline: 2px solid var(--action);
+  outline-offset: -1px;
+}
+.gov-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.codex-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 16px 18px;
+  color: inherit;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+.codex-card:hover {
+  background: var(--soft);
+  border-color: var(--action);
+  box-shadow: inset 0 -2px 0 var(--action);
+}
+.codex-card.is-core {
+  border-left: 3px solid var(--brand);
+}
+.codex-card.is-party {
+  border-left: 3px solid var(--accent);
+}
+.codex-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.codex-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--brand);
+  letter-spacing: .04em;
+}
+.codex-badge {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.codex-card h3 {
+  margin: 0 0 6px;
+  font-size: 15.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.codex-card p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+  flex: 1;
+}
+.codex-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.codex-card-cta {
+  color: var(--action);
+  font-weight: 600;
+}
+
+/* === 独立法典阅览界面 (#/codex/<id>) === */
+.codex-reader-page {
+  padding-bottom: 56px;
+}
+.codex-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  margin-bottom: 24px;
+}
+.codex-toolbar-inner {
+  width: min(1320px, calc(100% - 96px));
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.codex-toolbar-left,
+.codex-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.codex-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.codex-back-btn:hover {
+  background: var(--soft);
+  border-color: var(--action);
+  color: var(--action);
+}
+.codex-switcher {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  max-width: 260px;
+}
+.codex-mode-group {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.codex-mode-btn {
+  border: 0;
+  background: transparent;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+.codex-mode-btn.is-on {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.codex-find-input {
+  padding: 6px 10px;
+  border: 1px solid var(--search-line, var(--line));
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  width: 170px;
+}
+.codex-find-input:focus {
+  border-color: var(--action);
+  outline: 2px solid var(--action);
+  outline-offset: -1px;
+}
+.codex-find-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+.codex-font-btn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.codex-font-btn.is-on {
+  border-color: var(--brand);
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.codex-shell {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  width: min(1320px, calc(100% - 96px));
+  margin: 0 auto;
+}
+@media (max-width: 960px) {
+  .codex-shell { grid-template-columns: 1fr; width: calc(100% - 40px); }
+  .codex-toolbar-inner { width: calc(100% - 40px); }
+  .codex-toc-aside { position: static !important; max-height: none !important; }
+}
+.codex-toc-aside {
+  position: sticky;
+  top: 72px;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 18px 16px;
+}
+.codex-toc-aside h2 {
+  font-size: 12.5px;
+  letter-spacing: .08em;
+  color: var(--muted);
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.codex-toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.codex-toc-list li { margin-bottom: 3px; }
+.codex-toc-list a {
+  display: block;
+  padding: 5px 8px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.codex-toc-list a:hover {
+  background: var(--soft);
+  color: var(--action);
+}
+.codex-toc-list a.lvl-h2 { font-weight: 700; color: var(--brand); margin-top: 6px; }
+.codex-toc-list a.lvl-h3 { padding-left: 16px; }
+.codex-toc-list a.lvl-h4 { padding-left: 26px; font-size: 12px; color: var(--muted); }
+
+/* 法典阅读主体面 —— 遵循当前主题 surface / line / brand / accent */
+.codex-paper {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  padding: 40px 48px;
+}
+.codex-shell .codex-paper { max-width: 900px; margin: 0 auto; }
+.codex-shell .codex-pager { max-width: 900px; margin-left: auto; margin-right: auto; }
+@media (max-width: 720px) {
+  .codex-paper { padding: 24px 18px; }
+}
+.codex-paper.font-sm { font-size: 14.5px; }
+.codex-paper.font-md { font-size: 16px; }
+.codex-paper.font-lg { font-size: 18px; }
+
+.codex-edition-head {
+  text-align: center;
+  padding-bottom: 24px;
+  margin-bottom: 28px;
+  border-bottom: 2px solid var(--brand);
+}
+.codex-edition-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: .16em;
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.codex-edition-head h1 {
+  font-family: "SimSun", "Songti SC", "Noto Serif SC", serif;
+  font-size: 30px;
+  color: var(--brand);
+  margin: 0 0 12px;
+  letter-spacing: .06em;
+}
+.codex-edition-order {
+  font-size: 13.5px;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.codex-edition-notice {
+  max-width: 620px;
+  margin: 0 auto;
+  text-align: left;
+  text-indent: 2em;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ink);
+  background: var(--paper);
+  border-left: 3px solid var(--brand);
+  padding: 12px 16px;
+}
+
+.codex-body-inner > .codex-h2:first-child {
+  border-top: 0;
+  margin-top: 8px;
+}
+
+/* 红头公文版视图（仅公文抬头线与发文机关字样遵循 TH/GB 001 国家标准红头，其余沿用主题变量） */
+.codex-official-head {
+  text-align: center;
+  padding-bottom: 18px;
+  margin-bottom: 28px;
+  border-bottom: 2px solid #B91C1C;
+}
+.codex-official-issuer {
+  font-family: "SimSun", "Songti SC", "Noto Serif SC", serif;
+  font-size: 30px;
+  font-weight: 700;
+  color: #B91C1C;
+  letter-spacing: .14em;
+  margin-bottom: 10px;
+}
+.codex-official-docno {
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.codex-official-title {
+  font-family: "SimSun", "Songti SC", "Noto Serif SC", serif;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 16px 0 6px;
+}
+
+.codex-h2 {
+  text-align: center;
+  font-family: "SimSun", "Songti SC", "Noto Serif SC", serif;
+  font-size: 1.4em;
+  color: var(--brand);
+  margin: 34px 0 18px;
+  padding: 10px 0;
+  border-top: 1.5px solid var(--brand);
+  border-bottom: 1px solid var(--line);
+}
+.codex-h3 {
+  text-align: center;
+  font-family: "SimSun", "Songti SC", "Noto Serif SC", serif;
+  font-size: 1.16em;
+  color: var(--brand);
+  margin: 26px 0 14px;
+}
+.codex-h4 {
+  font-size: 1.02em;
+  color: var(--ink);
+  font-weight: 700;
+  margin: 20px 0 10px;
+  padding-left: 10px;
+  border-left: 2.5px solid var(--accent);
+}
+.codex-article {
+  position: relative;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  transition: background-color 140ms ease;
+}
+.codex-article:hover {
+  background: var(--soft);
+}
+.codex-article.is-hidden { display: none; }
+.codex-article-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.codex-art-num {
+  font-weight: 700;
+  color: var(--brand);
+}
+.codex-art-title {
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 4px;
+}
+.codex-copy-btn {
+  opacity: .55;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11.5px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: opacity 140ms ease, color 140ms ease, border-color 140ms ease;
+  flex-shrink: 0;
+}
+.codex-copy-btn:hover {
+  color: var(--action);
+  border-color: var(--action);
+}
+.codex-article:hover .codex-copy-btn,
+.codex-copy-btn:focus { opacity: 1; }
+.codex-article p {
+  margin: 0 0 8px;
+  line-height: 1.85;
+  text-indent: 2em;
+  text-align: justify;
+  color: var(--ink);
+}
+.codex-article p:last-child { margin-bottom: 0; }
+.codex-hl {
+  background: var(--hero);
+  color: var(--brand);
+  font-weight: 700;
+  padding: 0 3px;
+  border-bottom: 1.5px solid var(--action);
+}
+
+.codex-colophon {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1.5px solid var(--brand);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.codex-colophon a { color: var(--action); text-decoration: none; }
+.codex-colophon a:hover { text-decoration: underline; }
+.codex-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.codex-pager a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.codex-pager a:hover {
+  background: var(--soft);
+  border-color: var(--action);
+  color: var(--action);
+}
+
+/* === 国家标准页：TH/LAW 000 法典格式版式卡片（100% 跟随主题变量） === */
+.codex-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 18px 0 22px;
+}
+.codex-spec-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--brand);
+  padding: 14px 16px;
+  color: var(--ink);
+}
+.codex-spec-card .fl-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--action);
+  letter-spacing: .06em;
+}
+.codex-spec-card h4 {
+  margin: 4px 0 6px;
+  font-size: 15px;
+  color: var(--brand);
+}
+.codex-spec-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.codex-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.codex-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.codex-swatch i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line);
+}
+
+/* === 第五主题 05-graphite（素白·鲜蓝）原生微圆角与无衬线协同 === */
+html[data-theme="05-graphite"] .gov-codex-banner,
+html[data-theme="05-graphite"] .codex-card,
+html[data-theme="05-graphite"] .codex-toc-aside,
+html[data-theme="05-graphite"] .codex-paper,
+html[data-theme="05-graphite"] .codex-spec-card,
+html[data-theme="05-graphite"] .codex-pager a {
+  border-radius: var(--g5-radius-card, 6px);
+}
+html[data-theme="05-graphite"] .gov-cat-btn,
+html[data-theme="05-graphite"] .gov-codex-pill,
+html[data-theme="05-graphite"] .gov-codex-search {
+  border-radius: var(--g5-radius-pill, 999px);
+}
+html[data-theme="05-graphite"] .codex-back-btn,
+html[data-theme="05-graphite"] .codex-switcher,
+html[data-theme="05-graphite"] .codex-mode-group,
+html[data-theme="05-graphite"] .codex-find-input,
+html[data-theme="05-graphite"] .codex-font-btn {
+  border-radius: var(--g5-radius-input, 6px);
+}
+html[data-theme="05-graphite"] .codex-edition-head h1,
+html[data-theme="05-graphite"] .codex-h2,
+html[data-theme="05-graphite"] .codex-h3 {
+  font-family: var(--g5-font);
+  font-weight: 650;
+}
+html[data-theme="05-graphite"] .gov-codex-eyebrow {
+  display: none;
+}
+
+/* === 全宽一屏三栏：国家制度与法典工作台 (#/governance) === */
+.gov-wb-wrap {
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 16px 24px 24px;
+  box-sizing: border-box;
+}
+.gov-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e2e7ef);
+  border-radius: 14px;
+  padding: 14px 20px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 10px rgba(24, 43, 70, .04);
+}
+.gov-topbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 14px;
+}
+.gov-topbar-left h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink, #1A2230);
+  letter-spacing: .02em;
+}
+.gov-topbar-stat {
+  font-size: 12.5px;
+  color: var(--muted, #5A6577);
+  background: var(--paper, #f4f6f9);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+.gov-topbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.gov-mode-tabs {
+  display: inline-flex;
+  background: var(--paper, #f2f5f9);
+  border: 1px solid var(--line, #dde3ec);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 3px;
+}
+.gov-mode-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #5A6577);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.gov-mode-tab:hover {
+  color: var(--ink, #1A2230);
+}
+.gov-mode-tab.is-active {
+  background: var(--brand, #182B46);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 43, 70, .18);
+}
+.gov-std-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand, #182B46) 28%, transparent);
+  background: color-mix(in srgb, var(--brand, #182B46) 7%, transparent);
+  color: var(--brand, #182B46);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: all .15s ease;
+}
+.gov-std-link:hover {
+  background: var(--brand, #182B46);
+  color: #ffffff;
+}
+
+.gov-pane { display: none; }
+.gov-pane.is-active { display: block; }
+
+/* 三栏主工作台 */
+.gov-workbench {
+  display: grid;
+  grid-template-columns: 215px 315px minmax(0, 1fr);
+  gap: 14px;
+  height: calc(100vh - 356px);
+  min-height: 520px;
+}
+@media (max-width: 1120px) {
+  .gov-workbench {
+    grid-template-columns: 240px minmax(0, 1fr);
+    height: auto;
+  }
+  .gov-workbench > .wb-col:first-child { grid-column: 1 / -1; height: auto; }
+}
+@media (max-width: 760px) {
+  .gov-workbench { grid-template-columns: 1fr; height: auto; }
+}
+.wb-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e2e7ef);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(24, 43, 70, .035);
+}
+
+/* 左栏：基石大法直达 + 七大法治板块 */
+.wb-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px;
+}
+.wb-nav-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--muted, #6B7280);
+  padding: 4px 8px 8px;
+}
+.wb-nav-sep {
+  height: 1px;
+  background: var(--line, #e6ebf2);
+  margin: 12px 6px;
+}
+.wb-quick-btn,
+.wb-cat-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink, #1A2230);
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.wb-quick-btn {
+  background: var(--paper, #f6f8fb);
+  border-color: var(--line, #e6ebf2);
+  font-weight: 600;
+}
+.wb-quick-btn small {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--brand, #182B46) 11%, transparent);
+  color: var(--brand, #182B46);
+}
+.wb-quick-btn.is-party small {
+  background: rgba(139, 30, 36, .12);
+  color: #8B1E24;
+}
+.wb-quick-btn:hover,
+.wb-cat-btn:hover {
+  background: color-mix(in srgb, var(--brand, #182B46) 7%, transparent);
+  border-color: color-mix(in srgb, var(--brand, #182B46) 22%, transparent);
+  color: var(--brand, #182B46);
+}
+.wb-cat-btn.is-active {
+  background: var(--brand, #182B46);
+  color: #ffffff;
+  font-weight: 600;
+}
+.wb-cat-cnt {
+  font-size: 11.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(24, 43, 70, .08);
+  color: var(--muted, #5A6577);
+  font-weight: 600;
+}
+.wb-cat-btn.is-active .wb-cat-cnt {
+  background: rgba(255, 255, 255, .22);
+  color: #ffffff;
+}
+
+/* 中栏：法典清单 */
+.wb-list-head {
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid var(--line, #e6ebf2);
+  background: var(--surface, #ffffff);
+  flex-shrink: 0;
+}
+.wb-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line, #d6dde8);
+  background: var(--paper, #f7f9fc);
+  color: var(--ink, #1A2230);
+  font-size: 13px;
+  outline: none;
+  transition: border-color .15s ease, background .15s ease;
+}
+.wb-search:focus {
+  border-color: var(--brand, #182B46);
+  background: var(--surface, #ffffff);
+}
+.wb-list-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--muted, #6B7280);
+}
+.wb-list-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.wb-law-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink, #1A2230);
+  transition: all .14s ease;
+}
+.wb-law-row:hover {
+  background: var(--paper, #f5f7fb);
+  border-color: var(--line, #e2e7ef);
+}
+.wb-law-row.is-selected {
+  background: color-mix(in srgb, var(--brand, #182B46) 9%, var(--surface, #fff));
+  border-color: var(--brand, #182B46);
+  box-shadow: inset 3px 0 0 var(--brand, #182B46);
+}
+.wb-law-row.is-party.is-selected {
+  background: rgba(139, 30, 36, .06);
+  border-color: #8B1E24;
+  box-shadow: inset 3px 0 0 #8B1E24;
+}
+.wb-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wb-row-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand, #182B46);
+}
+.wb-law-row.is-party .wb-row-code { color: #8B1E24; }
+.wb-row-cnt {
+  font-size: 11px;
+  color: var(--muted, #6B7280);
+  background: var(--paper, #f2f4f8);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.wb-row-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #1A2230);
+  line-height: 1.38;
+}
+.wb-row-docno {
+  font-size: 11.5px;
+  color: var(--muted, #6B7280);
+}
+
+/* 右栏：法典实时阅览区 */
+.wb-reader-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line, #e6ebf2);
+  background: var(--surface, #ffffff);
+  flex-shrink: 0;
+}
+.wb-reader-left,
+.wb-reader-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.wb-reader-right {
+  flex: 1 1 300px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.wb-reader-right .codex-find-input {
+  width: auto;
+  flex: 1 1 120px;
+  min-width: 90px;
+  max-width: 190px;
+}
+.wb-sec-select {
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #d6dde8);
+  background: var(--paper, #f7f9fc);
+  color: var(--ink, #1A2230);
+  font-size: 12.5px;
+}
+.wb-reader-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 36px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--paper));
+}
+.wb-reader-scroll.mode-official-bg {
+  background: color-mix(in srgb, var(--brand) 4%, var(--paper));
+}
+.wb-reader-scroll .codex-paper {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 32px 38px;
+}
+.codex-body-inner {
+  margin-top: 8px;
+}
+
+/* 视图二：双栏国家制度总览 */
+.gov-overview-wb {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  height: calc(100vh - 188px);
+  min-height: 580px;
+}
+@media (max-width: 900px) {
+  .gov-overview-wb { grid-template-columns: 1fr; height: auto; }
+}
+.gov-ov-toc {
+  padding: 18px 16px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
+.gov-ov-toc h2 {
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: var(--muted, #5A6577);
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line, #e6ebf2);
+}
+.gov-ov-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gov-ov-toc li { margin-bottom: 4px; }
+.gov-ov-toc a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 13.5px;
+  color: var(--ink, #1A2230);
+}
+.gov-ov-toc a:hover {
+  background: color-mix(in srgb, var(--brand, #182B46) 8%, transparent);
+  color: var(--brand, #182B46);
+}
+.gov-ov-body {
+  padding: 24px 32px 40px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+}
