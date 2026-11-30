@@ -181,7 +181,16 @@
   text-align: center;
 }
 
+.color-stage-family-slot {
+  position: relative;
+  display: grid;
+  min-width: 92px;
+  min-height: 30px;
+  place-items: center;
+}
+
 .color-stage-family {
+  position: absolute;
   display: inline-flex;
   align-items: center;
   min-height: 30px;
@@ -190,12 +199,15 @@
   background: rgba(0,0,0,.08);
   font-size: 11px;
   letter-spacing: 2px;
+  white-space: nowrap;
   backdrop-filter: blur(12px);
 }
 
 .color-stage h2 {
-  display: flex;
-  justify-content: center;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1.02em;
   margin: 28px 0 16px;
   font-size: clamp(82px, 9.2vw, 148px);
   font-weight: 400;
@@ -204,20 +216,42 @@
   perspective: 800px;
 }
 
-.color-stage h2 > span {
+.color-name-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.js-color-character {
   display: inline-block;
   transform-origin: 50% 100%;
+  backface-visibility: hidden;
 }
 
 .color-stage-pinyin {
-  display: flex;
-  justify-content: center;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 1.5em;
   margin: 0;
+  overflow: hidden;
   font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   letter-spacing: .28em;
 }
 
-.color-stage-pinyin > span {
+.color-pinyin-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.color-pinyin-layer > span {
   display: inline-block;
 }
 
@@ -269,10 +303,20 @@
 }
 
 .color-value strong {
+  position: relative;
+  display: block;
+  min-height: 1.4em;
   grid-column: 1 / -1;
   overflow: hidden;
-  font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 17px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-weight: 500;
+}
+
+.color-value-text {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -651,7 +695,7 @@
   }
 
   .color-value strong {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .colors-source {
@@ -697,7 +741,7 @@
   }
 
   .color-value strong {
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 

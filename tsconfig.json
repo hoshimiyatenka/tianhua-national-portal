@@ -18,5 +18,5 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"]
   },
-  "include": ["src/colors/**/*.ts", "src/colors/**/*.tsx", "vite.config.ts"]
+  "include": ["src/colors/**/*.ts", "src/colors/**/*.tsx", "src/account/**/*.tsx", "src/account/**/*.jsx", "vite.config.ts", "vite.account.config.ts"]
 }

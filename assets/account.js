@@ -111,6 +111,18 @@
   function getAccounts() { return readJSON(ACCOUNTS_KEY, {}); }
   function roleOf(s) { return ROLES[s?.roleKey] || ROLES.citizen; }
   function isPending(s) { return s?.state === '待核' || s?.state === '待审核'; }
+  function sessionFromAccount(a) {
+    return {
+      roleKey:a.roleKey || 'citizen', person:a.person, no:a.no,
+      state:a.state || '待审核', phone:a.phone || '',
+      identityStatus:a.identityStatus || (isPending(a) ? '待审核' : '已通过'),
+      identityReceipt:a.identityReceipt || a.receipt || '',
+      identity:a.identity || null, at:Date.now()
+    };
+  }
+  function reviewReceipt() {
+    return 'HD-' + new Date().getFullYear() + '-' + String(Math.floor(Math.random() * 900000) + 100000);
+  }
   function stateLabel(state) { return state === '待核' || state === '待审核' ? '待审核' : '正常'; }
   function stateTagClass(state) { return state === '待核' || state === '待审核' ? 'acct-tag acct-tag-gold' : 'acct-tag acct-tag-ok'; }
 
@@ -691,22 +703,10 @@
   function accountHtml(tab) {
     const s = getSession();
     if (!s) return gateHtml();
-    const r = roleOf(s);
     const clean = TAB_IDS.includes(tab) ? tab : 'overview';
-    return `<div class="wrap acct-page" id="main" data-acct-tab="${clean}">
-<header class="acct-head">
-  <div>
-    <div class="acct-kicker"><span>PORTAL ACCOUNT</span><span class="acct-badge">静态演示 · 数据仅存本机</span></div>
-    <h1>个人中心</h1>
-    <p>账号标识个人，身份与职务分开记录。以下内容按当前登录状态与账户类别呈现。</p>
-  </div>
-  <div class="acct-head-meta"><b>${esc(s.no)}</b>${esc(r.code)} · ${esc(r.name)}<br>${isPending(s) ? '待审核' : '状态正常'}</div>
-</header>
-${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账号待审核。</b>当前仅可查阅公开内容与本人已提交事项，不能办理需授权的业务。请按通知补充身份核验材料，审核通过后转为正常。</div></div>' : ''}
-<div class="acct-layout">
-  ${sideHtml(s, clean)}
-  <div class="acct-main">${panelBody(clean, s, r)}</div>
-</div></div>`;
+    return `<div class="wrap acct-page acct-react-page" id="main" data-acct-tab="${clean}" data-account-react-root aria-busy="true">
+      <div class="acct-react-loading" role="status"><span aria-hidden="true"></span><b>正在载入个人中心</b><small>身份与授权信息载入中</small></div>
+    </div>`;
   }
 
   /* ---------------- 交互挂载 ---------------- */
@@ -827,7 +827,7 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
       page.querySelector('[data-demo-login]')?.addEventListener('click', () => {
         page.querySelector('#al-account').value = 'TH-2026-0871';
         page.querySelector('#al-password').value = 'thdemo2026';
-        enter({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', at:Date.now() }, '示例账号登录成功');
+        enter({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', demo:true, at:Date.now() }, '示例账号登录成功');
       });
 
       form.addEventListener('submit', e => {
@@ -843,11 +843,8 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
           if (hitKey) {
             const a = accounts[hitKey];
             if (a.password !== pwd) return errorBox('账号或密码不正确。');
-            return enter({ roleKey:a.roleKey || 'citizen', person:a.person, no:a.no, state:a.state || '待审核', at:Date.now() },
+            return enter(sessionFromAccount(a),
               isPending(a) ? '账号待审核，当前仅可查阅公开内容' : '登录成功，' + a.person);
-          }
-          if (/^1\d{10}$/.test(acc) || /^TH-\d{4}-\d{4}$/i.test(acc)) {
-            return enter({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', at:Date.now() });
           }
           return errorBox('未查询到该账号。请核对信息，或先办理账号登记。');
         }
@@ -855,7 +852,9 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
         const code = page.querySelector('#al-code').value.trim();
         if (!/^1\d{10}$/.test(phone)) return errorBox('请填写 11 位手机号。');
         if (code !== '000000') return errorBox('验证码不正确。演示验证码为 000000。');
-        enter({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', at:Date.now() });
+        const account = getAccounts()[phone];
+        if (!account) return errorBox('该手机号尚未登记，请先注册账号。');
+        enter(sessionFromAccount(account), isPending(account) ? '账号待审核，当前仅可查阅公开内容' : '登录成功，' + account.person);
       });
       return;
     }
@@ -947,9 +946,14 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
       const no = 'TH-' + year + '-' + String(Math.floor(Math.random() * 9000) + 1000);
       const receipt = 'HD-' + year + '-' + String(Math.floor(Math.random() * 900000) + 100000);
       const accounts = getAccounts();
-      accounts[phone] = { person, password: page.querySelector('#rg-password').value, roleKey:'citizen', state:'待审核', no, receipt };
+      accounts[phone] = {
+        person, password:page.querySelector('#rg-password').value, roleKey:'citizen',
+        state:'待审核', no, receipt, phone,
+        identityStatus:'待审核', identityReceipt:receipt,
+        identity:{ name:person, idNo:page.querySelector('#rg-id').value.trim(), region:page.querySelector('#rg-region').value.trim(), submittedAt:Date.now() }
+      };
       writeJSON(ACCOUNTS_KEY, accounts);
-      pendingSession = { roleKey:'citizen', person, no, state:'待审核', at:Date.now() };
+      pendingSession = sessionFromAccount(accounts[phone]);
       page.querySelector('[data-done-no]').textContent = no;
       page.querySelector('[data-done-receipt]').textContent = receipt;
       page.querySelector('[data-done-name]').textContent = person;
@@ -971,7 +975,7 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
     });
 
     page.querySelector('[data-demo-enter]')?.addEventListener('click', () => {
-      setSession({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', at:Date.now() });
+      setSession({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'正常', demo:true, at:Date.now() });
       syncChrome();
       refreshRoute();
       toast('示例账户登录成功');
@@ -1077,6 +1081,63 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
     if (window.PORTAL_ACCOUNT?.refresh) window.PORTAL_ACCOUNT.refresh();
   }
 
+  function reactHost(tab) {
+    const update = patch => {
+      const current = getSession();
+      if (!current) return null;
+      const next = { ...current, ...patch, at:Date.now() };
+      setSession(next);
+      const accounts = getAccounts();
+      const key = current.phone || Object.keys(accounts).find(k => accounts[k].no === current.no);
+      if (key && accounts[key]) {
+        accounts[key] = { ...accounts[key], ...patch };
+        writeJSON(ACCOUNTS_KEY, accounts);
+      }
+      syncChrome();
+      return next;
+    };
+    return {
+      session: getSession(),
+      initialTab: TAB_IDS.includes(tab) ? tab : 'overview',
+      onRoleSwitch(key) {
+        if (!getSession()?.demo) return;
+        const next = ROLES[key];
+        if (next) update({ roleKey:key, person:next.person, no:next.no, state:next.state });
+      },
+      onIdentitySubmit(payload) {
+        const current = getSession();
+        if (!current) return { ok:false, message:'登录状态已失效，请重新登录' };
+        if (current.identityStatus === '已通过') return { ok:false, message:'实名信息已通过核验，不能重复提交' };
+        const name = String(payload?.name || '').trim();
+        const idNo = String(payload?.idNo || '').trim();
+        const region = String(payload?.region || '').trim();
+        if (name.length < 2) return { ok:false, message:'请填写与户籍登记一致的姓名' };
+        if (idNo.length < 8) return { ok:false, message:'请填写有效的身份核验号或户籍编号' };
+        if (!region) return { ok:false, message:'请填写所属辖区' };
+        const receipt = current.identityStatus === '待审核' && current.identityReceipt ? current.identityReceipt : reviewReceipt();
+        const session = update({
+          person:name, state:'待审核', identityStatus:'待审核', identityReceipt:receipt,
+          identity:{ name, idNo, region, submittedAt:Date.now() }
+        });
+        return { ok:true, session, message:'实名信息已提交，审核结果生成前账号保持待审核状态' };
+      },
+      onSaveProfile(name) {
+        update({ person:name });
+      },
+      onLogout() {
+        clearSession();
+        syncChrome();
+        window.location.hash = '#/login';
+      },
+      onReset() {
+        clearSession();
+        try { localStorage.removeItem(ACCOUNTS_KEY); } catch {}
+        syncChrome();
+        window.location.hash = '#/login';
+      },
+    };
+  }
+
   window.PORTAL_ACCOUNT = {
     html: { login: loginHtml, register: registerHtml, account: accountHtml },
     mount(view) {
@@ -1087,6 +1148,7 @@ ${isPending(s) ? '<div class="acct-notice" style="margin-top:18px"><div><b>账�
       syncChrome();
     },
     syncChrome,
+    reactHost,
     isAuthed: () => Boolean(getSession()),
     refresh: null,
     toast

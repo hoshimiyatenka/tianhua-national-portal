@@ -163,4 +163,15 @@ assert(!colorBundle.includes('process.env.NODE_ENV'), 'React color bundle must n
 assert(!colorBundle.includes('WebGLRenderer'), 'Color lab must remain a 2D experience without a WebGL renderer');
 assert.match(read('index.html'), /assets\/colors-react\.css\?v=/, 'Color lab stylesheet must be loaded by the portal shell');
 assert(!read('index.html').includes('assets/colors.js'), 'Retired native color implementation must stay unlinked');
-console.log(`Themes/content/colors: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries, ${colorConfig.colors.length} colors)`);
+
+const accountBundle = read('assets/account-react.js');
+const accountStyles = read('assets/account-react.css');
+const portalApp = read('assets/app.js');
+assert.match(accountBundle, /window\.PORTAL_ACCOUNT_REACT\s*=/, 'React account bundle must expose the portal bridge');
+assert(!accountBundle.includes('process.env.NODE_ENV'), 'React account bundle must not leak unresolved process.env reads');
+assert(!accountStyles.includes('@tailwind'), 'Account Tailwind directives must be compiled into the formal stylesheet');
+assert.match(accountStyles, /\.grid\{display:grid\}/, 'Account stylesheet must include compiled Tailwind layout utilities');
+assert.match(portalApp, /assets\/account-react\.js\?v=/, 'Account module must be lazy-loaded by the portal router');
+assert.match(portalApp, /assets\/account-react\.css\?v=/, 'Account stylesheet must be lazy-loaded by the portal router');
+assert(!read('index.html').includes('assets/account-react.js'), 'React account bundle must not load on unrelated routes');
+console.log(`Themes/content/colors/account: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries, ${colorConfig.colors.length} colors, React account island ${(accountBundle.length / 1024).toFixed(1)} KiB)`);

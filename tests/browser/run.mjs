@@ -264,6 +264,58 @@ async function tap(cdp, selector) {
   await cdp.click(selector);
 }
 
+async function fill(cdp, selector, value) {
+  await cdp.evaluate(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) throw new Error('找不到输入框：' + ${JSON.stringify(selector)});
+    const setter = Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set;
+    setter.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await sleep(120);
+}
+
+async function assertAccountButtonReset(cdp, label) {
+  const native = await cdp.evaluate(`(() => {
+    const buttons = Array.from(document.querySelectorAll('.th-root button')).filter(el => el.getClientRects().length > 0);
+    return buttons.map(el => {
+      const style = getComputedStyle(el);
+      return {
+        text: el.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40),
+        appearance: style.appearance,
+        background: style.backgroundColor,
+        borderStyle: style.borderTopStyle,
+      };
+    }).filter(item => item.appearance !== 'none'
+      || item.borderStyle === 'outset'
+      || item.borderStyle === 'inset'
+      || item.background === 'rgb(240, 240, 240)');
+  })()`);
+  assertEqual(native.length, 0, `${label}不得残留浏览器默认按钮样式：${JSON.stringify(native)}`);
+}
+
+async function waitForAccount(cdp, tab = 'overview', phrase = '') {
+  const hash = tab === 'overview' ? '#/account' : `#/account/${tab}`;
+  await waitFor(() => cdp.evaluate(`(() => {
+    const root = document.querySelector('[data-account-react-root] .th-account-root');
+    const active = document.querySelector('button[data-acct-tab="${tab}"]');
+    const state = {
+      hash: location.hash,
+      root: !!root,
+      current: active?.getAttribute('aria-current') || null,
+      tabs: [...document.querySelectorAll('[data-acct-tab]')].map(el => ({ tab: el.dataset.acctTab, current: el.getAttribute('aria-current'), html: el.outerHTML.slice(0, 180) })),
+      phrase: !!root && (!${JSON.stringify(phrase)} || root.textContent.includes(${JSON.stringify(phrase)})),
+      api: !!window.PORTAL_ACCOUNT_REACT,
+      host: !!window.PORTAL_ACCOUNT?.reactHost,
+      authed: window.PORTAL_ACCOUNT?.isAuthed(),
+      text: document.querySelector('#view')?.textContent.slice(0, 100),
+    };
+    if (state.hash === ${JSON.stringify(hash)} && state.root && state.current === 'page' && state.phrase) return state;
+    throw new Error(JSON.stringify(state));
+  })()`), { label: `React 个人中心 ${tab}` });
+}
+
 const cases = [
   {
     name: 'accessibility/skip-content-preserves-route',
@@ -328,7 +380,7 @@ const cases = [
       await tap(cdp, '[data-toggle-eye]');
       assertEqual(await cdp.evaluate(`document.querySelector('#al-password').type`), 'password', '密码显示按钮应可恢复隐藏');
       await tap(cdp, '[data-demo-login]');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/account' && document.querySelector('#view').textContent.includes('沈砚清')`), { label: '示例账号进入个人中心' });
+      await waitForAccount(cdp, 'overview', '沈砚清');
       await tap(cdp, '[data-acct-logout]');
       await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出后返回登录页' });
       await sleep(500);
@@ -407,63 +459,411 @@ const cases = [
     },
   },
   {
-    name: 'account/personal-center-copy',
+    name: 'account/react-personal-center',
     async run(cdp) {
       await cdp.viewport(1440, 900);
       await cdp.open_('#/login');
       await tap(cdp, '[data-demo-login]');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/account' && document.querySelector('#view').textContent.includes('沈砚清')`), { label: '示例账户进入个人中心' });
-      const overview = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      await waitForAccount(cdp, 'overview', '沈砚清');
+      const overview = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
       assertIncludes(overview, '沈砚清，您好', '个人中心应使用正式问候');
-      assertIncludes(overview, '状态正常', '正常账号应显示规范状态');
       assertIncludes(overview, '当前账户类别', '个人中心应使用账户类别表述');
       assertIncludes(overview, '待处理事项', '个人中心应使用待处理事项表述');
-      assertIncludes(overview, '当前授权', '个人中心应使用当前授权表述');
+      assertIncludes(overview, '当前授权概览', '个人中心应保留当前授权模块');
       assertIncludes(overview, '公众访问凭证', '个人中心应使用现代访问凭证名称');
       assertExcludes(overview, '在册', '个人中心不得保留在册表述');
       assertExcludes(overview, '待核', '个人中心不得保留待核表述');
       assertExcludes(overview, '你好', '个人中心不得保留口语化问候');
       assertExcludes(overview, '演示身份', '个人中心不得保留演示身份表述');
       assertExcludes(overview, '当前上下文', '个人中心不得保留当前上下文表述');
+      const mounted = await cdp.evaluate(`(() => ({
+        css: !!document.querySelector('link[data-account-react-style]'),
+        grid: getComputedStyle(document.querySelector('.th-account-root .grid')).display,
+        mainCount: document.querySelectorAll('main').length,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+      }))()`);
+      assert(mounted.css, '个人中心样式应按需加载');
+      assertEqual(mounted.grid, 'grid', 'Tailwind 布局样式必须进入生产产物');
+      assertEqual(mounted.mainCount, 1, '个人中心不得嵌套第二个主内容 landmark');
+      assert(mounted.overflow <= 1, `桌面个人中心不应横向溢出：${JSON.stringify(mounted)}`);
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('.th-account-root [data-theme-button]').length`), 0, '个人中心不得提供原型主题预览工具条');
+      await assertAccountButtonReset(cdp, '个人中心概览');
+      const accountNo = await cdp.evaluate(`(() => {
+        const el = document.querySelector('[data-account-no]');
+        const style = getComputedStyle(el);
+        return {
+          text: el.textContent.trim(),
+          background: style.backgroundColor,
+          border: style.borderTopWidth,
+          padding: style.paddingTop,
+          color: style.color,
+        };
+      })()`);
+      assertEqual(accountNo.text, 'TH-2026-0871', '身份卡应显示真实账号编号');
+      assertEqual(accountNo.background, 'rgba(0, 0, 0, 0)', '账号编号不得呈现灰色禁用输入背景');
+      assertEqual(accountNo.border, '0px', '账号编号不得保留按钮边框');
+      assertEqual(accountNo.padding, '0px', '账号编号应保持文本按钮外观');
+      assertEqual(accountNo.color, 'rgb(255, 255, 255)', '账号编号在身份卡上应清晰可读');
+      await tap(cdp, '[data-account-no]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.th-toast')?.textContent.includes('TH-2026-0871')`), { label: '复制账号编号提示' });
       await cdp.screenshot('account-personal-center-desktop');
 
-      await tap(cdp, '[data-acct-tab="permission"]');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/account/permission' && document.querySelector('#view').textContent.includes('可执行操作')`), { label: '访问权限页' });
-      const permission = await cdp.evaluate(`document.querySelector('#view').textContent`);
-      assertIncludes(permission, '访问权限', '权限页应使用访问权限标题');
-      assertIncludes(permission, '当前账户类别', '权限页应使用当前账户类别');
-      assertIncludes(permission, '可执行操作', '权限页应使用可执行操作');
-      assertIncludes(permission, '资源范围', '权限页应使用资源范围');
-      assertIncludes(permission, '禁止操作', '权限页应使用禁止操作');
+      const todoList = await cdp.evaluate(`(() => {
+        const items = Array.from(document.querySelectorAll('[data-todo-item]'));
+        const firstStyle = getComputedStyle(items[0]);
+        const secondStyle = getComputedStyle(items[1]);
+        return {
+          count: items.length,
+          background: firstStyle.backgroundColor,
+          borderWidth: firstStyle.borderTopWidth,
+          borderStyle: firstStyle.borderTopStyle,
+          separatorWidth: secondStyle.borderTopWidth,
+          separatorColor: secondStyle.borderTopColor,
+          cardBorderColor: getComputedStyle(items[0].closest('.th-card')).borderTopColor,
+        };
+      })()`);
+      assertEqual(todoList.count, 3, '待处理事项应保留三条演示记录');
+      assertEqual(todoList.background, 'rgba(0, 0, 0, 0)', '待办条目不得继承浏览器灰色背景');
+      assertEqual(todoList.borderWidth, '0px', '待办条目不得保留浏览器凸起边框');
+      assertEqual(todoList.borderStyle, 'none', '待办条目应使用无边框列表样式');
+      assertEqual(todoList.separatorWidth, '1px', '待办条目之间应使用细线分隔');
+      assertEqual(todoList.separatorColor, todoList.cardBorderColor, '待办分隔线应继承主题卡片边框色');
+      await tap(cdp, '[data-todo-item]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-todo-item]').getAttribute('aria-pressed') === 'true'`), { label: '标记待办已办结' });
+      assertIncludes(await cdp.evaluate(`getComputedStyle(document.querySelector('[data-todo-item] .line-through')).textDecorationLine`), 'line-through', '已办结待办应保留删除线状态');
+      await tap(cdp, '[data-todo-item]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-todo-item]').getAttribute('aria-pressed') === 'false'`), { label: '恢复待办未办结' });
+
+      const themeColors = [];
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await cdp.open_('#/settings');
+        await tap(cdp, `.theme-card[data-theme-button="${theme}"]`);
+        await cdp.open_('#/account');
+        await waitForAccount(cdp, 'overview', '沈砚清');
+        const state = await cdp.evaluate(`({
+          theme: document.documentElement.dataset.theme,
+          saved: localStorage.getItem('tiangong.portal.theme'),
+          brand: getComputedStyle(document.querySelector('.th-account-root')).getPropertyValue('--p-brand').trim().toLowerCase(),
+          expected: window.PORTAL_THEMES.find((item) => item.id === document.documentElement.dataset.theme).brand.toLowerCase(),
+          previews: document.querySelectorAll('.th-account-root [data-theme-button]').length,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        })`);
+        assertEqual(state.theme, theme, `个人中心应消费设置页选中的 ${theme} 主题`);
+        assertEqual(state.saved, theme, `${theme} 主题应写入本机偏好`);
+        assertEqual(state.brand, state.expected, `${theme} 主题应直接继承正式门户主题变量`);
+        assertEqual(state.previews, 0, `${theme} 主题下不得出现原型主题预览工具条`);
+        assert(state.overflow <= 1, `${theme} 主题个人中心不应横向溢出`);
+        themeColors.push(state.brand);
+        await cdp.screenshot(`account-theme-${theme}`);
+      }
+      assertEqual(new Set(themeColors).size, 4, '四套主题应在个人中心呈现不同品牌色');
+      await cdp.open_('#/settings');
+      await tap(cdp, '.theme-card[data-theme-button="01-navy"]');
+      await cdp.open_('#/account');
+      await waitForAccount(cdp, 'overview', '沈砚清');
+
+      const tabChecks = [
+        ['profile', '权威身份信息'],
+        ['security', '登录凭据'],
+        ['permission', '可执行操作'],
+        ['message', '消息通知'],
+        ['favorite', '收藏内容'],
+        ['overview', '待处理事项'],
+      ];
+      for (const [tab, phrase] of tabChecks) {
+        await tap(cdp, `button[data-acct-tab="${tab}"]`);
+        await waitForAccount(cdp, tab, phrase);
+        await assertAccountButtonReset(cdp, `个人中心${tab}页签`);
+      }
+
+      await tap(cdp, 'button[data-acct-tab="permission"]');
+      await waitForAccount(cdp, 'permission', '可执行操作');
+      const permission = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
+      for (const phrase of ['访问权限', '当前账户类别', '可执行操作', '资源范围', '明确禁止操作']) {
+        assertIncludes(permission, phrase, `权限页应保留${phrase}模块`);
+      }
+      await cdp.evaluate(`Array.from(document.querySelectorAll('.th-root button')).find(el => el.textContent.trim() === '申请变更授权').click()`);
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.th-modal')`), { label: '申请变更授权弹窗' });
+      await assertAccountButtonReset(cdp, '申请变更授权弹窗');
+      await cdp.evaluate(`Array.from(document.querySelectorAll('.th-modal button')).find(el => el.textContent.trim() === '取消').click()`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('.th-modal')`), { label: '关闭申请变更授权弹窗' });
 
       await tap(cdp, '[data-role-switch="clerk"]');
-      await waitFor(() => cdp.evaluate(`document.querySelector('#view').textContent.includes('陆知白')`), { label: '切换承办科员账户' });
-      const clerk = await cdp.evaluate(`document.querySelector('#view').textContent`);
-      assertIncludes(clerk, '承办科员', '承办科员账户名称应保留');
-      assertExcludes(clerk, '书手', '承办科员名称不得保留古风别名');
+      await waitForAccount(cdp, 'permission', '陆知白');
+      assertEqual(await cdp.evaluate(`JSON.parse(localStorage.getItem('tiangong.portal.account.session')).roleKey`), 'clerk', '角色切换应同步登录态');
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`), '承办科员', '承办科员账户名称应保留');
 
-      await tap(cdp, '[data-acct-tab="profile"]');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/account/profile' && document.querySelector('#view').textContent.includes('身份信息')`), { label: '个人资料页' });
-      const profile = await cdp.evaluate(`document.querySelector('#view').textContent`);
-      assertIncludes(profile, '本国公民', '身份信息应使用本国公民表述');
+      await tap(cdp, 'button[data-acct-tab="profile"]');
+      await waitForAccount(cdp, 'profile', '权威身份信息');
+      const profile = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
+      assertIncludes(profile, '承办科员', '身份信息应使用当前账户类别表述');
       assertIncludes(profile, '职业状态', '个人资料应使用职业状态字段');
       assertExcludes(profile, '在业人员', '个人资料不得保留在业人员表述');
+      await fill(cdp, '[data-profile-form] input[type="text"]', '陆知白·测试');
+      await tap(cdp, '[data-profile-form] button[type="submit"]');
+      await waitFor(() => cdp.evaluate(`JSON.parse(localStorage.getItem('tiangong.portal.account.session')).person === '陆知白·测试'`), { label: '保存个人资料' });
+      await cdp.open_('#/account/profile');
+      await waitForAccount(cdp, 'profile', '陆知白·测试');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-profile-form] input[type="text"]').value`), '陆知白·测试', '姓名保存后应在重新载入时恢复');
+      await fill(cdp, '[data-profile-form] input[type="text"]', '陆知白');
+      await tap(cdp, '[data-profile-form] button[type="submit"]');
+
+      await tap(cdp, 'button[data-acct-tab="security"]');
+      await waitForAccount(cdp, 'security', '登录凭据');
+      const twoFAInitial = await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-2fa]');
+        return {
+          role: input.getAttribute('role'),
+          checked: input.checked,
+          stars: document.querySelectorAll('.th-2fa-star').length,
+          clouds: document.querySelectorAll('.th-2fa-cloud').length,
+          cloudAnimation: getComputedStyle(document.querySelector('.th-2fa-cloud')).animationName,
+        };
+      })()`);
+      assertEqual(twoFAInitial.role, 'switch', '二次验证应保留可访问的开关语义');
+      assertEqual(twoFAInitial.checked, false, '二次验证初始状态应为关闭');
+      assertEqual(twoFAInitial.stars, 4, '二次验证开关应保留四颗星光元素');
+      assertEqual(twoFAInitial.clouds, 6, '二次验证开关应保留六朵云元素');
+      assertEqual(twoFAInitial.cloudAnimation, 'th2faCloudMove', '二次验证开关应保留云朵循环动效');
+      await tap(cdp, '[data-2fa]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-2fa]').checked && getComputedStyle(document.querySelector('.th-2fa-stars')).opacity === '1'`), { label: '二次验证开启动效' });
+      const twoFAEnabled = await cdp.evaluate(`(() => ({
+        checked: document.querySelector('[data-2fa]').checked,
+        ariaChecked: document.querySelector('[data-2fa]').getAttribute('aria-checked'),
+        animation: getComputedStyle(document.querySelector('.th-2fa-sun-moon')).animationName,
+        starAnimation: getComputedStyle(document.querySelector('.th-2fa-star')).animationName,
+      }))()`);
+      assertEqual(twoFAEnabled.checked, true, '登录二次验证开关应可开启');
+      assertEqual(twoFAEnabled.ariaChecked, 'true', '二次验证开启状态应同步到可访问性属性');
+      assertEqual(twoFAEnabled.animation, 'th2faRotateCenter', '开启时应播放日夜旋转动效');
+      assertEqual(twoFAEnabled.starAnimation, 'th2faStarTwinkle', '开启后星光应继续闪烁');
+      await tap(cdp, '[data-2fa]');
+      await waitFor(() => cdp.evaluate(`!document.querySelector('[data-2fa]').checked && getComputedStyle(document.querySelector('.th-2fa-stars')).opacity === '0'`), { label: '二次验证关闭动效' });
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-2fa]').getAttribute('aria-checked')`), 'false', '二次验证关闭状态应同步到可访问性属性');
+      await cdp.evaluate(`Array.from(document.querySelectorAll('.th-root button')).find(el => el.textContent.trim() === '修改密码').click()`);
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.th-modal')`), { label: '修改密码弹窗' });
+      await assertAccountButtonReset(cdp, '修改密码弹窗');
+      await cdp.evaluate(`Array.from(document.querySelectorAll('.th-modal button')).find(el => el.textContent.trim() === '取消').click()`);
+      await waitFor(() => cdp.evaluate(`!document.querySelector('.th-modal')`), { label: '关闭修改密码弹窗' });
+
+      await tap(cdp, 'button[data-acct-tab="message"]');
+      await waitForAccount(cdp, 'message', '消息通知');
+      await fill(cdp, '[data-message-search]', '安全');
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-message-item]').length === 1`), { label: '消息检索' });
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-message-item]').textContent`), '账号安全提示', '消息检索应命中安全通知');
+      await fill(cdp, '[data-message-search]', '');
+      await tap(cdp, '[data-message-filter="系统"]');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-message-item]').length`), 2, '系统消息筛选应保留两条记录');
+
+      await tap(cdp, 'button[data-acct-tab="favorite"]');
+      await waitForAccount(cdp, 'favorite', '收藏内容');
+      await fill(cdp, '[data-favorite-search]', '公报');
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-favorite-item]').length === 1`), { label: '收藏检索' });
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-favorite-item]').textContent`), '第 47 期国家公报', '收藏检索应命中公报条目');
+
+      await tap(cdp, 'button[data-acct-tab="profile"]');
+      await waitForAccount(cdp, 'profile', '权威身份信息');
+      await tap(cdp, 'button[data-acct-tab="security"]');
+      await waitForAccount(cdp, 'security', '登录凭据');
+      await cdp.evaluate(`history.back()`);
+      await waitForAccount(cdp, 'profile', '权威身份信息');
+      assertEqual(await cdp.evaluate(`location.hash`), '#/account/profile', '浏览器后退应恢复个人资料页签');
+
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-acct-pending]')`), false, '个人中心不得提供待审核状态预览开关');
 
       await cdp.viewport(390, 844);
       await cdp.open_('#/account');
+      await waitForAccount(cdp, 'overview', '陆知白');
       assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, '手机个人中心不应横向溢出');
       await cdp.screenshot('account-personal-center-mobile');
+      await tap(cdp, '[data-acct-menu]');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-acct-menu]').getAttribute('aria-expanded')`), 'true', '手机端个人中心菜单应可展开');
+      await assertAccountButtonReset(cdp, '手机端个人中心菜单');
+      const sidebar = await cdp.evaluate(`(() => {
+        const role = document.querySelector('[data-role-switch="citizen"]');
+        const admin = document.querySelector('[data-role-switch="admin"]');
+        const tab = document.querySelector('button[data-acct-tab="overview"]');
+        return {
+          roleFont: getComputedStyle(role).fontSize,
+          roleBorder: parseFloat(getComputedStyle(role).borderTopWidth),
+          roleHeight: role.getBoundingClientRect().height,
+          adminHeight: admin.getBoundingClientRect().height,
+          tabFont: getComputedStyle(tab).fontSize,
+          tabBorder: parseFloat(getComputedStyle(tab).borderTopWidth),
+          tabHeight: tab.getBoundingClientRect().height,
+        };
+      })()`);
+      assertEqual(sidebar.roleFont, '12px', '角色切换应使用目标稿的 12px 字号');
+      assertEqual(sidebar.roleBorder, 0, '角色切换不得保留浏览器边框');
+      assert(sidebar.roleHeight <= 32, `角色切换按钮应保持紧凑高度：${JSON.stringify(sidebar)}`);
+      assert(Math.abs(sidebar.adminHeight - sidebar.roleHeight) <= 1, '系统管理员角色标签不得换行');
+      assertEqual(sidebar.tabFont, '14px', '侧栏导航应使用目标稿的 14px 字号');
+      assertEqual(sidebar.tabBorder, 0, '侧栏导航不得保留浏览器边框');
+      assert(sidebar.tabHeight <= 44, `侧栏导航应保持目标稿高度：${JSON.stringify(sidebar)}`);
+      await cdp.screenshot('account-mobile-menu');
+
+      await cdp.viewport(320, 720);
+      for (const tab of ['profile', 'security', 'permission', 'message', 'favorite', 'overview']) {
+        if (await cdp.evaluate(`document.querySelector('[data-acct-menu]').getAttribute('aria-expanded') !== 'true'`)) {
+          await tap(cdp, '[data-acct-menu]');
+        }
+        await tap(cdp, `button[data-acct-tab="${tab}"]`);
+        await waitForAccount(cdp, tab);
+        assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, `320px 手机个人中心 ${tab} 页签不应横向溢出`);
+      }
+      await tap(cdp, '[data-acct-menu]');
+      await tap(cdp, '[data-acct-logout]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出个人中心' });
+      assertEqual(await cdp.evaluate(`!!document.querySelector('link[data-account-react-style]')`), false, '离开个人中心后应卸载专属样式');
 
       await cdp.evaluate(`localStorage.setItem('tiangong.portal.account.session', JSON.stringify({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'待核', at:Date.now() }))`);
       await cdp.open_('#/account');
-      const pending = await cdp.evaluate(`document.querySelector('#view').textContent`);
+      await waitForAccount(cdp, 'overview', '账号待审核');
+      const pending = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
       assertIncludes(pending, '账号待审核', '旧待核状态应显示为账号待审核');
       assertIncludes(pending, '待审核期间暂无访问记录', '待审核空状态应使用规范表述');
       assertExcludes(pending, '在册', '待审核页面不得保留在册表述');
       assertExcludes(pending, '待核', '旧状态值不得直接显示给用户');
       await cdp.screenshot('account-pending-mobile');
+
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/login');
+      await tap(cdp, '[data-demo-login]');
+      await waitForAccount(cdp, 'overview', '沈砚清');
+      await tap(cdp, '[data-acct-reset]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !localStorage.getItem('tiangong.portal.account.session') && !localStorage.getItem('tiangong.portal.account.accounts')`), { label: '重置本机演示数据' });
+    },
+  },
+  {
+    name: 'account/identity-review-lifecycle',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/login');
+      await cdp.evaluate(`localStorage.removeItem('tiangong.portal.account.session'); localStorage.removeItem('tiangong.portal.account.accounts')`);
+      await cdp.open_('#/login');
+      await fill(cdp, '#al-account', '13900001111');
+      await fill(cdp, '#al-password', 'thdemo2026');
+      await tap(cdp, '[data-auth-form="login"] button[type="submit"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.auth-error').textContent.includes('未查询到该账号')`), { label: '未登记账号拒绝登录' });
+      assertEqual(await cdp.evaluate(`!!localStorage.getItem('tiangong.portal.account.session')`), false, '登录失败不得创建正常会话');
+
+      await cdp.open_('#/register');
+      await fill(cdp, '#rg-phone', '13800138000');
+      await fill(cdp, '#rg-password', 'thdemo2026');
+      await fill(cdp, '#rg-password2', 'thdemo2026');
+      await tap(cdp, '[data-reg-next]');
+      await fill(cdp, '#rg-name', '林砚舟');
+      await fill(cdp, '#rg-id', 'TJ-2026-110093');
+      await fill(cdp, '#rg-region', '天京市东城区');
+      await fill(cdp, '#rg-captcha', await cdp.evaluate(`document.querySelector('.auth-captcha').textContent`));
+      await tap(cdp, '#rg-agree');
+      await tap(cdp, '[data-auth-form="register"] button[type="submit"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-done-name]')?.textContent === '林砚舟'`), { label: '登记完成' });
+
+      const registered = await cdp.evaluate(`(() => {
+        const account = JSON.parse(localStorage.getItem('tiangong.portal.account.accounts'))['13800138000'];
+        return { ...account, displayedReceipt: document.querySelector('[data-done-receipt]').textContent };
+      })()`);
+      assertEqual(registered.state, '待审核', '新注册账号必须处于待审核状态');
+      assertEqual(registered.identityStatus, '待审核', '注册实名材料必须进入审核流程');
+      assertEqual(registered.identity.name, '林砚舟', '注册姓名必须持久化');
+      assertEqual(registered.identity.idNo, 'TJ-2026-110093', '注册身份核验号必须持久化');
+      assertEqual(registered.identity.region, '天京市东城区', '注册所属辖区必须持久化');
+      assertIncludes(registered.identityReceipt, 'HD-2026-', '实名材料必须生成审核回执');
+      assertEqual(registered.displayedReceipt, registered.identityReceipt, '完成页应显示真实审核回执');
+
+      await tap(cdp, '[data-reg-enter]');
+      await waitForAccount(cdp, 'overview', '林砚舟');
+      const pendingOverview = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
+      assertIncludes(pendingOverview, '账号待审核', '注册后个人中心应显示待审核');
+      assertIncludes(pendingOverview, '访问凭证未签发', '待审核账号不得显示已签发凭证');
+      assertIncludes(pendingOverview, '实名信息审核中', '待处理事项应反映实名材料审核状态');
+      assertIncludes(pendingOverview, registered.identityReceipt, '待处理事项应显示审核回执');
+      assertExcludes(pendingOverview, 'IC-CI', '待审核账号不得显示公众业务凭证');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-role-switch]')`), false, '真实注册账号不得切换演示角色');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-acct-pending]')`), false, '真实账号不得使用状态预览开关');
+
+      await tap(cdp, 'button[data-acct-tab="profile"]');
+      await waitForAccount(cdp, 'profile', '实名身份核验');
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-identity-review]').textContent`), registered.identityReceipt, '个人资料应显示实名审核回执');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-identity-form]')`), false, '已提交实名材料不得重复提交');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-profile-form] input[type="tel"]').value`), '138****8000', '个人资料应使用真实注册手机号脱敏显示');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-identity-detail="所属辖区"]').textContent.includes('天京市东城区')`), true, '个人资料应显示真实登记辖区');
+
       await tap(cdp, '[data-acct-logout]');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出个人中心' });
+      await waitFor(() => cdp.evaluate(`location.hash === '#/login' && !!document.querySelector('[data-auth-form="login"]')`), { label: '退出待审核账号' });
+      await fill(cdp, '#al-account', registered.no);
+      await fill(cdp, '#al-password', 'thdemo2026');
+      await tap(cdp, '[data-auth-form="login"] button[type="submit"]');
+      await waitForAccount(cdp, 'overview', '林砚舟');
+      const restored = await cdp.evaluate(`JSON.parse(localStorage.getItem('tiangong.portal.account.session'))`);
+      assertEqual(restored.state, '待审核', '重新登录必须恢复待审核状态');
+      assertEqual(restored.identityStatus, '待审核', '重新登录必须恢复实名审核状态');
+      assertEqual(restored.identityReceipt, registered.identityReceipt, '重新登录必须恢复原审核回执');
+      assertEqual(restored.identity.idNo, registered.identity.idNo, '重新登录必须恢复已提交身份材料');
+
+      await tap(cdp, 'button[data-acct-tab="permission"]');
+      await waitForAccount(cdp, 'permission', '可执行操作');
+      const pendingPermission = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
+      assertIncludes(pendingPermission, '未签发', '权限页不得显示已签发凭证');
+      assertIncludes(pendingPermission, '仅公开内容', '待审核账号密级上限应为仅公开内容');
+      assertExcludes(pendingPermission, '已授权', '待审核账号不得具有业务操作授权');
+      const domainStates = await cdp.evaluate(`[...document.querySelectorAll('[data-domain-status]')].map(el => el.textContent.trim())`);
+      assertEqual(domainStates.filter(label => label === '公开可阅').length, 5, '待审核账号仅可访问五个公开资源范围');
+      assert(domainStates.every(label => label === '公开可阅' || label === '无权'), `待审核账号不得保留业务范围权限：${domainStates.join('、')}`);
+      const operationStates = await cdp.evaluate(`[...document.querySelectorAll('[data-operation-status]')].map(el => el.textContent.trim())`);
+      assertEqual(operationStates.length, 8, '权限页应完整列出八类操作');
+      assert(operationStates.every(label => label === '未启用'), '待审核账号八类业务操作均不得启用');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-auth-request]')`), false, '待审核账号不得申请变更授权');
+      await cdp.screenshot('account-registered-pending');
+
+      await tap(cdp, 'button[data-acct-tab="favorite"]');
+      await waitForAccount(cdp, 'favorite', '待审核期间收藏功能暂不可用');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-favorite-item]').length`), 0, '待审核账号不得访问演示收藏数据');
+
+      await cdp.evaluate(`(() => {
+        const accountKey = 'tiangong.portal.account.accounts';
+        const sessionKey = 'tiangong.portal.account.session';
+        const accounts = JSON.parse(localStorage.getItem(accountKey));
+        const session = JSON.parse(localStorage.getItem(sessionKey));
+        accounts['13800138000'] = { ...accounts['13800138000'], state:'正常', identityStatus:'已通过', reviewedAt:Date.now() };
+        localStorage.setItem(accountKey, JSON.stringify(accounts));
+        localStorage.setItem(sessionKey, JSON.stringify({ ...session, state:'正常', identityStatus:'已通过', reviewedAt:Date.now() }));
+      })()`);
+      await cdp.open_('#/account/profile');
+      await waitForAccount(cdp, 'profile', '权威身份信息');
+      const approved = await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`);
+      assertIncludes(approved, '已通过', '外部审核通过后应显示实名已通过');
+      assertExcludes(approved, '账号待审核', '审核通过后应移除待审核横幅');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-identity-review]')`), false, '审核通过后不再显示待审核核验卡');
+      await tap(cdp, 'button[data-acct-tab="permission"]');
+      await waitForAccount(cdp, 'permission', '可执行操作');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-auth-request]')`), true, '审核通过后应允许申请变更授权');
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-account-react-root]').textContent`), 'IC-CI', '审核通过后应恢复公民访问凭证');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-role-switch]')`), false, '审核通过不得把真实账号变成演示账号');
+
+      await cdp.evaluate(`localStorage.setItem('tiangong.portal.account.session', JSON.stringify({ roleKey:'citizen', person:'沈砚清', no:'TH-2026-0871', state:'待核', at:Date.now() }))`);
+      await cdp.open_('#/account/profile');
+      await waitForAccount(cdp, 'profile', '实名身份核验');
+      assertEqual(await cdp.evaluate(`!!document.querySelector('[data-identity-form]')`), true, '历史待核会话应能补充实名材料');
+      await fill(cdp, '[data-identity-name]', '沈砚清');
+      await fill(cdp, '[data-identity-id]', 'short');
+      await fill(cdp, '[data-identity-region]', '天京市');
+      await tap(cdp, '[data-identity-submit]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('.th-toast')?.textContent.includes('有效的身份核验号')`), { label: '实名材料边界校验' });
+      assertEqual(await cdp.evaluate(`JSON.parse(localStorage.getItem('tiangong.portal.account.session')).identityStatus || '未提交'`), '未提交', '无效材料不得进入审核');
+      await fill(cdp, '[data-identity-id]', 'TH-HU-2026-0871');
+      await tap(cdp, '[data-identity-submit]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-identity-detail="审核回执编号"]')?.textContent.includes('HD-2026-')`), { label: '实名材料提交回执' });
+      const submitted = await cdp.evaluate(`JSON.parse(localStorage.getItem('tiangong.portal.account.session'))`);
+      assertEqual(submitted.state, '待审核', '历史待核会话提交后应规范为待审核');
+      assertEqual(submitted.identityStatus, '待审核', '实名提交应进入审核中而非自动通过');
+      assertEqual(submitted.identity.idNo, 'TH-HU-2026-0871', '补充实名材料应持久化到会话');
+      assertIncludes(submitted.identityReceipt, 'HD-2026-', '补充实名材料应生成审核回执');
+      await cdp.open_('#/account/profile');
+      await waitForAccount(cdp, 'profile', '实名身份核验');
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-identity-review]').textContent`), submitted.identityReceipt, '刷新后应恢复实名审核回执');
+      await cdp.screenshot('account-identity-submitted');
     },
   },
   {
@@ -2973,6 +3373,42 @@ const cases = [
     },
   },
   {
+    name: 'content/topic-directory-copy',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/topics');
+      const cards = await cdp.evaluate(`(() => ({
+        count: document.querySelectorAll('.topic-row').length,
+        questions: [...document.querySelectorAll('.topic-row-q')].filter(el => el.textContent.trim()).length,
+        related: document.querySelectorAll('.topic-row-meta').length,
+        nested: document.querySelectorAll('.topic-row a a').length,
+        hero: document.querySelector('.topics-hero .lead-text').textContent,
+        note: document.querySelector('.topics-hero-note p').textContent,
+        tail: document.querySelector('.topics-tail').textContent,
+      }))()`);
+      assertEqual(cards.count, 13, '专题目录应保留十三篇');
+      assertEqual(cards.questions, 13, '每篇专题均应显示核心问题');
+      assertEqual(cards.related, 13, '专题条目应显示关联机构数量');
+      assertEqual(cards.nested, 0, '专题条目不得嵌套链接');
+      assertIncludes(cards.hero, '集中查阅国家机构设置、职责分工与相互关系。', '专题导语应使用简洁正式表述');
+      assertIncludes(cards.note, '专题依据机构名录编制', '专题说明应明确编制依据');
+      assertIncludes(cards.tail, '经审定后公开发布', '专题目录应说明发布要求');
+      await cdp.screenshot('topics-official-copy-desktop');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/topics');
+      assert(await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`) <= 1, '专题目录窄屏不应横向滚动');
+      await cdp.screenshot('topics-official-copy-mobile');
+
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/topics/administration');
+      const detail = await cdp.evaluate(`document.querySelector('#main').textContent`);
+      assertIncludes(detail, '国务院首长为国务院总理', '专题正文应保留已确认的职务事实');
+      assertExcludes(detail, '直属与部委的分界', '专题正文应使用现代政务表述');
+      await cdp.screenshot('topics-official-copy-detail');
+    },
+  },
+  {
     name: 'content/reading-navigation',
     async run(cdp) {
       await cdp.viewport(1440, 900);
@@ -3259,7 +3695,7 @@ const cases = [
       })()`);
       assert(Math.abs(stageLayout.shellHeight - stageLayout.stageHeight) <= 1, `色场不应被色卡列表撑高：${JSON.stringify(stageLayout)}`);
       assert(stageLayout.titleTop >= stageLayout.centerTop && stageLayout.titleBottom <= stageLayout.centerBottom, `色名应保持在色场中部：${JSON.stringify(stageLayout)}`);
-      assertEqual(await cdp.evaluate(`document.title`), '色彩库 — 资源库中转中心 — 天华帝国 · 国家综合门户', '配色库应设置页面标题');
+      assertEqual(await cdp.evaluate(`document.title`), '色彩库 — 资源库中转中心 — 天华帝国 · 国家综合门户', '色彩库应设置页面标题');
       assertEqual(await cdp.evaluate(`document.querySelector('.main-nav [data-nav="resources"]')?.getAttribute('aria-current')`), 'page', '主导航应高亮资源库');
       assertEqual(await cdp.evaluate(`document.querySelector('#color-name').textContent`), '朱砂', '深链接应选中对应颜色');
       assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 70, 17)', '色场应使用选中颜色作为背景');
@@ -3284,7 +3720,28 @@ const cases = [
         return { tag: target?.tagName, cls: target?.className, id: target?.closest('[data-color-id]')?.dataset.colorId, rect: { x:r.x,y:r.y,w:r.width,h:r.height } };
       })()`);
       assertEqual(hit.id, 'dailan', `色卡点击位置不应被遮挡：${JSON.stringify(hit)}`);
+      const titleAnchor = await cdp.evaluate(`(() => {
+        const title = document.querySelector('#color-name').getBoundingClientRect();
+        return { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      })()`);
       await cdp.click('[data-color-id="dailan"]');
+      const titleDuringSwitch = await cdp.evaluate(`(() => {
+        const title = document.querySelector('#color-name').getBoundingClientRect();
+        const center = document.querySelector('.color-stage-center').getBoundingClientRect();
+        return {
+          count: document.querySelectorAll('#color-name').length,
+          x: title.x + title.width / 2,
+          y: title.y + title.height / 2,
+          top: title.top,
+          bottom: title.bottom,
+          centerTop: center.top,
+          centerBottom: center.bottom,
+        };
+      })()`);
+      assertEqual(titleDuringSwitch.count, 1, '色名过渡期间应只保留一个固定标题容器');
+      assert(Math.abs(titleDuringSwitch.x - titleAnchor.x) <= 1 && Math.abs(titleDuringSwitch.y - titleAnchor.y) <= 1, `色名切换时不应挪动位置：${JSON.stringify({ titleAnchor, titleDuringSwitch })}`);
+      assert(titleDuringSwitch.top >= titleDuringSwitch.centerTop && titleDuringSwitch.bottom <= titleDuringSwitch.centerBottom, `色名过渡期间不应溢出色场：${JSON.stringify(titleDuringSwitch)}`);
+      await cdp.screenshot('colors-title-transition-desktop');
       await waitFor(() => cdp.evaluate(`document.querySelector('#color-name')?.textContent === '黛蓝'`), { label: '色名切换为黛蓝' });
       assertEqual(await cdp.evaluate(`document.querySelector('#color-name').textContent`), '黛蓝', '点击色卡应切换颜色');
       await sleep(800);
@@ -3321,12 +3778,14 @@ const cases = [
       await cdp.screenshot('colors-stage-desktop');
       await cdp.evaluate(`document.querySelector('[data-color-id="tenghuang"]').click()`);
       await waitFor(() => cdp.evaluate(`document.querySelector('#color-name')?.textContent === '藤黄'`), { label: '切换浅色验证文字对比' });
+      await waitFor(() => cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor === 'rgb(255, 182, 30)'`), { label: '浅色背景完成过渡' });
       assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 182, 30)', '浅色色场应准确显示藤黄');
       assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).color`), 'rgb(21, 21, 21)', '浅色背景应自动使用深色文字');
       await cdp.screenshot('colors-light-desktop');
 
       await cdp.viewport(390, 844);
       await cdp.open_('#/resources/colors', { ready: '#color-name' });
+      await sleep(800);
       const mobile = await cdp.evaluate(`(() => ({
         overflow: document.documentElement.scrollWidth - innerWidth,
         stageHeight: Math.round(document.querySelector('.color-stage').getBoundingClientRect().height),
@@ -3340,6 +3799,20 @@ const cases = [
       assert(mobile.familyHeights.every(height => height >= 44), `配色库窄屏色系筛选触控高度不足：${JSON.stringify(mobile.familyHeights)}`);
       assertEqual(mobile.navCount, 7, '配色库窄屏主导航应保留七项');
       await cdp.screenshot('colors-mobile');
+      const mobileTitleAnchor = await cdp.evaluate(`(() => {
+        const title = document.querySelector('#color-name').getBoundingClientRect();
+        return { x: title.x + title.width / 2, y: title.y + title.height / 2 };
+      })()`);
+      await cdp.evaluate(`document.querySelector('[data-color-id="dailan"]').click()`);
+      await sleep(90);
+      const mobileTitleDuringSwitch = await cdp.evaluate(`(() => {
+        const title = document.querySelector('#color-name').getBoundingClientRect();
+        const stage = document.querySelector('.color-stage').getBoundingClientRect();
+        return { x: title.x + title.width / 2, y: title.y + title.height / 2, top: title.top, bottom: title.bottom, stageTop: stage.top, stageBottom: stage.bottom };
+      })()`);
+      assert(Math.abs(mobileTitleDuringSwitch.x - mobileTitleAnchor.x) <= 1 && Math.abs(mobileTitleDuringSwitch.y - mobileTitleAnchor.y) <= 1, `窄屏色名切换时不应挪动位置：${JSON.stringify({ mobileTitleAnchor, mobileTitleDuringSwitch })}`);
+      assert(mobileTitleDuringSwitch.top >= mobileTitleDuringSwitch.stageTop && mobileTitleDuringSwitch.bottom <= mobileTitleDuringSwitch.stageBottom, `窄屏色名过渡期间不应溢出色场：${JSON.stringify(mobileTitleDuringSwitch)}`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('#color-name')?.textContent === '黛蓝'`), { label: '窄屏色名切换为黛蓝' });
 
       for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
         await cdp.open_('#/settings');

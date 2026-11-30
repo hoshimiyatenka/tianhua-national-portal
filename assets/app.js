@@ -44,6 +44,8 @@
   let dirPromise = null;
   let dirError = '';
   let colorsPromise = null;
+  let accountReactPromise = null;
+  let accountReactStylePromise = null;
   const dirById = new Map();
   const dirKids = new Map();
   const treeOpen = new Set(SUPREME);
@@ -1709,10 +1711,10 @@ ${docs.length ? `<h3>制度与专题</h3>${docs.map(doc => `<a class="detail-chi
     <div class="toc-side">每章末尾列出关联机构，可直接查看职责与上下级。<br><a href="${esc(back)}">返回机构名录 →</a></div></div>` : ''}</div>
 </div>
 ${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
-<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>${related.length ? '延伸阅读' : '继续查阅'}</h2></div><div class="chapter-body">
+<section class="chapter-block"><div class="chapter-rail"><span class="chapter-number">·</span><h2>${related.length ? '相关专题' : '参考资料'}</h2></div><div class="chapter-body">
   ${related.map(t => `<a class="detail-child" href="${topicHref(t.slug)}">${esc(t.title)} →<small>${esc(t.subtitle)}</small></a>`).join('')}
   <a class="reading-back" href="${esc(back)}">返回机构名录 ${arrow}</a>
-  <p class="reading-source">本页内容依据${esc(doc.source)}；未收录的公报、统计与地方资料不设栏目。</p>
+  <p class="reading-source">本页内容依据${esc(doc.source)}编制。</p>
 </div></section></div>`;
   }
   function topicsHtml(){
@@ -1728,32 +1730,32 @@ ${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
 </a>`;
     }).join('');
     const notice = state.missing === 'topic'
-      ? `<div class="notice" role="status">未找到该专题，可能已改名或合并。<a href="#/topics">返回专题目录</a></div>`
+      ? `<div class="notice" role="status">未找到该专题。<a href="#/topics">返回专题目录</a></div>`
       : '';
     return `<div class="topics-page" id="main">${notice ? `<div class="wrap">${notice}</div>` : ''}
   <header class="topics-hero"><div class="wrap topics-hero-grid">
     <div class="topics-hero-main">
       <div class="eyebrow">TOPIC LIBRARY · 专题公开</div>
       <h1>专题公开</h1>
-      <p class="lead-text">${DOCS.topics.length} 篇专题按主题编排，每篇章末列出关联机构与延伸阅读。</p>
+      <p class="lead-text">集中查阅国家机构设置、职责分工与相互关系。</p>
       <div class="topics-hero-meta">
         <span><b>${String(DOCS.topics.length).padStart(2, '0')}</b>主题专题</span>
         <span><b>${String(topicOrgCount).padStart(2, '0')}</b>关联机构</span>
       </div>
     </div>
     <aside class="topics-hero-note">
-      <span class="note-label">阅览说明</span>
-      <p>专题按原稿编排，每篇章末列出关联机构与延伸阅读，可直接进入机构名录查看职责与上下级。</p>
+      <span class="note-label">专题说明</span>
+      <p>专题依据机构名录编制，可查阅关联机构的职责与隶属关系。</p>
       <a href="#/institutions">返回机构名录 →</a>
     </aside>
   </div></header>
 
   <section class="topics-directory"><div class="wrap">
     <div class="topics-dir-head">
-      <div><div class="eyebrow">TOPIC INDEX</div><h2>专题目录</h2><p>${DOCS.topics.length} 篇专题，按主题编排；每篇章末可进入关联机构。</p></div>
-      <div class="topics-dir-count"><b>${String(DOCS.topics.length).padStart(2, '0')}</b><span>篇在册</span></div>
+      <div><div class="eyebrow">TOPIC INDEX</div><h2>专题目录</h2><p>按主题查阅机构设置与职责分工。</p></div>
+      <div class="topics-dir-count"><b>${String(DOCS.topics.length).padStart(2, '0')}</b><span>篇专题</span></div>
     </div>
-    <div class="topics-list">${rows}<div class="topics-tail"><span>编纂说明</span><p>专题随公报与机构调整增补；未定稿篇目不入目录。</p></div></div>
+    <div class="topics-list">${rows}<div class="topics-tail"><span>编制说明</span><p>专题依据正式名录编订，经审定后公开发布。</p></div></div>
   </div></section>
 </div>`;
   }
@@ -2193,7 +2195,7 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     if (colorsPromise) return colorsPromise;
     colorsPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'assets/colors-react.js?v=20261130b';
+      script.src = 'assets/colors-react.js?v=20261130d';
       script.async = true;
       script.onload = () => window.PORTAL_COLORS ? resolve(window.PORTAL_COLORS) : reject(new Error('色彩库模块未完成初始化'));
       script.onerror = () => { colorsPromise = null; reject(new Error('色彩库模块加载失败')); };
@@ -2253,6 +2255,46 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
 </div>`;
   }
 
+  function loadAccountStyles(){
+    if (accountReactStylePromise) return accountReactStylePromise;
+    accountReactStylePromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector('link[data-account-react-style]');
+      if (existing?.sheet) { resolve(); return; }
+      const link = existing || document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'assets/account-react.css?v=20261130d';
+      link.dataset.accountReactStyle = '';
+      link.onload = () => resolve();
+      link.onerror = () => {
+        link.remove();
+        accountReactStylePromise = null;
+        reject(new Error('个人中心样式载入失败'));
+      };
+      if (!existing) document.head.appendChild(link);
+    });
+    return accountReactStylePromise;
+  }
+
+  function loadAccountModule(){
+    const styleReady = loadAccountStyles();
+    if (window.PORTAL_ACCOUNT_REACT) return styleReady.then(() => window.PORTAL_ACCOUNT_REACT);
+    if (accountReactPromise) return Promise.all([accountReactPromise, styleReady]).then(([api]) => api);
+    accountReactPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/account-react.js?v=20261130f';
+      script.async = true;
+      script.onload = () => window.PORTAL_ACCOUNT_REACT ? resolve(window.PORTAL_ACCOUNT_REACT) : reject(new Error('个人中心模块未完成初始化'));
+      script.onerror = () => { accountReactPromise = null; reject(new Error('个人中心模块载入失败')); };
+      document.head.appendChild(script);
+    });
+    return Promise.all([accountReactPromise, styleReady]).then(([api]) => api);
+  }
+
+  function unloadAccountStyles(){
+    document.querySelectorAll('link[data-account-react-style]').forEach(link => link.remove());
+    accountReactStylePromise = null;
+  }
+
   /* ---------------- 渲染入口 ---------------- */
   function renderLoading(){
     const view = $('#view');
@@ -2273,6 +2315,8 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     readingProgressCleanup();
     const view = $('#view');
     if (window.PORTAL_COLORS?.unmount) window.PORTAL_COLORS.unmount(view);
+    if (window.PORTAL_ACCOUNT_REACT?.unmount) window.PORTAL_ACCOUNT_REACT.unmount(view);
+    if (state.view !== 'account') unloadAccountStyles();
     const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-c', codes:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', login:'layout-b', register:'layout-b', account:'layout-c', 'navy-command':'layout-c', warships:'layout-c', codex:'layout-c', database:'layout-c', downloads:'layout-c', resources:'layout-c', colors:'layout-c' };
     document.body.className = layouts[state.view];
     const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', database:'database', leader:'database', standards:'database', codes:'database', 'navy-command':'institutions', warships:'institutions', reading:'topics', codex:'database', topics:'topics', downloads:'downloads', resources:'resources', colors:'resources' }[state.view];
@@ -2295,7 +2339,15 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       document.body.classList.add('account-surface');
       view.innerHTML = window.PORTAL_ACCOUNT.html.account(state.accountTab);
       document.title = '个人中心 — 天华帝国 · 国家综合门户';
-      window.PORTAL_ACCOUNT.mount(view);
+      if (!window.PORTAL_ACCOUNT.isAuthed()) { window.PORTAL_ACCOUNT.mount(view); return; }
+      loadAccountModule().then(api => {
+        if (state.view !== 'account' || !view.contains(view.querySelector('[data-account-react-root]'))) return;
+        api.mount(view, window.PORTAL_ACCOUNT.reactHost(state.accountTab));
+        view.querySelector('[data-account-react-root]')?.removeAttribute('aria-busy');
+      }).catch(err => {
+        if (state.view !== 'account') return;
+        view.innerHTML = `<div class="wrap" id="main"><h1>个人中心暂时无法载入</h1><p>${esc(err.message)}</p><button class="primary" type="button" data-retry-account-react>重新载入</button></div>`;
+      });
     }
     else if (state.view === 'directory') {
       if (!DIR) {
@@ -2627,6 +2679,8 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
     const retryColors = e.target.closest('[data-retry-colors]');
     if (retryColors) { colorsPromise = null; render(); return; }
+    const retryAccountReact = e.target.closest('[data-retry-account-react]');
+    if (retryAccountReact) { accountReactPromise = null; unloadAccountStyles(); render(); return; }
     const retryLocal = e.target.closest('[data-retry-local]');
     if (retryLocal) {
       localPromise = null; LOCAL = null; localError = '';
@@ -3245,7 +3299,9 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
   /* 海军档案：路由解析与渲染都在 naval.js，这里只把 URL 同步函数交给它 */
   if (window.PORTAL_NAVAL) window.PORTAL_NAVAL.connect(syncUrl);
   /* 账号层：换会话、清数据后要求整页重排时回到这里 */
-  if (window.PORTAL_ACCOUNT) window.PORTAL_ACCOUNT.refresh = () => applyRoute();
+  if (window.PORTAL_ACCOUNT) {
+    window.PORTAL_ACCOUNT.refresh = () => applyRoute();
+  }
   applyTheme(store.get('tiangong.portal.theme') || T[0].id);
   applyRoute();
 })();

@@ -37,6 +37,20 @@ html[data-theme="05-graphite"] {
 /* ---------- 通用件 ---------- */
 .acct-page, .auth-page { color: var(--ink); }
 .acct-page button, .auth-page button { font: inherit; }
+.acct-react-page button[data-role-switch] { border: 0; font-family: inherit; font-size: 12px; line-height: 16px; }
+.acct-react-page button[data-acct-tab] { border: 0; font-family: inherit; font-size: 14px; line-height: 20px; }
+.acct-react-loading {
+  display: grid; place-items: center; align-content: center; gap: 9px;
+  min-height: calc(100vh - 220px); color: var(--muted); text-align: center;
+}
+.acct-react-loading span {
+  width: 24px; height: 24px; border: 2px solid var(--line);
+  border-top-color: var(--action); border-radius: 50%; animation: acctReactSpin .8s linear infinite;
+}
+.acct-react-loading b { color: var(--ink); font-size: 14px; font-weight: 600; }
+.acct-react-loading small { font-size: 11px; }
+@keyframes acctReactSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .acct-react-loading span { animation: none; } }
 .acct-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 10px 20px; border: 1px solid transparent; border-radius: 8px;

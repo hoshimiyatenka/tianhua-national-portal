@@ -27,19 +27,30 @@ function registry() {
 function SplitName({ name }: { name: string }) {
   return (
     <h2 id="color-name" aria-label={name}>
-      {Array.from(name).map((character, index) => (
+      <AnimatePresence initial={false} mode="sync">
         <motion.span
-          key={`${name}-${index}`}
-          className="js-color-character"
+          key={name}
+          className="color-name-layer"
           aria-hidden="true"
-          initial={{ y: '115%', rotateX: -75, opacity: 0 }}
-          animate={{ y: 0, rotateX: 0, opacity: 1 }}
-          exit={{ y: '-45%', rotateX: 35, opacity: 0 }}
-          transition={{ duration: 0.2, delay: 0, ease: easeOut }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24, ease: easeOut }}
         >
-          {character}
+          {Array.from(name).map((character, index) => (
+            <motion.span
+              key={`${name}-${index}`}
+              className="js-color-character"
+              initial={{ y: '115%', rotateX: -75, opacity: 0 }}
+              animate={{ y: 0, rotateX: 0, opacity: 1 }}
+              exit={{ y: '-45%', rotateX: 35, opacity: 0 }}
+              transition={{ duration: 0.32, delay: index * 0.035, ease: easeOut }}
+            >
+              {character}
+            </motion.span>
+          ))}
         </motion.span>
-      ))}
+      </AnimatePresence>
     </h2>
   );
 }
@@ -47,18 +58,29 @@ function SplitName({ name }: { name: string }) {
 function SplitPinyin({ value }: { value: string }) {
   return (
     <p className="color-stage-pinyin" aria-label={value}>
-      {Array.from(value).map((character, index) => (
+      <AnimatePresence initial={false} mode="sync">
         <motion.span
-          key={`${value}-${index}`}
+          key={value}
+          className="color-pinyin-layer"
           aria-hidden="true"
-          initial={{ y: 12, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -8, opacity: 0 }}
-          transition={{ duration: 0.16, delay: 0, ease: easeOut }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: easeOut }}
         >
-          {character}
+          {Array.from(value).map((character, index) => (
+            <motion.span
+              key={`${value}-${index}`}
+              initial={{ y: 12, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -8, opacity: 0 }}
+              transition={{ duration: 0.24, delay: index * 0.012, ease: easeOut }}
+            >
+              {character}
+            </motion.span>
+          ))}
         </motion.span>
-      ))}
+      </AnimatePresence>
     </p>
   );
 }
@@ -87,7 +109,20 @@ function ColorValueButton({
       transition={{ duration: 0.16 }}
     >
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>
+        <AnimatePresence initial={false} mode="sync">
+          <motion.span
+            key={value}
+            className="color-value-text"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: easeOut }}
+          >
+            {value}
+          </motion.span>
+        </AnimatePresence>
+      </strong>
       <small data-copy-state>{copied ? '已复制' : '复制'}</small>
     </motion.button>
   );
@@ -290,37 +325,39 @@ export function ColorLab({ initialId, onSelect }: ColorLabProps) {
             </header>
 
             <div className="color-stage-center">
-              <AnimatePresence mode="sync" initial={false}>
-                <motion.div className="color-stage-copy" key={selected.id}>
-                  <motion.span
-                    className="color-stage-family"
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.28 }}
-                  >
-                    {familyName}色系
-                  </motion.span>
-                  <SplitName name={selected.name} />
-                  <SplitPinyin value={selected.pinyin} />
-                  <motion.div
-                    className="color-values"
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    transition={{ duration: 0.48, delay: 0.2, ease: easeOut }}
-                  >
-                    {values.map(value => (
-                      <ColorValueButton
-                        key={value.kind}
-                        {...value}
-                        copied={copiedKind === value.kind}
-                        onCopy={handleCopy}
-                      />
-                    ))}
-                  </motion.div>
+              <div className="color-stage-copy">
+                <span className="color-stage-family-slot">
+                  <AnimatePresence initial={false} mode="sync">
+                    <motion.span
+                      key={familyName}
+                      className="color-stage-family"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.28, ease: easeOut }}
+                    >
+                      {familyName}色系
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+                <SplitName name={selected.name} />
+                <SplitPinyin value={selected.pinyin} />
+                <motion.div
+                  className="color-values"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.48, delay: 0.2, ease: easeOut }}
+                >
+                  {values.map(value => (
+                    <ColorValueButton
+                      key={value.kind}
+                      {...value}
+                      copied={copiedKind === value.kind}
+                      onCopy={handleCopy}
+                    />
+                  ))}
                 </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
 
             <footer className="color-stage-bottom">
