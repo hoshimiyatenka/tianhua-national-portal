@@ -563,6 +563,7 @@
     if (state.view === 'account') return '#/account' + (state.accountTab && state.accountTab !== 'overview' ? '/' + state.accountTab : '');
     if (state.view === 'database') return '#/database';
     if (state.view === 'downloads') return '#/downloads';
+    if (state.view === 'resources') return '#/resources';
     if (state.view === 'colors') return '#/resources/colors' + (state.colorId ? '/' + encodeURIComponent(state.colorId) : '');
     if (state.view === 'codes') return '#/database/codes' + (state.codeTab && state.codeTab !== 'regions' ? '/' + state.codeTab : '') + (state.codeId ? '/' + encodeURIComponent(state.codeId) : '');
     if (state.view === 'codex') return '#/database/codex' + (state.law ? '/' + encodeURIComponent(state.law) : '');
@@ -671,8 +672,12 @@
     } else if (seg[0] === 'downloads') {
       next.view = 'downloads';
     } else if (seg[0] === 'resources') {
-      next.view = 'colors';
-      next.colorId = seg[1] === 'colors' && seg[2] ? safeDecode(seg[2]) : '';
+      if (seg[1] === 'colors') {
+        next.view = 'colors';
+        next.colorId = seg[2] ? safeDecode(seg[2]) : '';
+      } else {
+        next.view = 'resources';
+      }
     } else if (seg[0] === 'database') {
       if (seg[1] === 'codex') {
         next.view = 'codex';
@@ -2190,11 +2195,62 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       const script = document.createElement('script');
       script.src = 'assets/colors-react.js?v=20261130b';
       script.async = true;
-      script.onload = () => window.PORTAL_COLORS ? resolve(window.PORTAL_COLORS) : reject(new Error('配色库模块未完成初始化'));
-      script.onerror = () => { colorsPromise = null; reject(new Error('配色库模块加载失败')); };
+      script.onload = () => window.PORTAL_COLORS ? resolve(window.PORTAL_COLORS) : reject(new Error('色彩库模块未完成初始化'));
+      script.onerror = () => { colorsPromise = null; reject(new Error('色彩库模块加载失败')); };
       document.head.appendChild(script);
     });
     return colorsPromise;
+  }
+
+  function resourcesHtml(){
+    const data = window.PORTAL_COLORS_DATA || {};
+    const colorCount = (Array.isArray(data.colors) ? data.colors : []).length.toLocaleString('zh-CN');
+    const familyCount = (Array.isArray(data.families) ? data.families : []).length.toLocaleString('zh-CN');
+    return `<div class="rs-hub" id="main">
+  <header class="rs-hero"><div class="wrap rs-hero-grid">
+    <div>
+      <div class="rs-eyebrow"><span>RESOURCE REGISTRY · 资源库</span></div>
+      <h1>资源库中转中心</h1>
+      <p class="rs-lead">集中提供门户公开的色彩与视觉资源。选择资源后进入对应专题库。</p>
+      <div class="rs-hero-meta">
+        <span><b>01</b>资源总数</span>
+        <span><b>${colorCount}</b>色彩记录</span>
+        <span><b>${familyCount}</b>色彩分类</span>
+      </div>
+    </div>
+    <aside class="rs-hero-note">
+      <span class="rs-note-label">收录说明</span>
+      <p>色彩库提供中国传统色的名称、拼音与 HEX 色值，用于界面设计参考；正式出版色卡以发布机构文本为准。</p>
+      <span class="rs-status"><i aria-hidden="true"></i>色彩库已开放</span>
+    </aside>
+  </div></header>
+  <section class="rs-registry wrap" aria-labelledby="resource-registry-title">
+    <div class="rs-reg-head">
+      <div>
+        <div class="rs-eyebrow"><span>REGISTRY INDEX</span></div>
+        <h2 id="resource-registry-title">资源目录</h2>
+        <p>选择资源，进入对应专题库。</p>
+      </div>
+      <div class="rs-reg-count"><b>01</b><span>资源库</span></div>
+    </div>
+    <a class="rs-resource" href="#/resources/colors">
+      <span class="rs-resource-no"><b>01</b><small>RS-01</small></span>
+      <span class="rs-seal" aria-hidden="true">色</span>
+      <span class="rs-resource-main">
+        <span class="rs-resource-kicker">TRADITIONAL CHINESE COLORS</span>
+        <strong>色彩库</strong>
+        <span class="rs-resource-desc">中国传统色名称、拼音与 HEX 色值集中查阅，支持色系筛选、色名检索与色值复制。</span>
+        <span class="rs-tags"><i>色名</i><i>拼音</i><i>HEX</i><i>2D 色场</i></span>
+      </span>
+      <span class="rs-resource-stats">
+        <span><b>${colorCount}</b><small>色彩记录</small></span>
+        <span><b>${familyCount}</b><small>色彩分类</small></span>
+      </span>
+      <span class="rs-resource-go"><b>进入色彩库</b><i aria-hidden="true">→</i></span>
+    </a>
+    <div class="rs-reg-tail"><span>使用说明</span><p>色名与色值用于设计参考；正式出版色卡及规范文件以发布机构文本为准。</p></div>
+  </section>
+</div>`;
   }
 
   /* ---------------- 渲染入口 ---------------- */
@@ -2217,9 +2273,9 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     readingProgressCleanup();
     const view = $('#view');
     if (window.PORTAL_COLORS?.unmount) window.PORTAL_COLORS.unmount(view);
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-c', codes:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', login:'layout-b', register:'layout-b', account:'layout-c', 'navy-command':'layout-c', warships:'layout-c', codex:'layout-c', database:'layout-c', downloads:'layout-c', colors:'layout-c' };
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-c', codes:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', login:'layout-b', register:'layout-b', account:'layout-c', 'navy-command':'layout-c', warships:'layout-c', codex:'layout-c', database:'layout-c', downloads:'layout-c', resources:'layout-c', colors:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', database:'database', leader:'database', standards:'database', codes:'database', 'navy-command':'institutions', warships:'institutions', reading:'topics', codex:'database', topics:'topics', downloads:'downloads', colors:'resources' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', database:'database', leader:'database', standards:'database', codes:'database', 'navy-command':'institutions', warships:'institutions', reading:'topics', codex:'database', topics:'topics', downloads:'downloads', resources:'resources', colors:'resources' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -2270,18 +2326,21 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       view.innerHTML = window.PORTAL_DOWNLOADS.html();
       document.title = '下载中心 — 天华帝国 · 国家综合门户';
       window.PORTAL_DOWNLOADS.mount(view);
+    } else if (state.view === 'resources') {
+      view.innerHTML = resourcesHtml();
+      document.title = '资源库中转中心 — 天华帝国 · 国家综合门户';
     } else if (state.view === 'colors') {
-      document.title = '配色库 — 资源库 — 天华帝国 · 国家综合门户';
+      document.title = '色彩库 — 资源库中转中心 — 天华帝国 · 国家综合门户';
       const mountColors = () => {
         if (state.view !== 'colors' || !window.PORTAL_COLORS) return;
         view.innerHTML = window.PORTAL_COLORS.html(state.colorId);
         window.PORTAL_COLORS.mount(view, state.colorId, id => { state.colorId = id; syncUrl(false); });
       };
       if (window.PORTAL_COLORS) { mountColors(); return; }
-      view.innerHTML = '<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">COLOR LAB</div><h1>配色库</h1><p>正在构建动态色场……</p></div>';
+      view.innerHTML = '<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">COLOR LAB</div><h1>色彩库</h1><p>正在构建动态色场……</p></div>';
       loadColorsModule().then(mountColors).catch(error => {
         if (state.view !== 'colors') return;
-        view.innerHTML = `<div class="wrap" id="main"><h1>配色库暂时无法加载</h1><p>${esc(error.message)}</p><button class="primary" type="button" data-retry-colors>重新加载</button></div>`;
+        view.innerHTML = `<div class="wrap" id="main"><h1>色彩库暂时无法加载</h1><p>${esc(error.message)}</p><button class="primary" type="button" data-retry-colors>重新加载</button></div>`;
       });
     } else if (state.view === 'codes') {
       if (!window.PORTAL_CODES) { view.innerHTML = `<div class="wrap" id="main"><h1>代号数据库模块未载入</h1><p>请确认 assets/codes.js 已随页面加载。</p></div>`; return; }

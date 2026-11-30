@@ -60,7 +60,7 @@ python tools/install_hooks.py
 
 ## 地址
 
-`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/institutions?compare=<id1,id2,id3>`：2–3 个机构的真实字段对比，选择与筛选状态可分享；`#/overview`：机构概览；`#/favorites`：收藏与最近浏览；`#/search?q=<关键词>`：全站检索，覆盖机构、地方政府、国家制度与专题、标准条款、干部资料库和战舰档案，分类条件通过 `type` 参数分享；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文；`#/navy-command`：海军总府独立页，包含机构概况与战舰名录；`#/warships`：战舰档案直达地址，兼容既有链接。海军总府的首页卡片、机构名录、组织树与检索结果统一进入独立页；其检索、编制、舰种、排序、分页与选中舰船均保存在地址中。
+`#/`：首页；`#/institutions`：机构名录；`#/institutions/<id>`：机构详情；`#/institutions?compare=<id1,id2,id3>`：2–3 个机构的真实字段对比，选择与筛选状态可分享；`#/overview`：机构概览；`#/favorites`：收藏与最近浏览；`#/search?q=<关键词>`：全站检索，覆盖机构、地方政府、国家制度与专题、标准条款、干部资料库和战舰档案，分类条件通过 `type` 参数分享；`#/governance`：国家制度；`#/topics`：专题目录；`#/topics/<slug>`：专题正文；`#/navy-command`：海军总府独立页，包含机构概况与战舰名录；`#/warships`：战舰档案直达地址，兼容既有链接；`#/resources`：资源库中转中心；`#/resources/colors`：色彩库；`#/resources/colors/<id>`：色彩深链接。海军总府的首页卡片、机构名录、组织树与检索结果统一进入独立页；其检索、编制、舰种、排序、分页与选中舰船均保存在地址中。
 
 正式站点继续使用现有 hash 路由，不因引入 GitHub 管理而改写地址。详细功能见[使用说明](使用说明.md)。
 

@@ -3153,14 +3153,100 @@ const cases = [
     },
   },
   {
-    name: 'resources/color-library',
+    name: 'resources/hub',
     async run(cdp) {
       await cdp.viewport(1280, 900);
       await cdp.open_('#/');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/' && !!document.querySelector('.hero-content h1')`), { label: '首页初始化完成' });
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/' && document.readyState === 'complete' && !!document.querySelector('.hero-content h1')`), { label: '首页刷新完成' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 0, '首页不应预先加载 React 色彩库');
+      await cdp.open_('#/resources');
+      const hub = await cdp.evaluate(`(() => {
+        const nav = document.querySelector('.main-nav [data-nav="resources"]');
+        const card = document.querySelector('.rs-resource');
+        return {
+          title: document.title,
+          heading: document.querySelector('.rs-hero h1')?.textContent.trim(),
+          navHref: nav?.getAttribute('href'),
+          navCurrent: nav?.getAttribute('aria-current'),
+          cardHref: card?.getAttribute('href'),
+          cardText: card?.textContent.replace(/\s+/g, ' ').trim(),
+          pageText: document.querySelector('.rs-hub')?.textContent.replace(/\s+/g, ' ').trim(),
+          cardHeight: card?.getBoundingClientRect().height || 0,
+          scripts: document.querySelectorAll('script[src*="colors-react"]').length,
+          roots: document.querySelectorAll('.color-react-root').length,
+        };
+      })()`);
+      assertEqual(hub.title, '资源库中转中心 — 天华帝国 · 国家综合门户', '资源库中转中心应设置页面标题');
+      assertEqual(hub.heading, '资源库中转中心', '资源库一级页面应显示中转中心标题');
+      assertEqual(hub.navHref, '#/resources', '主导航资源库应进入中转中心');
+      assertEqual(hub.navCurrent, 'page', '中转页应高亮资源库导航');
+      assertEqual(hub.cardHref, '#/resources/colors', '中转页应提供色彩库入口');
+      assertIncludes(hub.cardText, '色彩库', '中转页应登记色彩库');
+      assertIncludes(hub.cardText, '36', '中转页应显示真实色彩记录数');
+      assertIncludes(hub.cardText, '6', '中转页应显示真实色彩分系数');
+      assertExcludes(hub.pageText, '在册', '中转页不应使用在册等旧式措辞');
+      assert(hub.cardHeight >= 44, '色彩库入口应具有足够触控高度');
+      assertEqual(hub.scripts, 0, '中转页不应预先加载 React 色彩库');
+      assertEqual(hub.roots, 0, '中转页不应挂载色彩库');
+      await cdp.screenshot('resources-hub-desktop');
+
+      await cdp.click('.rs-resource');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/resources/colors' && !!document.querySelector('#color-name')`), { label: '从中转页进入色彩库' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 1, '进入色彩库时应按需加载 React 模块');
+      assertEqual(await cdp.evaluate(`document.title`), '色彩库 — 资源库中转中心 — 天华帝国 · 国家综合门户', '色彩库应设置页面标题');
+      await cdp.evaluate(`history.go(-1)`);
+      await waitFor(() => cdp.evaluate(`location.hash === '#/resources' && !!document.querySelector('.rs-hub')`), { label: '返回中转页并完成渲染' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('.color-react-root').length`), 0, '返回中转页后应卸载色彩库');
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/resources' && document.readyState === 'complete' && !!document.querySelector('.rs-hub')`), { label: '中转页刷新完成' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 0, '中转页刷新后不应加载 React 色彩库');
+      await cdp.evaluate(`history.forward()`);
+      await waitFor(() => cdp.evaluate(`location.hash === '#/resources/colors' && !!document.querySelector('#color-name')`), { label: '前进到色彩库' });
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/resources');
+      const mobile = await cdp.evaluate(`(() => {
+        const card = document.querySelector('.rs-resource');
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          cardHeight: card.getBoundingClientRect().height,
+          navHref: document.querySelector('.main-nav [data-nav="resources"]')?.getAttribute('href'),
+        };
+      })()`);
+      assert(mobile.overflow <= 1, `资源库中转中心窄屏不应横向滚动（超出 ${mobile.overflow}px）`);
+      assert(mobile.cardHeight >= 44, '窄屏色彩库入口应具有足够触控高度');
+      assertEqual(mobile.navHref, '#/resources', '窄屏资源库导航应进入中转中心');
+      await cdp.screenshot('resources-hub-mobile');
+      await cdp.evaluate(`document.querySelector('.rs-registry').scrollIntoView({ block: 'start' })`);
+      await sleep(200);
+      await cdp.screenshot('resources-hub-mobile-registry');
+
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await cdp.open_('#/settings');
+        await cdp.evaluate(`document.querySelector('[data-theme-button="${theme}"]').click()`);
+        await cdp.open_('#/resources');
+        assertEqual(await cdp.evaluate(`document.documentElement.dataset.theme`), theme, `资源库中转中心应保留${theme}主题`);
+        assertEqual(await cdp.evaluate(`document.querySelector('.rs-hero h1')?.textContent.trim()`), '资源库中转中心', `${theme}主题下应显示中转中心标题`);
+        assert((await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`)) <= 1, `资源库中转中心在${theme}主题下不应横向溢出`);
+      }
+      await cdp.open_('#/settings');
+      await cdp.evaluate(`document.querySelector('[data-theme-button="01-navy"]').click()`);
+    },
+  },
+  {
+    name: 'resources/color-library',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.send('Page.navigate', { url: `${BASE}/index.html#/` });
+      await waitFor(() => cdp.evaluate(`location.hash === '#/' && !!document.querySelector('.hero-content h1')`), { label: '首页初始化完成' });
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/' && document.readyState === 'complete' && !!document.querySelector('.hero-content h1')`), { label: '首页刷新完成' });
       assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 0, '首页不应预先加载 React 配色库');
       await cdp.evaluate(`localStorage.setItem('tianhua-color-mode', '3d')`);
       await cdp.open_('#/resources/colors/zhusha', { ready: '#color-name' });
-      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 1, '进入配色库时应按需加载 React 模块');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 1, '深链进入色彩库时应按需加载 React 模块');
       assertEqual(await cdp.evaluate(`document.querySelectorAll('canvas, [data-mode-button], [data-color-mode]').length`), 0, '配色库应只保留 2D，不创建 WebGL 画布或模式切换');
       assertEqual(await cdp.evaluate(`localStorage.getItem('tianhua-color-mode')`), null, '应清除旧版 3D 模式偏好');
       assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 70, 17)', '2D 色场应准确显示选中色');
@@ -3173,7 +3259,7 @@ const cases = [
       })()`);
       assert(Math.abs(stageLayout.shellHeight - stageLayout.stageHeight) <= 1, `色场不应被色卡列表撑高：${JSON.stringify(stageLayout)}`);
       assert(stageLayout.titleTop >= stageLayout.centerTop && stageLayout.titleBottom <= stageLayout.centerBottom, `色名应保持在色场中部：${JSON.stringify(stageLayout)}`);
-      assertEqual(await cdp.evaluate(`document.title`), '配色库 — 资源库 — 天华帝国 · 国家综合门户', '配色库应设置页面标题');
+      assertEqual(await cdp.evaluate(`document.title`), '色彩库 — 资源库中转中心 — 天华帝国 · 国家综合门户', '配色库应设置页面标题');
       assertEqual(await cdp.evaluate(`document.querySelector('.main-nav [data-nav="resources"]')?.getAttribute('aria-current')`), 'page', '主导航应高亮资源库');
       assertEqual(await cdp.evaluate(`document.querySelector('#color-name').textContent`), '朱砂', '深链接应选中对应颜色');
       assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 70, 17)', '色场应使用选中颜色作为背景');
