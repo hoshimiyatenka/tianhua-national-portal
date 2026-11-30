@@ -2657,13 +2657,16 @@ const cases = [
           background: style.backgroundColor,
           linkBackground: getComputedStyle(link).backgroundColor,
           iconTransform: getComputedStyle(icon).transform,
+          iconDisplay: getComputedStyle(icon).display,
+          hoverFine: matchMedia('(hover:hover) and (pointer:fine)').matches,
         };
       })()`);
       assert(motion.properties.includes('transform') && motion.properties.includes('width'), `共享滑块应过渡位置与宽度：${motion.properties}`);
       assert(motion.durations.split(',').every(value => parseFloat(value) > 0), `共享滑块动效应有正时长：${motion.durations}`);
       assertEqual(motion.background, 'rgb(17, 19, 24)', '共享滑块应使用墨黑背景');
       assertEqual(motion.linkBackground, 'rgba(0, 0, 0, 0)', '当前导航项本身不应再绘制黑色背景');
-      assert(motion.iconTransform !== 'none', '当前导航图标应有缩放效果');
+      if (motion.hoverFine) assert(motion.iconTransform !== 'none', '当前导航图标应有缩放效果');
+      else assertEqual(motion.iconDisplay, 'none', '无指针环境应隐藏导航图标');
       for (const [name, actual, expected] of [
         ['X', motion.x, motion.linkX], ['Y', motion.y, motion.linkY],
         ['宽度', motion.width, motion.linkWidth], ['高度', motion.height, motion.linkHeight],
