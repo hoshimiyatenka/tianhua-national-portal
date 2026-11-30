@@ -72,7 +72,7 @@ feat(router)!: 调整机构详情地址格式
 ## 4. 文件与代码规则
 
 - 文本 UTF-8，通常 LF；Windows `.bat` 使用 CRLF。遵循 `.editorconfig`、`.gitattributes`，不做无关整文件换行重写。
-- 沿用当前原生 HTML/CSS/JavaScript 和 Python 标准库工具，不因单次需求自行迁移框架。新增依赖需说明必要性、替代方案、维护影响，并提交相应锁文件。
+- 门户主体沿用当前原生 HTML/CSS/JavaScript 和 Python 标准库工具，不因单次需求自行迁移框架。配色库是已授权的局部 React 例外：只在 `src/colors/` 维护组件，通过 Vite 生成 `assets/colors-react.js` 与 `assets/colors-react.css`，并保留按需加载。新增依赖需说明必要性、替代方案、维护影响，并提交相应锁文件。
 - CSS 优先使用现有主题变量；共用逻辑放到正式 `assets/`，不要把同一修复复制到三套独立应用。
 - 保留现有 hash 路由、按需加载全量目录和当前页渲染策略。更改地址、ID、储存键时必须考虑旧链接及浏览器状态。
 - 不仅按名称去重机构：不同上级下可能合法存在同名处室。机构识别与引用使用稳定 ID。
@@ -97,7 +97,7 @@ git push -u origin feat/institution-filter
 
 以上暂存路径仅为示例，应按实际改动选择。生成数据变更必须暂存对应源文档、生成器规则或允许的精选元数据及两份生成输出。首次初始化审阅全部文件后可统一暂存。
 
-`python tools/check_repository.py` 会核验文本与本地资源、Python/JavaScript 语法、主题、机构层级及引用，并在临时目录重跑生成器验证输出一致性。检查不会覆盖正式数据。它不等同于浏览器 UI 验证。
+`python tools/check_repository.py` 会核验文本与本地资源、Python/JavaScript 语法、主题、机构层级、配色数据及引用，并在临时目录重跑生成器验证输出一致性。修改配色库源码后先运行 `npm run build:colors`，CI 会重新构建并检查正式产物无差异。检查不会覆盖正式数据，也不等同于浏览器 UI 验证。
 
 UI、路由或交互变更还需实际打开页面：检查四套主题、桌面与手机、长名称、无结果状态、机构详情、浏览器前进后退及滚动。性能改动说明数据规模与测量条件，不用虚构时延数字。
 

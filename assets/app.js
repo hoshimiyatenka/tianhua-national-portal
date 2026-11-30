@@ -43,6 +43,7 @@
   let DIR = null;
   let dirPromise = null;
   let dirError = '';
+  let colorsPromise = null;
   const dirById = new Map();
   const dirKids = new Map();
   const treeOpen = new Set(SUPREME);
@@ -561,6 +562,8 @@
     if (state.view === 'register') return '#/register';
     if (state.view === 'account') return '#/account' + (state.accountTab && state.accountTab !== 'overview' ? '/' + state.accountTab : '');
     if (state.view === 'database') return '#/database';
+    if (state.view === 'downloads') return '#/downloads';
+    if (state.view === 'colors') return '#/resources/colors' + (state.colorId ? '/' + encodeURIComponent(state.colorId) : '');
     if (state.view === 'codes') return '#/database/codes' + (state.codeTab && state.codeTab !== 'regions' ? '/' + state.codeTab : '') + (state.codeId ? '/' + encodeURIComponent(state.codeId) : '');
     if (state.view === 'codex') return '#/database/codex' + (state.law ? '/' + encodeURIComponent(state.law) : '');
     if (state.view === 'leader') return '#/database/leaders' + (state.person ? '/' + encodeURIComponent(state.person) : '');
@@ -616,7 +619,7 @@
     const [path, qs] = raw.split('?');
     const seg = path.split('/').filter(Boolean);
     const p = new URLSearchParams(qs || '');
-    const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', accountTab:'overview', searchType:'all', badOrg:'', compare:[], compareNotice:'', localId:'', badLocal:'', codeTab:'regions', codeId:'' };
+    const next = { view:'home', doc:'', org:'', person:'', q:'', branch:'all', sector:'全部领域', level:'all', parent:'', page:1, size:25, missing:'', accountTab:'overview', searchType:'all', badOrg:'', compare:[], compareNotice:'', localId:'', badLocal:'', codeTab:'regions', codeId:'', colorId:'' };
     if (seg[0] === 'institutions') {
       if (seg[1] === NAVY_COMMAND_ID) {
         next.view = 'navy-command';
@@ -665,6 +668,11 @@
       // 国家制度专题已删除，旧地址回到专题目录
       next.view = 'topics';
       try { history.replaceState(history.state, '', location.pathname + location.search + '#/topics'); } catch (e) {}
+    } else if (seg[0] === 'downloads') {
+      next.view = 'downloads';
+    } else if (seg[0] === 'resources') {
+      next.view = 'colors';
+      next.colorId = seg[1] === 'colors' && seg[2] ? safeDecode(seg[2]) : '';
     } else if (seg[0] === 'database') {
       if (seg[1] === 'codex') {
         next.view = 'codex';
@@ -2175,6 +2183,20 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     view.innerHTML = favoritesHtml();
   }
 
+  function loadColorsModule(){
+    if (window.PORTAL_COLORS) return Promise.resolve(window.PORTAL_COLORS);
+    if (colorsPromise) return colorsPromise;
+    colorsPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/colors-react.js?v=20261130b';
+      script.async = true;
+      script.onload = () => window.PORTAL_COLORS ? resolve(window.PORTAL_COLORS) : reject(new Error('配色库模块未完成初始化'));
+      script.onerror = () => { colorsPromise = null; reject(new Error('配色库模块加载失败')); };
+      document.head.appendChild(script);
+    });
+    return colorsPromise;
+  }
+
   /* ---------------- 渲染入口 ---------------- */
   function renderLoading(){
     const view = $('#view');
@@ -2194,9 +2216,10 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
   function render(){
     readingProgressCleanup();
     const view = $('#view');
-    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-c', codes:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', login:'layout-b', register:'layout-b', account:'layout-c', 'navy-command':'layout-c', warships:'layout-c', codex:'layout-c', database:'layout-c' };
+    if (window.PORTAL_COLORS?.unmount) window.PORTAL_COLORS.unmount(view);
+    const layouts = { home:'layout-a', directory:'layout-b', reading:'layout-c', leader:'layout-c', standards:'layout-c', codes:'layout-c', topics:'layout-c', search:'layout-c', overview:'layout-c', favorites:'layout-c', local:'layout-c', settings:'layout-c', login:'layout-b', register:'layout-b', account:'layout-c', 'navy-command':'layout-c', warships:'layout-c', codex:'layout-c', database:'layout-c', downloads:'layout-c', colors:'layout-c' };
     document.body.className = layouts[state.view];
-    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', database:'database', leader:'database', standards:'database', codes:'database', 'navy-command':'institutions', warships:'institutions', reading:'topics', codex:'database', topics:'topics' }[state.view];
+    const navKey = { home:'home', directory:'institutions', overview:'institutions', favorites:'institutions', local:'institutions', settings:'settings', database:'database', leader:'database', standards:'database', codes:'database', 'navy-command':'institutions', warships:'institutions', reading:'topics', codex:'database', topics:'topics', downloads:'downloads', colors:'resources' }[state.view];
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
@@ -2242,6 +2265,24 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       view.innerHTML = window.PORTAL_DATABASE.html();
       document.title = '国家数据库中转中心 — 天华帝国 · 国家综合门户';
       window.PORTAL_DATABASE.mount(view);
+    } else if (state.view === 'downloads') {
+      if (!window.PORTAL_DOWNLOADS) { view.innerHTML = `<div class="wrap" id="main"><h1>下载中心模块未载入</h1><p>请确认 assets/downloads.js 已随页面加载。</p></div>`; return; }
+      view.innerHTML = window.PORTAL_DOWNLOADS.html();
+      document.title = '下载中心 — 天华帝国 · 国家综合门户';
+      window.PORTAL_DOWNLOADS.mount(view);
+    } else if (state.view === 'colors') {
+      document.title = '配色库 — 资源库 — 天华帝国 · 国家综合门户';
+      const mountColors = () => {
+        if (state.view !== 'colors' || !window.PORTAL_COLORS) return;
+        view.innerHTML = window.PORTAL_COLORS.html(state.colorId);
+        window.PORTAL_COLORS.mount(view, state.colorId, id => { state.colorId = id; syncUrl(false); });
+      };
+      if (window.PORTAL_COLORS) { mountColors(); return; }
+      view.innerHTML = '<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">COLOR LAB</div><h1>配色库</h1><p>正在构建动态色场……</p></div>';
+      loadColorsModule().then(mountColors).catch(error => {
+        if (state.view !== 'colors') return;
+        view.innerHTML = `<div class="wrap" id="main"><h1>配色库暂时无法加载</h1><p>${esc(error.message)}</p><button class="primary" type="button" data-retry-colors>重新加载</button></div>`;
+      });
     } else if (state.view === 'codes') {
       if (!window.PORTAL_CODES) { view.innerHTML = `<div class="wrap" id="main"><h1>代号数据库模块未载入</h1><p>请确认 assets/codes.js 已随页面加载。</p></div>`; return; }
       view.innerHTML = window.PORTAL_CODES.html(state.codeTab, state.codeId);
@@ -2525,6 +2566,8 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     }
     const retryOv = e.target.closest('[data-retry-overview]');
     if (retryOv) { ovPromise = null; OV = null; render(); return; }
+    const retryColors = e.target.closest('[data-retry-colors]');
+    if (retryColors) { colorsPromise = null; render(); return; }
     const retryLocal = e.target.closest('[data-retry-local]');
     if (retryLocal) {
       localPromise = null; LOCAL = null; localError = '';

@@ -34,8 +34,14 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+      - name: Install locked frontend build dependencies
+        run: npm ci
       - name: Validate PR title or pushed commit messages
         run: python tools/check_commit.py --event "$GITHUB_EVENT_PATH"
+      - name: Build and verify the lazy-loaded color lab
+        run: |
+          npm run build:colors
+          git diff --exit-code -- assets/colors-react.js assets/colors-react.css
       - name: Validate repository, sources and generated data
         run: python tools/check_repository.py
       - name: Browser regression

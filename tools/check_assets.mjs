@@ -144,4 +144,23 @@ assert(referenced.size >= 79, `Distinct referenced institutions dropped below th
 for (const org of directory.filter(item => item.depth === 1)) {
   assert(referenced.has(org.id), `Direct-level institution lost its reading entry: ${org.name} (${org.id})`);
 }
-console.log(`Themes/content: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);
+
+const colorConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/colors.json'), 'utf8'));
+const colorRegistry = jsonAssignment('assets/colors-data.js', 'PORTAL_COLORS_DATA');
+assert.deepEqual(colorRegistry, colorConfig, 'Color registry must match data/colors.json');
+const familyIds = new Set(colorConfig.families.map(item => item.id));
+const colorIds = new Set();
+for (const color of colorConfig.colors) {
+  assert(color.id && !colorIds.has(color.id), `Missing or duplicate color ID: ${color.id}`);
+  assert(color.name && color.pinyin, `Incomplete color record: ${color.id}`);
+  assert(/^#[0-9a-f]{6}$/i.test(color.hex), `Invalid color HEX: ${color.id}`);
+  assert(familyIds.has(color.family), `Unknown color family: ${color.id}`);
+  colorIds.add(color.id);
+}
+const colorBundle = read('assets/colors-react.js');
+assert.match(colorBundle, /window\.PORTAL_COLORS\s*=/, 'React color bundle must expose the portal bridge');
+assert(!colorBundle.includes('process.env.NODE_ENV'), 'React color bundle must not leak unresolved process.env reads');
+assert(!colorBundle.includes('WebGLRenderer'), 'Color lab must remain a 2D experience without a WebGL renderer');
+assert.match(read('index.html'), /assets\/colors-react\.css\?v=/, 'Color lab stylesheet must be loaded by the portal shell');
+assert(!read('index.html').includes('assets/colors.js'), 'Retired native color implementation must stay unlinked');
+console.log(`Themes/content/colors: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries, ${colorConfig.colors.length} colors)`);

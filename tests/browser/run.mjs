@@ -684,10 +684,10 @@ const cases = [
       await cdp.open_('#/institutions');
       const links = await cdp.evaluate(`[...document.querySelectorAll('.main-nav a')].filter(a => a.offsetParent !== null).map(a => a.textContent)`);
       assertEqual(links.length, 7, '窄屏主导航应保留七项');
-      assert(links.includes('国家制度') && links.includes('专题公开'), '窄屏主导航缺少制度或专题');
-      assert(links.includes('国家标准') && links.includes('干部资料库'), '窄屏主导航缺少标准或干部资料库');
+      for (const label of ['首页', '机构名录', '国家数据库', '资源库', '专题公开', '下载中心', '设置']) {
+        assert(links.includes(label), `窄屏主导航缺少${label}`);
+      }
       assert(!links.includes('战舰档案'), '战舰档案不应放在主导航');
-      assert(links.includes('设置'), '窄屏主导航缺少设置入口');
     },
   },
   {
@@ -2538,13 +2538,15 @@ const cases = [
       const searchBtn = await cdp.evaluate(`Math.round(document.querySelector('.searchbox .primary')?.getBoundingClientRect().height || 0)`);
       assert(searchBtn >= 44, `窄屏搜索提交按钮高度不足 44px：${searchBtn}`);
 
-      // 7. 窄屏导航不破坏：七项可到达，设置入口存在
+      // 7. 窄屏导航不破坏：七项可到达，资源库、下载中心与设置入口存在
       const nav = await cdp.evaluate(`(() => {
         const links = [...document.querySelectorAll('.main-nav a')];
-        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]') };
+        return { count: links.length, hasSettings: !!document.querySelector('[data-nav="settings"]'), hasDownloads: !!document.querySelector('[data-nav="downloads"]'), hasResources: !!document.querySelector('[data-nav="resources"]') };
       })()`);
       assertEqual(nav.count, 7, '窄屏主导航应保留七项');
       assert(nav.hasSettings, '窄屏导航应有设置入口');
+      assert(nav.hasDownloads, '窄屏导航应有下载中心入口');
+      assert(nav.hasResources, '窄屏导航应有资源库入口');
 
       // 9. 禁色巡检：可见计算色不落入 HSL 70°–180° 绿/青绿
       const colors = await cdp.evaluate(`(() => {
@@ -3148,6 +3150,180 @@ const cases = [
       assertEqual(await cdp.evaluate(`localStorage.getItem('tiangong.portal.favorites')`), '[]', '收藏应清空');
       assertEqual(await cdp.evaluate(`localStorage.getItem('tiangong.portal.recent')`), '[]', '最近浏览应清空');
       assertIncludes(await cdp.evaluate(`document.querySelector('.privacy-list').textContent`), '当前收藏 0 条 · 最近浏览 0 条', '清空后页内计数应同步更新');
+    },
+  },
+  {
+    name: 'resources/color-library',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 0, '首页不应预先加载 React 配色库');
+      await cdp.evaluate(`localStorage.setItem('tianhua-color-mode', '3d')`);
+      await cdp.open_('#/resources/colors/zhusha', { ready: '#color-name' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('script[src*="colors-react"]').length`), 1, '进入配色库时应按需加载 React 模块');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('canvas, [data-mode-button], [data-color-mode]').length`), 0, '配色库应只保留 2D，不创建 WebGL 画布或模式切换');
+      assertEqual(await cdp.evaluate(`localStorage.getItem('tianhua-color-mode')`), null, '应清除旧版 3D 模式偏好');
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 70, 17)', '2D 色场应准确显示选中色');
+      const stageLayout = await cdp.evaluate(`(() => {
+        const shell = document.querySelector('.color-lab-shell').getBoundingClientRect();
+        const stage = document.querySelector('.color-stage').getBoundingClientRect();
+        const center = document.querySelector('.color-stage-center').getBoundingClientRect();
+        const title = document.querySelector('#color-name').getBoundingClientRect();
+        return { shellHeight: shell.height, stageHeight: stage.height, centerTop: center.top, centerBottom: center.bottom, titleTop: title.top, titleBottom: title.bottom };
+      })()`);
+      assert(Math.abs(stageLayout.shellHeight - stageLayout.stageHeight) <= 1, `色场不应被色卡列表撑高：${JSON.stringify(stageLayout)}`);
+      assert(stageLayout.titleTop >= stageLayout.centerTop && stageLayout.titleBottom <= stageLayout.centerBottom, `色名应保持在色场中部：${JSON.stringify(stageLayout)}`);
+      assertEqual(await cdp.evaluate(`document.title`), '配色库 — 资源库 — 天华帝国 · 国家综合门户', '配色库应设置页面标题');
+      assertEqual(await cdp.evaluate(`document.querySelector('.main-nav [data-nav="resources"]')?.getAttribute('aria-current')`), 'page', '主导航应高亮资源库');
+      assertEqual(await cdp.evaluate(`document.querySelector('#color-name').textContent`), '朱砂', '深链接应选中对应颜色');
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 70, 17)', '色场应使用选中颜色作为背景');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-color-id]').length`), 36, '首批色卡应完整显示');
+      assert(await cdp.evaluate(`[...document.querySelectorAll('.color-swatch-fill')].every(el => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)')`), '全部色卡都应显示真实填色');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-color-id="zhusha"]').getAttribute('aria-pressed')`), 'true', '选中色卡应保持按下状态');
+
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-color-query]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '黛蓝');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-color-id]').length === 1`), { label: '色名检索收敛为一条' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-color-id]').length`), 1, '色名检索应筛选为一条');
+      await sleep(420);
+      await cdp.evaluate(`document.querySelector('[data-color-id="dailan"]').scrollIntoView({ block: 'center' })`);
+      await sleep(120);
+      const hit = await cdp.evaluate(`(() => {
+        const el = document.querySelector('[data-color-id="dailan"]');
+        const r = el.getBoundingClientRect();
+        const target = document.elementFromPoint(r.x + r.width / 2, r.y + 20);
+        return { tag: target?.tagName, cls: target?.className, id: target?.closest('[data-color-id]')?.dataset.colorId, rect: { x:r.x,y:r.y,w:r.width,h:r.height } };
+      })()`);
+      assertEqual(hit.id, 'dailan', `色卡点击位置不应被遮挡：${JSON.stringify(hit)}`);
+      await cdp.click('[data-color-id="dailan"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('#color-name')?.textContent === '黛蓝'`), { label: '色名切换为黛蓝' });
+      assertEqual(await cdp.evaluate(`document.querySelector('#color-name').textContent`), '黛蓝', '点击色卡应切换颜色');
+      await sleep(800);
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(66, 80, 102)', '切换后色场背景应同步更新');
+      assert(await cdp.evaluate(`location.hash.includes('/dailan')`), '选中颜色应写入可分享地址');
+      await cdp.evaluate(`document.querySelector('[data-copy-kind="HEX"]').click()`);
+      await sleep(120);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-copy-kind="HEX"] [data-copy-state]').textContent`), '已复制', 'HEX 色值应可复制');
+
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-color-query]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector('[data-color-family="purple"]').click();
+      })()`);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-color-count]').textContent`), '6 色', '紫色系应显示六个颜色');
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-color-query]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '不存在的颜色');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitFor(() => cdp.evaluate(`Boolean(document.querySelector('[data-color-empty]'))`), { label: '色库无结果空态' });
+      assert(await cdp.evaluate(`Boolean(document.querySelector('[data-color-empty]'))`), '无结果时应显示色库空态');
+      await cdp.evaluate(`document.querySelector('[data-color-clear]').click()`);
+      await waitFor(() => cdp.evaluate(`document.querySelectorAll('[data-color-id]').length === 36`), { label: '清除筛选恢复全部色卡' });
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-color-count]').textContent`), '36 色', '清除筛选应恢复全部颜色');
+      await cdp.evaluate(`document.querySelector('[data-color-query]').blur()`);
+      const selectedBeforeKey = await cdp.evaluate(`document.querySelector('[data-color-id][aria-pressed="true"]').dataset.colorId`);
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-color-id][aria-pressed="true"]')?.dataset.colorId !== ${JSON.stringify(selectedBeforeKey)}`), { label: '方向键切换颜色' });
+      assert(await cdp.evaluate(`location.hash.includes(document.querySelector('[data-color-id][aria-pressed="true"]').dataset.colorId)`), '键盘切色应同步可分享地址');
+      await cdp.evaluate(`window.scrollTo(0, document.querySelector('.color-browser').offsetTop - 20)`);
+      await cdp.screenshot('colors-stage-desktop');
+      await cdp.evaluate(`document.querySelector('[data-color-id="tenghuang"]').click()`);
+      await waitFor(() => cdp.evaluate(`document.querySelector('#color-name')?.textContent === '藤黄'`), { label: '切换浅色验证文字对比' });
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).backgroundColor`), 'rgb(255, 182, 30)', '浅色色场应准确显示藤黄');
+      assertEqual(await cdp.evaluate(`getComputedStyle(document.querySelector('.color-stage')).color`), 'rgb(21, 21, 21)', '浅色背景应自动使用深色文字');
+      await cdp.screenshot('colors-light-desktop');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/resources/colors', { ready: '#color-name' });
+      const mobile = await cdp.evaluate(`(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        stageHeight: Math.round(document.querySelector('.color-stage').getBoundingClientRect().height),
+        swatchOverflow: getComputedStyle(document.querySelector('.color-swatches')).overflowX,
+        familyHeights: [...document.querySelectorAll('[data-color-family]')].map(el => Math.round(el.getBoundingClientRect().height)),
+        navCount: document.querySelectorAll('.main-nav a').length
+      }))()`);
+      assert(mobile.overflow <= 1, `配色库窄屏不应横向滚动（超出 ${mobile.overflow}px）`);
+      assert(mobile.stageHeight >= 500, `配色库窄屏色场高度不足：${mobile.stageHeight}`);
+      assertEqual(mobile.swatchOverflow, 'auto', '配色库窄屏色卡应横向滚动');
+      assert(mobile.familyHeights.every(height => height >= 44), `配色库窄屏色系筛选触控高度不足：${JSON.stringify(mobile.familyHeights)}`);
+      assertEqual(mobile.navCount, 7, '配色库窄屏主导航应保留七项');
+      await cdp.screenshot('colors-mobile');
+
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await cdp.open_('#/settings');
+        await cdp.evaluate(`document.querySelector('[data-theme-button="${theme}"]').click()`);
+        await cdp.open_('#/resources/colors', { ready: '#color-name' });
+        assertEqual(await cdp.evaluate(`document.documentElement.dataset.theme`), theme, `配色库应在${theme}主题下正常渲染`);
+        assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-color-id]').length`), 36, `${theme}主题下色卡应完整显示`);
+      }
+
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await cdp.open_('#/resources/colors', { ready: '#color-name' });
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('canvas, [data-mode-button]').length`), 0, '减少动态效果时仍应只显示静态 2D 色场');
+      await cdp.open_('#/');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('.color-react-root').length`), 0, '离开配色库后应卸载 React 根');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    },
+  },
+  {
+    name: 'downloads/page',
+    async run(cdp) {
+      await cdp.viewport(1280, 900);
+      await cdp.open_('#/downloads');
+      assertEqual(await cdp.evaluate(`document.title`), '下载中心 — 天华帝国 · 国家综合门户', '下载中心应设置页面标题');
+      assertEqual(await cdp.evaluate(`document.querySelector('.main-nav [data-nav="downloads"]')?.getAttribute('aria-current')`), 'page', '主导航应高亮下载中心');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('[data-download-category]').length`), 3, '下载中心应显示三个分类');
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-download-list]').textContent`), '文件正在整理中', '空清单应显示待发布状态');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-download-count]').textContent`), '0 份文件', '空清单应显示零份文件');
+
+      await cdp.click('[data-download-category="legal-documents"]');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-download-category="legal-documents"]').getAttribute('aria-pressed')`), 'true', '法律法规分类应可选中');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-download-result-title]').textContent`), '法律法规', '分类选中后应更新列表标题');
+      await cdp.evaluate(`(() => {
+        const input = document.querySelector('[data-download-query]');
+        input.value = '不存在的文件';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await sleep(80);
+      assertIncludes(await cdp.evaluate(`document.querySelector('[data-download-list]').textContent`), '未找到匹配文件', '检索无结果时应显示筛选空态');
+      await cdp.evaluate(`document.querySelector('[data-download-reset]').click()`);
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-download-query]').value`), '', '清除筛选应清空搜索词');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-download-category="legal-documents"]').getAttribute('aria-pressed')`), 'false', '清除筛选应取消分类选中');
+      await cdp.screenshot('downloads-desktop');
+      await cdp.evaluate(`window.scrollTo(0, document.querySelector('.dl-library').offsetTop - 20)`);
+      await cdp.screenshot('downloads-library-desktop');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/downloads');
+      const mobile = await cdp.evaluate(`(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        categoryHeights: [...document.querySelectorAll('[data-download-category]')].map(el => Math.round(el.getBoundingClientRect().height)),
+        searchHeight: Math.round(document.querySelector('.dl-search button').getBoundingClientRect().height),
+        formatHeight: Math.round(document.querySelector('.dl-search select').getBoundingClientRect().height),
+        navCount: document.querySelectorAll('.main-nav a').length
+      }))()`);
+      assert(mobile.overflow <= 1, `下载中心窄屏不应横向滚动（超出 ${mobile.overflow}px）`);
+      assert(mobile.categoryHeights.every(height => height >= 44), `下载中心窄屏分类触控高度不足：${JSON.stringify(mobile.categoryHeights)}`);
+      assert(mobile.searchHeight >= 44, `下载中心窄屏搜索按钮高度不足：${mobile.searchHeight}`);
+      assert(mobile.formatHeight >= 44, `下载中心窄屏格式选择高度不足：${mobile.formatHeight}`);
+      assertEqual(mobile.navCount, 7, '下载中心窄屏主导航应保留七项');
+      await cdp.screenshot('downloads-mobile');
+      await cdp.evaluate(`window.scrollTo(0, document.querySelector('.dl-library').offsetTop - 20)`);
+      await cdp.screenshot('downloads-mobile-library');
+
+      for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
+        await cdp.open_('#/settings');
+        await cdp.evaluate(`document.querySelector('[data-theme-button="${theme}"]').click()`);
+        await cdp.open_('#/downloads');
+        assertEqual(await cdp.evaluate(`document.documentElement.dataset.theme`), theme, `下载中心应在${theme}主题下正常渲染`);
+        assertEqual(await cdp.evaluate(`document.querySelectorAll('.dl-category').length`), 3, `${theme}主题下分类应完整显示`);
+      }
     },
   },
   {
