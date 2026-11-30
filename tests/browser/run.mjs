@@ -2296,6 +2296,125 @@ const cases = [
     },
   },
   {
+    name: 'navigation/graphite-motion',
+    async run(cdp) {
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/settings');
+      await tap(cdp, '[data-theme-button="05-graphite"]');
+      await waitFor(() => cdp.evaluate(`document.documentElement.dataset.theme === '05-graphite'`), { label: '鲜蓝导航动效主题' });
+      await cdp.open_('#/database');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-nav="database"]')?.getAttribute('aria-current') === 'page'`), { label: '数据库导航选中' });
+      await sleep(500);
+      const before = await cdp.evaluate(`(() => {
+        const pill = document.querySelector('.nav-active-pill');
+        const link = document.querySelector('[data-nav="database"]');
+        const p = pill.getBoundingClientRect();
+        const l = link.getBoundingClientRect();
+        return { x: p.x, y: p.y, width: p.width, height: p.height, linkX: l.x, linkY: l.y, linkWidth: l.width, linkHeight: l.height };
+      })()`);
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('.nav-active-pill').length`), 1, '主导航应只有一个共享滑块');
+      for (const [name, actual, expected] of [
+        ['X', before.x, before.linkX], ['Y', before.y, before.linkY],
+        ['宽度', before.width, before.linkWidth], ['高度', before.height, before.linkHeight],
+      ]) assert(Math.abs(actual - expected) <= 1.5, `共享滑块 ${name} 应与当前项对齐：${actual} / ${expected}`);
+
+      await cdp.click('[data-nav="settings"]');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/settings' && document.querySelector('[data-nav="settings"]')?.getAttribute('aria-current') === 'page'`), { label: '设置导航切换' });
+      await sleep(120);
+      const movingX = await cdp.evaluate(`document.querySelector('.nav-active-pill').getBoundingClientRect().x`);
+      assert(Math.abs(movingX - before.x) > 2, `共享滑块应在切换过程中平移：${before.x} → ${movingX}`);
+      await sleep(420);
+      const motion = await cdp.evaluate(`(() => {
+        const pill = document.querySelector('.nav-active-pill');
+        const link = document.querySelector('[data-nav="settings"]');
+        const icon = link.querySelector('.nav-ico');
+        const p = pill.getBoundingClientRect();
+        const l = link.getBoundingClientRect();
+        const style = getComputedStyle(pill);
+        return {
+          x: p.x, y: p.y, width: p.width, height: p.height,
+          linkX: l.x, linkY: l.y, linkWidth: l.width, linkHeight: l.height,
+          properties: style.transitionProperty,
+          durations: style.transitionDuration,
+          background: style.backgroundColor,
+          linkBackground: getComputedStyle(link).backgroundColor,
+          iconTransform: getComputedStyle(icon).transform,
+        };
+      })()`);
+      assert(motion.properties.includes('transform') && motion.properties.includes('width'), `共享滑块应过渡位置与宽度：${motion.properties}`);
+      assert(motion.durations.split(',').every(value => parseFloat(value) > 0), `共享滑块动效应有正时长：${motion.durations}`);
+      assertEqual(motion.background, 'rgb(17, 19, 24)', '共享滑块应使用墨黑背景');
+      assertEqual(motion.linkBackground, 'rgba(0, 0, 0, 0)', '当前导航项本身不应再绘制黑色背景');
+      assert(motion.iconTransform !== 'none', '当前导航图标应有缩放效果');
+      for (const [name, actual, expected] of [
+        ['X', motion.x, motion.linkX], ['Y', motion.y, motion.linkY],
+        ['宽度', motion.width, motion.linkWidth], ['高度', motion.height, motion.linkHeight],
+      ]) assert(Math.abs(actual - expected) <= 1.5, `切换后共享滑块 ${name} 应与设置项对齐：${actual} / ${expected}`);
+      await cdp.screenshot('graphite-navigation-settings-active');
+
+      await cdp.viewport(390, 844);
+      await cdp.open_('#/database');
+      await sleep(250);
+      const narrowBefore = await cdp.evaluate(`(() => {
+        const p = document.querySelector('.nav-active-pill').getBoundingClientRect();
+        const l = document.querySelector('[data-nav="database"]').getBoundingClientRect();
+        return { x: p.x, width: p.width, linkX: l.x, linkWidth: l.width };
+      })()`);
+      assert(Math.abs(narrowBefore.x - narrowBefore.linkX) <= 1.5 && Math.abs(narrowBefore.width - narrowBefore.linkWidth) <= 1.5, '窄屏共享滑块应与当前项对齐');
+      await tap(cdp, '[data-nav="settings"]');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-nav="settings"]')?.getAttribute('aria-current') === 'page'`), { label: '窄屏设置导航选中' });
+      await sleep(500);
+      const narrowAfter = await cdp.evaluate(`(() => {
+        const p = document.querySelector('.nav-active-pill').getBoundingClientRect();
+        const l = document.querySelector('[data-nav="settings"]').getBoundingClientRect();
+        return { x: p.x, width: p.width, linkX: l.x, linkWidth: l.width };
+      })()`);
+      assert(Math.abs(narrowAfter.x - narrowAfter.linkX) <= 1.5 && Math.abs(narrowAfter.width - narrowAfter.linkWidth) <= 1.5, '窄屏切换后共享滑块应跟随到设置项');
+
+      await cdp.viewport(1440, 900);
+      await cdp.open_('#/settings');
+      for (const hash of ['#/settings', '#/', '#/database']) {
+        await cdp.open_(hash);
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 20, y: 850 });
+        await cdp.send('Page.reload');
+        await waitFor(() => cdp.evaluate(`document.readyState === 'complete' && !!document.querySelector('.nav-active-pill')`), { label: `${hash} 刷新` });
+        await sleep(700);
+        const refreshed = await cdp.evaluate(`(() => {
+          const pill = document.querySelector('.nav-active-pill');
+          const link = document.querySelector('.main-nav a[aria-current="page"]');
+          const p = pill.getBoundingClientRect();
+          const l = link.getBoundingClientRect();
+          return {
+            theme: document.documentElement.dataset.theme,
+            ready: pill.classList.contains('is-ready'),
+            pill: { x:p.x, y:p.y, width:p.width, height:p.height },
+            link: { x:l.x, y:l.y, width:l.width, height:l.height },
+          };
+        })()`);
+        assertEqual(refreshed.theme, '05-graphite', `${hash} 刷新后应恢复素白主题`);
+        assertEqual(refreshed.ready, true, `${hash} 刷新后共享滑块应完成定位`);
+        for (const [name, actual, expected] of [
+          ['X', refreshed.pill.x, refreshed.link.x], ['Y', refreshed.pill.y, refreshed.link.y],
+          ['宽度', refreshed.pill.width, refreshed.link.width], ['高度', refreshed.pill.height, refreshed.link.height],
+        ]) assert(Math.abs(actual - expected) <= 1.5, `${hash} 刷新后共享滑块 ${name} 应与当前项对齐：${actual} / ${expected}`);
+      }
+
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      const reduced = await cdp.evaluate(`(() => {
+        const pill = document.querySelector('.nav-active-pill');
+        return {
+          duration: getComputedStyle(pill).transitionDuration,
+          linkTransform: getComputedStyle(document.querySelector('[data-nav="settings"]')).transform,
+          iconTransform: getComputedStyle(document.querySelector('[data-nav="settings"] .nav-ico')).transform,
+        };
+      })()`);
+      assertEqual(reduced.duration, '0s', '减少动态效果时应关闭共享滑块过渡');
+      assertEqual(reduced.linkTransform, 'none', '减少动态效果时不应保留导航按压动效');
+      assertEqual(reduced.iconTransform, 'none', '减少动态效果时不应保留图标动效');
+      await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    },
+  },
+  {
     name: 'settings/theme-05-graphite',
     async run(cdp) {
       const THEME_KEY = 'tiangong.portal.theme';

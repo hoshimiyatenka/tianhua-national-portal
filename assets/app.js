@@ -550,6 +550,7 @@
     $$('[data-theme-button]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeButton === t.id)));
     const label = $('#settings-current-theme'); if (label) label.textContent = t.name;
     if (remember) store.set('tiangong.portal.theme', t.id);
+    requestAnimationFrame(animateNavPill);
   }
 
   /* ---------------- URL 状态 ---------------- */
@@ -2199,6 +2200,7 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
     $$('[data-nav]').forEach(a => {
       if (a.dataset.nav === navKey) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
     });
+    requestAnimationFrame(animateNavPill);
     if (window.PORTAL_ACCOUNT) window.PORTAL_ACCOUNT.syncChrome();
     if (state.view === 'home') { view.innerHTML = homeHtml(); document.title = '天华帝国 · 国家综合门户'; }
     else if (state.view === 'settings') { view.innerHTML = settingsHtml(); document.title = '站点设置 — 天华帝国 · 国家综合门户'; }
@@ -2785,6 +2787,98 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       clearTimeout(sizeTimer);
       sizeTimer = setTimeout(sizeNavLabels, 160);
     }, { passive:true });
+  }
+
+  const mainNav = $('.main-nav');
+  const navPill = $('.nav-active-pill');
+  let navPillFrame = 0;
+  let navPillInitializing = false;
+  const navPillRect = () => ({
+    x: parseFloat(navPill.style.getPropertyValue('--nav-pill-x')) || 0,
+    y: parseFloat(navPill.style.getPropertyValue('--nav-pill-y')) || 0,
+    width: parseFloat(navPill.style.getPropertyValue('--nav-pill-w')) || 0,
+    height: parseFloat(navPill.style.getPropertyValue('--nav-pill-h')) || 0,
+  });
+  const measureNavPill = () => {
+    const active = mainNav.querySelector('a[aria-current="page"]');
+    return active ? { x:active.offsetLeft, y:active.offsetTop, width:active.offsetWidth, height:active.offsetHeight } : null;
+  };
+  const applyNavPill = rect => {
+    navPill.style.setProperty('--nav-pill-x', `${rect.x}px`);
+    navPill.style.setProperty('--nav-pill-y', `${rect.y}px`);
+    navPill.style.setProperty('--nav-pill-w', `${rect.width}px`);
+    navPill.style.setProperty('--nav-pill-h', `${rect.height}px`);
+  };
+  function positionNavPill(){
+    if (!mainNav || !navPill) return;
+    const rect = measureNavPill();
+    if (!rect) { navPill.classList.remove('is-ready'); return; }
+    applyNavPill(rect);
+    if (!navPill.classList.contains('is-ready') && !navPillInitializing) {
+      navPillInitializing = true;
+      trackNavPill(460, () => {
+        positionNavPill();
+        navPill.classList.add('is-ready');
+        navPillInitializing = false;
+      });
+    }
+  }
+  function animateNavPill(){
+    if (!mainNav || !navPill || navPillInitializing) return;
+    cancelAnimationFrame(navPillFrame);
+    navPillFrame = 0;
+    navPill.classList.remove('is-tracking');
+    const target = measureNavPill();
+    if (!target) { positionNavPill(); return; }
+    const start = navPillRect();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !navPill.classList.contains('is-ready') || !start.width) {
+      positionNavPill();
+      return;
+    }
+    navPill.classList.add('is-tracking');
+    const started = performance.now();
+    const tick = now => {
+      const currentTarget = measureNavPill() || target;
+      const progress = Math.min(1, (now - started) / 460);
+      const eased = 1 - Math.pow(1 - progress, 4);
+      applyNavPill({
+        x:start.x + (currentTarget.x - start.x) * eased,
+        y:start.y + (currentTarget.y - start.y) * eased,
+        width:start.width + (currentTarget.width - start.width) * eased,
+        height:start.height + (currentTarget.height - start.height) * eased,
+      });
+      if (progress < 1) navPillFrame = requestAnimationFrame(tick);
+      else { applyNavPill(currentTarget); navPill.classList.remove('is-tracking'); navPillFrame = 0; }
+    };
+    navPillFrame = requestAnimationFrame(tick);
+  }
+  function trackNavPill(duration = 460, onComplete){
+    if (!mainNav || !navPill || (navPillInitializing && !onComplete)) return;
+    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration;
+    cancelAnimationFrame(navPillFrame);
+    navPill.classList.add('is-tracking');
+    const start = performance.now();
+    const tick = now => {
+      positionNavPill();
+      if (now - start < ms) navPillFrame = requestAnimationFrame(tick);
+      else {
+        navPill.classList.remove('is-tracking');
+        navPillFrame = 0;
+        onComplete?.();
+      }
+    };
+    navPillFrame = requestAnimationFrame(tick);
+  }
+  if (mainNav && navPill) {
+    positionNavPill();
+    const pill = mainNav.closest('.pill');
+    pill?.addEventListener('pointerenter', () => trackNavPill());
+    pill?.addEventListener('pointerleave', () => trackNavPill());
+    pill?.addEventListener('focusin', () => trackNavPill());
+    pill?.addEventListener('focusout', () => trackNavPill());
+    window.addEventListener('resize', () => trackNavPill(0), { passive:true });
+    if (document.fonts?.ready) document.fonts.ready.then(() => trackNavPill(0));
   }
 
   /* 首页搜索框的联想下拉：本机机构与栏目做即时猜测，行为对齐浏览器地址栏 */

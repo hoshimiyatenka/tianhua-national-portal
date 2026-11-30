@@ -634,6 +634,7 @@ html[data-theme="05-graphite"] .masthead .subbrand {
 html[data-theme="05-graphite"] .main-nav,
 html[data-theme="05-graphite"] .layout-a .main-nav,
 html[data-theme="05-graphite"] .layout-c .main-nav {
+  position:relative;
   width:auto;
   height:34px;
   gap:2px;
@@ -645,7 +646,28 @@ html[data-theme="05-graphite"] .layout-c .main-nav {
   flex:none;
   overflow:visible;
 }
+.nav-active-pill { display:none; }
+html[data-theme="05-graphite"] .nav-active-pill {
+  display:block;
+  position:absolute;
+  left:0;
+  top:var(--nav-pill-y,0px);
+  width:var(--nav-pill-w,0px);
+  height:var(--nav-pill-h,34px);
+  border-radius:999px;
+  background:var(--brand);
+  box-shadow:0 2px 10px rgba(17,19,24,.26),inset 0 1px 0 rgba(255,255,255,.14);
+  opacity:0;
+  pointer-events:none;
+  z-index:0;
+  transform:translate3d(var(--nav-pill-x,0px),0,0);
+  transition:transform 460ms cubic-bezier(.22,1,.36,1), width 460ms cubic-bezier(.22,1,.36,1), height 300ms cubic-bezier(.22,1,.36,1), top 300ms cubic-bezier(.22,1,.36,1), opacity 160ms ease-out;
+}
+html[data-theme="05-graphite"] .nav-active-pill.is-ready { opacity:1; }
+html[data-theme="05-graphite"] .nav-active-pill.is-tracking { transition:none; }
 html[data-theme="05-graphite"] .main-nav a {
+  position:relative;
+  z-index:1;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -657,18 +679,18 @@ html[data-theme="05-graphite"] .main-nav a {
   color:var(--muted);
   text-decoration:none;
   white-space:nowrap;
-  transition:background-color 140ms ease-out, color 140ms ease-out, padding 360ms cubic-bezier(.22,1,.36,1);
+  background:transparent;
+  transition:color 180ms ease-out, padding 360ms cubic-bezier(.22,1,.36,1), transform 160ms ease-out;
 }
 html[data-theme="05-graphite"] .main-nav a:first-child { color:var(--muted); font-weight:500; }
-/* 旧版给当前项压的 2px 下划线在胶囊里会露在圆底之外，统一去掉，改由蓝底圆角块表示当前页 */
+/* 旧版给当前项压的 2px 下划线在胶囊里会露在圆底之外，统一去掉，改由共享滑块表示当前页 */
 html[data-theme="05-graphite"] .main-nav a:after,
 html[data-theme="05-graphite"] .main-nav a[aria-current="page"]:after { display:none; content:none; }
 html[data-theme="05-graphite"] .main-nav a:not([aria-current="page"]):hover { background:var(--soft); color:var(--ink); }
 html[data-theme="05-graphite"] .main-nav a[aria-current="page"] {
-  background:var(--brand);
   color:#fff;
   font-weight:600;
-  box-shadow:0 2px 10px rgba(17,19,24,.26),inset 0 1px 0 rgba(255,255,255,.14);
+  box-shadow:none;
 }
 html[data-theme="05-graphite"] .main-nav a:active { transform:scale(.98); }
 html[data-theme="05-graphite"] .main-nav a:focus-visible {
@@ -726,7 +748,11 @@ html[data-theme="05-graphite"] .c-mast-note { display:none; }
     stroke-width:1.5;
     stroke-linecap:round;
     stroke-linejoin:round;
+    transform:rotate(0) scale(1);
+    transition:transform 360ms cubic-bezier(.22,1,.36,1);
   }
+  html[data-theme="05-graphite"] .main-nav a:not([aria-current="page"]):hover .nav-ico { transform:translateY(-1px) rotate(-7deg) scale(1.06); }
+  html[data-theme="05-graphite"] .main-nav a[aria-current="page"] .nav-ico { transform:scale(1.06); }
   html[data-theme="05-graphite"] .nav-label { width:0; margin-left:0; opacity:0; }
   html[data-theme="05-graphite"] .pill:hover .nav-label,
   html[data-theme="05-graphite"] .pill:focus-within .nav-label,
@@ -739,13 +765,13 @@ html[data-theme="05-graphite"] .c-mast-note { display:none; }
   html[data-theme="05-graphite"] .pill:focus-within .main-nav a,
   html[data-theme="05-graphite"][data-pill="open"] .main-nav a { padding:0 13px; }
   /* 逐个错开：展开从左往右推，收起从右往左退 */
-  html[data-theme="05-graphite"] .main-nav a:nth-child(1) { --i:0; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(2) { --i:1; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(3) { --i:2; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(4) { --i:3; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(5) { --i:4; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(6) { --i:5; }
-  html[data-theme="05-graphite"] .main-nav a:nth-child(7) { --i:6; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(1) { --i:0; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(2) { --i:1; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(3) { --i:2; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(4) { --i:3; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(5) { --i:4; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(6) { --i:5; }
+  html[data-theme="05-graphite"] .main-nav a:nth-of-type(7) { --i:6; }
   html[data-theme="05-graphite"] .pill-entry .nav-label { --i:7; }
   html[data-theme="05-graphite"] .nav-label { transition-delay:calc((6 - var(--i,0)) * 14ms); }
   html[data-theme="05-graphite"] .pill:hover .nav-label,
@@ -1132,6 +1158,12 @@ html[data-theme="05-graphite"] .sug-foot {
   opacity:.9;
 }
 @media (prefers-reduced-motion:reduce) {
+  html[data-theme="05-graphite"] .main-nav a,
+  html[data-theme="05-graphite"] .main-nav .nav-ico,
+  html[data-theme="05-graphite"] .nav-label,
+  html[data-theme="05-graphite"] .nav-active-pill { transition:none!important; }
+  html[data-theme="05-graphite"] .main-nav a,
+  html[data-theme="05-graphite"] .main-nav .nav-ico { transform:none!important; }
   html[data-theme="05-graphite"] .search-sug { transition-duration:1ms; }
   html[data-theme="05-graphite"] .sug-row { animation:none; }
 }
