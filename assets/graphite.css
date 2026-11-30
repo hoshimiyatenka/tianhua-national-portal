@@ -693,6 +693,7 @@ html[data-theme="05-graphite"] .main-nav a[aria-current="page"] {
   box-shadow:none;
 }
 html[data-theme="05-graphite"] .main-nav a:active { transform:scale(.98); }
+html[data-theme="05-graphite"] .main-nav a[aria-current="page"] .nav-ico { transform:scale(1.06); }
 html[data-theme="05-graphite"] .main-nav a:focus-visible {
   outline:2px solid var(--action);
   outline-offset:2px;

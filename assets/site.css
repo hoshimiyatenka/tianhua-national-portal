@@ -289,9 +289,7 @@ html:not([data-theme="05-graphite"]) .masthead .pill { display:contents; }
 .home-tips-toggle span[aria-hidden] { font-size:11px; line-height:1; }
 .home-tips-toggle:hover { color:var(--action); }
 .home-tips-toggle:focus-visible { outline:2px solid var(--action); outline-offset:-2px; }
-@media (hover:hover) and (pointer:fine) {
-  .home-tips:hover .home-tips-track { animation-play-state:paused; }
-}
+.home-tips:hover .home-tips-track { animation-play-state:paused; }
 .home-tips[data-paused="true"] .home-tips-track { animation-play-state:paused; }
 @keyframes home-tips-scroll { to { transform:translateX(-50%); } }
 @media (max-width:560px) {

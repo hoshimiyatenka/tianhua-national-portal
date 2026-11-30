@@ -321,7 +321,7 @@ const cases = [
     name: 'accessibility/skip-content-preserves-route',
     async run(cdp) {
       await cdp.viewport(1440, 900);
-      for (const route of ['#/institutions', '#/standards']) {
+      for (const route of ['#/institutions', '#/database/standards']) {
         await cdp.open_(route);
         const before = await cdp.evaluate('location.hash');
         await cdp.scrollTo(600);
@@ -869,7 +869,7 @@ const cases = [
   {
     name: 'standards/tianyuan-effective-date',
     async run(cdp) {
-      await cdp.open_('#/standards');
+      await cdp.open_('#/database/standards');
       const text = await cdp.evaluate(`document.querySelector('#view').textContent`);
       assertIncludes(text, '天元元年 1 月 1 日', '标准封面应显示天元纪元施行日期');
       assertIncludes(text, '本标准自天元元年 1 月 1 日起施行', '施行条款应使用同一日期');
@@ -882,103 +882,75 @@ const cases = [
     name: 'publications/new-layout',
     async run(cdp) {
       await cdp.viewport(1440, 900);
-      await cdp.open_('#/standards');
+      await cdp.open_('#/database/standards');
       const standard = await cdp.evaluate(`(() => {
         const toc = document.querySelector('.std-toc').getBoundingClientRect();
         const article = document.querySelector('.std-article').getBoundingClientRect();
         const clauses = [...document.querySelectorAll('.std-clause')];
-        const tabs = document.querySelector('.publication-tabs .wrap');
+        const plates = document.querySelector('.std-plates .wrap');
         return {
-          title: document.querySelector('.std-cover-card h1').textContent.trim(),
-          fields: document.querySelectorAll('.std-cover-card .publication-meta dt').length,
+          title: document.querySelector('.std-cover h1').textContent.trim(),
+          fields: document.querySelectorAll('.std-cover .std-meta dt').length,
           tabs: document.querySelectorAll('.std-plate').length,
           clauses: clauses.length,
           containedClauses: clauses.filter(el => el.parentElement.classList.contains('std-article')).length,
           visibleClauses: clauses.filter(el => el.getClientRects().length && getComputedStyle(el).display !== 'none').length,
           separate: toc.right < article.left,
-          tabDisplay: getComputedStyle(tabs).display,
+          columns: getComputedStyle(plates).gridTemplateColumns.split(' ').length,
           overflow: document.documentElement.scrollWidth - innerWidth,
         };
       })()`);
-      assertEqual(standard.title, '天华帝国国家标准公开库', '国家标准应使用新版公开库标题');
+      assertEqual(standard.title, '国家文书及计量数据库', '国家标准应使用新版公开库标题');
       assertEqual(standard.fields, 5, '标准封面应保留五项元数据');
-      assertEqual(standard.tabs, 4, '标准分册应保留四个横向入口');
-      assertEqual(standard.clauses, 8, '文书格式应保留八条连续正文');
-      assertEqual(standard.containedClauses, 8, '全部条款必须留在标准正文容器内');
-      assertEqual(standard.visibleClauses, 8, '八条正文应同时可见，不再逐条切换');
+      assertEqual(standard.tabs, 5, '标准分册应保留五个入口');
+      assertEqual(standard.clauses, 23, '文书、计量与历法分册应保留全部条款');
+      assertEqual(standard.containedClauses, 23, '全部条款必须留在标准正文容器内');
+      assertEqual(standard.visibleClauses, 8, '文书格式八条正文应同时可见');
       assert(standard.separate, '桌面标准目录应位于正文左侧');
-      assertEqual(standard.tabDisplay, 'flex', '标准分册应横向排列');
+      assertEqual(standard.columns, 5, '桌面五个分册应横向排列');
       assert(standard.overflow <= 1, `标准桌面页横向溢出 ${standard.overflow}px`);
       await cdp.screenshot('publication-standards-desktop');
 
-      await cdp.open_('#/standards/clause-3');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/standards/clause-3' && document.querySelector('.std-clause.is-on')?.id === 'clause-3'`), { label: '标准第三条深链接' });
+      await cdp.open_('#/database/standards/clause-3');
+      await waitFor(() => cdp.evaluate(`location.hash === '#/database/standards/clause-3' && document.querySelector('.std-clause.is-on')?.id === 'clause-3'`), { label: '标准第三条深链接' });
       await sleep(500);
       const clauseTop = await cdp.evaluate(`Math.round(document.querySelector('#clause-3').getBoundingClientRect().top)`);
       assert(clauseTop >= 0 && clauseTop < 220, `标准深链接未滚动到目标条款：${clauseTop}`);
-      assertEqual(await cdp.evaluate(`document.querySelectorAll('.std-clause').length`), 8, '深链接不应隐藏其他条款');
+      assertEqual(await cdp.evaluate(`document.querySelectorAll('.std-clause').length`), 23, '深链接不应移除其他分册条款');
 
-      await cdp.open_('#/standards/measure');
-      await waitFor(() => cdp.evaluate(`document.querySelector('[data-cover-number]')?.textContent === 'TH/GB 002' && document.querySelector('.book-head h2')?.textContent.includes('计量')`), { label: '待编计量分册' });
-      assertEqual(await cdp.evaluate(`document.querySelector('[data-cover-status]').textContent`), '编制中', '待编分册封面状态应同步');
-      assertEqual(await cdp.evaluate(`document.querySelector('[data-cover-date]').textContent`), '尚未公布', '待编分册不得虚构施行日期');
+      await cdp.open_('#/database/standards/measure');
+      await waitFor(() => cdp.evaluate(`document.querySelector('[data-cover-number]')?.textContent === 'TH/GB 002'`), { label: '计量分册封面' });
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-cover-number]').textContent`), 'TH/GB 002', '计量分册应显示标准编号');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-cover-status]').textContent`), '现行有效', '计量分册应为现行标准');
+      assertEqual(await cdp.evaluate(`document.querySelector('[data-cover-date]').textContent`), '2026 年 11 月', '计量分册应显示实际施行日期');
 
       await cdp.viewport(390, 844);
-      await cdp.open_('#/standards');
+      await cdp.open_('#/database/standards');
       const mobile = await cdp.evaluate(`(() => {
-        const tabs = document.querySelector('.publication-tabs .wrap');
+        const plates = document.querySelector('.std-plates .wrap');
         const article = document.querySelector('.std-article').getBoundingClientRect();
         const sample = document.querySelector('#clause-7 .specimen').getBoundingClientRect();
-        return { overflow: document.documentElement.scrollWidth - innerWidth, scrollable: tabs.scrollWidth > tabs.clientWidth, containment: getComputedStyle(tabs).overflowX, sampleContained: sample.left >= article.left && sample.right <= article.right + 1 };
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          display: getComputedStyle(plates).display,
+          columns: getComputedStyle(plates).gridTemplateColumns.split(' ').length,
+          sampleContained: sample.left >= article.left && sample.right <= article.right + 1,
+        };
       })()`);
-      assert(mobile.scrollable, '手机标准分册应在自身容器内横向滚动');
-      assertEqual(mobile.containment, 'auto', '手机标准分册应启用容器内滚动');
+      assertEqual(mobile.display, 'grid', '手机标准分册应使用网格布局');
+      assertEqual(mobile.columns, 2, '手机标准分册应保持两列');
       assert(mobile.sampleContained, `手机文书样张不得溢出正文容器：${JSON.stringify(mobile)}`);
       assert(mobile.overflow <= 1, `标准手机页不应整页横向溢出：${JSON.stringify(mobile)}`);
       await cdp.screenshot('publication-standards-mobile');
-      await cdp.open_('#/standards/clause-7');
+      await cdp.open_('#/database/standards/clause-7');
       await sleep(500);
       await cdp.screenshot('publication-standards-clause-7-mobile');
 
       await cdp.viewport(1440, 900);
-      await cdp.open_('#/governance');
-      const governance = await cdp.evaluate(`(() => {
-        const toc = document.querySelector('.governance-layout .reading-toc').getBoundingClientRect();
-        const article = document.querySelector('.governance-article').getBoundingClientRect();
-        return {
-          title: document.querySelector('.governance-cover h1').textContent.trim(),
-          fields: document.querySelectorAll('.governance-cover .publication-meta dt').length,
-          tabs: document.querySelectorAll('.governance-tab').length,
-          chapters: document.querySelectorAll('.governance-article .chapter-block[id]').length,
-          progress: document.querySelectorAll('.governance-reading .reading-progress').length,
-          separate: toc.right < article.left,
-          overflow: document.documentElement.scrollWidth - innerWidth,
-        };
-      })()`);
-      assertEqual(governance.title, '天华帝国国家制度概览', '国家制度应使用新版公开库标题');
-      assertEqual(governance.fields, 5, '国家制度封面应展示五项元数据');
-      assertEqual(governance.tabs, 7, '国家制度应保留七个章节入口');
-      assertEqual(governance.chapters, 7, '国家制度应保留七章连续正文');
-      assertEqual(governance.progress, 1, '国家制度应保留一条阅读进度');
-      assert(governance.separate, '桌面国家制度目录应位于正文左侧');
-      assert(governance.overflow <= 1, `国家制度桌面页横向溢出 ${governance.overflow}px`);
-      await cdp.screenshot('publication-governance-desktop');
-
-      await cdp.viewport(390, 844);
-      await cdp.open_('#/governance');
-      const mobileGovernance = await cdp.evaluate(`(() => ({
-        overflow: document.documentElement.scrollWidth - innerWidth,
-        tocTop: document.querySelector('.governance-layout .reading-toc').getBoundingClientRect().top,
-        articleTop: document.querySelector('.governance-article').getBoundingClientRect().top,
-      }))()`);
-      assert(mobileGovernance.tocTop < mobileGovernance.articleTop, '手机国家制度目录应位于正文上方');
-      assert(mobileGovernance.overflow <= 1, `国家制度手机页横向溢出 ${mobileGovernance.overflow}px`);
-      await cdp.screenshot('publication-governance-mobile');
-
       for (const theme of ['01-navy', '02-plum', '03-burgundy', '05-graphite']) {
         await cdp.open_('#/settings');
         await tap(cdp, `[data-theme-button="${theme}"]`);
-        for (const route of ['#/governance', '#/standards']) {
+        for (const route of ['#/database/standards', '#/database/codex']) {
           await cdp.open_(route);
           assertEqual(await cdp.evaluate('document.documentElement.dataset.theme'), theme, `${route} 应保留 ${theme} 主题`);
           assert((await cdp.evaluate('document.documentElement.scrollWidth - innerWidth')) <= 1, `${route} 在 ${theme} 主题不应横向溢出`);
@@ -1096,18 +1068,34 @@ const cases = [
       await cdp.viewport(1280, 900);
       await cdp.open_('#/');
       const home = await cdp.evaluate(`(() => ({
-        nav: document.querySelector('.main-nav [data-nav="leader"] .nav-label')?.textContent.trim(),
-        quick: document.querySelector('.quick-links a[href="#/leader"]')?.textContent.trim(),
-        footer: document.querySelector('.footer-links a[href="#/leader"]')?.textContent.trim(),
+        nav: document.querySelector('.main-nav [data-nav="database"] .nav-label')?.textContent.trim(),
+        quick: document.querySelector('.quick-links a[href="#/database"]')?.textContent.trim(),
+        footer: document.querySelector('.footer-links a[href="#/database"]')?.textContent.trim(),
         oldName: document.body.textContent.includes('国家领导层')
       }))()`);
-      assertEqual(home.nav, '干部资料库', '主导航应显示干部资料库');
-      assertEqual(home.quick, '干部资料库', '首页快捷入口应显示干部资料库');
-      assertEqual(home.footer, '干部资料库', '页脚入口应显示干部资料库');
+      assertEqual(home.nav, '国家数据库', '主导航应显示国家数据库');
+      assertEqual(home.quick, '国家数据库', '首页快捷入口应显示国家数据库');
+      assertEqual(home.footer, '国家数据库', '页脚入口应显示国家数据库');
       assert(!home.oldName, '首页不应保留旧名称国家领导层');
       await cdp.screenshot('cadre-library-home-desktop');
 
-      await cdp.open_('#/leader');
+      await cdp.open_('#/database');
+      await waitFor(() => cdp.evaluate(`!!document.querySelector('.db-row.is-leader')`), { label: '国家数据库干部资料入口' });
+      const hub = await cdp.evaluate(`(() => {
+        const row = document.querySelector('.db-row.is-leader');
+        return {
+          label: row.querySelector('h3 a')?.textContent.trim(),
+          href: row.querySelector('h3 a')?.getAttribute('href'),
+          quick: [...row.querySelectorAll('.db-row-quick a')].map(a => a.getAttribute('href')),
+          blank: row.textContent.includes('国家领导层')
+        };
+      })()`);
+      assertEqual(hub.label, '干部资料库', '国家数据库应使用干部资料库名称');
+      assertEqual(hub.href, '#/database/leaders', '干部资料库应进入国家数据库子路由');
+      assert(hub.quick.includes('#/database/leaders/sovereign'), '干部资料库应提供最高领袖深链接');
+      assert(!hub.blank, '国家数据库不应保留旧名称');
+
+      await cdp.open_('#/database/leaders');
       await waitFor(() => cdp.evaluate(`!!document.querySelector('.lp-crumb b')`), { label: '干部资料库总览' });
       const library = await cdp.evaluate(`(() => ({
         crumb: document.querySelector('.lp-crumb b')?.textContent.trim(),
@@ -1117,10 +1105,10 @@ const cases = [
       }))()`);
       assertEqual(library.crumb, '干部资料库', '资料库面包屑应使用新名称');
       assertIncludes(library.title, '干部资料库', '资料库浏览器标题应使用新名称');
-      assertEqual(library.hash, '#/leader', '总览路由应保持 #/leader');
+      assertEqual(library.hash, '#/database/leaders', '总览路由应使用国家数据库地址');
       assert(!library.oldName, '资料库正文不应保留旧名称');
 
-      await cdp.open_('#/leader/sovereign');
+      await cdp.open_('#/database/leaders/sovereign');
       await waitFor(() => cdp.evaluate(`!!document.querySelector('.lp-back')`), { label: '干部简历页' });
       const person = await cdp.evaluate(`(() => ({
         back: document.querySelector('.lp-back')?.textContent.trim(),
@@ -1129,7 +1117,7 @@ const cases = [
       }))()`);
       assertEqual(person.back, '← 返回干部资料库', '简历页返回入口应使用新名称');
       assertIncludes(person.title, '干部资料库', '简历页浏览器标题应使用新名称');
-      assertEqual(person.hash, '#/leader/sovereign', '人物深链接应保持稳定');
+      assertEqual(person.hash, '#/database/leaders/sovereign', '人物深链接应保持稳定');
 
       await cdp.open_('#/search?q=%E9%83%91%E5%A4%A9%E8%8C%89&type=leader');
       await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-search-group="leader"] .search-hit')`), { label: '干部资料库检索' });
@@ -1296,12 +1284,12 @@ const cases = [
         library: document.querySelector('.governance-library')?.getAttribute('href'),
         directory: document.querySelector('#directory .text-link')?.getAttribute('href'),
       }))()`);
-      assertEqual(JSON.stringify(content.info), JSON.stringify(['三处平级分掌与权力制衡','首都天京直辖与四级行政区划','TH/GB 国家基础标准体系']), '制度公开应使用新版三条入口');
+      assertEqual(JSON.stringify(content.info), JSON.stringify(['三处平级分掌与权力制衡','首都天京直辖与四级行政区划','TH/GB 国家文书及计量标准']), '制度公开应使用新版三条入口');
       assertEqual(content.services.length, 8, '公共事务应显示八张卡片');
       assertIncludes(content.services.join('、'), '国家法典与公报', '公共事务应包含法典与公报入口');
       assertEqual(content.picked.length, 6, '精选机构应显示六张卡片');
       assertIncludes(content.picked.join('、'), '帝国中央法院', '精选机构应包含中央法院');
-      assertEqual(content.library, '#/governance', '法典库应进入制度总览');
+      assertEqual(content.library, '#/database/codex', '法典库应进入国家数据库法典工作台');
       assertEqual(content.directory, '#/institutions', '查看全部应进入完整机构名录');
 
       const measure = () => cdp.evaluate(`(() => {
@@ -1510,72 +1498,6 @@ const cases = [
       assert(!text.includes('地区 / 领导 / 联系'), '不应展示无资料的地区、负责人与联系方式');
       assertIncludes(text, '名录未列直属机构', '无直属条目应给出说明');
       assertIncludes(text, '依据两份机构名录编写', '来源应统一表述');
-    },
-  },
-  {
-    name: 'history/reading-anchor',
-    async run(cdp) {
-      await cdp.viewport(1280, 900);
-      await cdp.open_('#/governance');
-      await cdp.scrollTo(1500);
-      const chapter = await cdp.evaluate(`(() => {
-        const nodes = [...document.querySelectorAll('.chapter-block[id]')];
-        const el = nodes.find(node => node.getBoundingClientRect().bottom > 72);
-        return { id: el.id, top: Math.round(el.getBoundingClientRect().top) };
-      })()`);
-      await cdp.click(`#${chapter.id} .related-orgs a`);
-      await waitFor(() => cdp.evaluate(`location.hash.startsWith('#/institutions/')`), { label: 'org from chapter' });
-      await cdp.evaluate(`history.back()`);
-      await waitFor(() => cdp.evaluate(`location.hash === '#/governance'`), { label: 'back to governance' });
-      await sleep(450);
-      const top = await cdp.evaluate(`Math.round(document.getElementById('${chapter.id}').getBoundingClientRect().top)`);
-      assert(Math.abs(top - chapter.top) <= 32, `章节位置偏差 ${Math.abs(top - chapter.top)}px（前 ${chapter.top}，后 ${top}）`);
-      assertEqual(await cdp.evaluate(`document.activeElement === document.querySelector('#${chapter.id} h2')`), true, '返回阅读页后焦点应回到原章节标题');
-    },
-  },
-  {
-    name: 'mobile/reading-toc-collapse-and-focus',
-    async run(cdp) {
-      await cdp.viewport(390, 844);
-      await cdp.open_('#/governance');
-      await cdp.scrollTo(0);
-      const initial = await cdp.evaluate(`(() => {
-        const toc = document.querySelector('.reading-toc-list');
-        const summary = toc?.querySelector('summary');
-        return { open: toc?.open, summaryHeight: summary?.getBoundingClientRect().height };
-      })()`);
-      assertEqual(initial.open, false, '手机多章节目录默认折叠');
-      assert(initial.summaryHeight >= 44, `目录入口高度 ${initial.summaryHeight}px，小于 44px`);
-      const summaryRect = await cdp.rect('.reading-toc-list summary');
-      await cdp.click('.reading-toc-list summary');
-      const toggleResult = await cdp.evaluate(`(() => { const s=document.querySelector('.reading-toc-list summary'); return {open:s.parentElement.open, rect:s.getBoundingClientRect().toJSON(), hit:document.elementFromPoint(${summaryRect.x + summaryRect.width / 2},${summaryRect.y + 20})?.outerHTML?.slice(0,120)}; })()`);
-      assertEqual(toggleResult.open, true, `点目录入口后应展开章节列表：${JSON.stringify(toggleResult)}`);
-      const target = await cdp.evaluate(`document.querySelector('.reading-toc-list a[data-anchor]')?.dataset.anchor`);
-      await cdp.click(`.reading-toc-list a[data-anchor="${target}"]`);
-      await waitFor(() => cdp.evaluate(`document.activeElement === document.querySelector('#${target} h2')`), { label: 'chapter focus' });
-      await sleep(450);
-      const after = await cdp.evaluate(`(() => {
-        const toc = document.querySelector('.reading-toc-list');
-        const heading = document.querySelector('#${target} h2');
-        const rect = heading.getBoundingClientRect();
-        return { open: toc.open, top: rect.top, bottom: rect.bottom, height: innerHeight };
-      })()`);
-      assertEqual(after.open, false, '选择章节后目录应收起');
-      assert(after.top >= 0 && after.bottom <= after.height, `章节标题未进入手机视口：${JSON.stringify(after)}`);
-    },
-  },
-  {
-    name: 'desktop/reading-toc-expanded',
-    async run(cdp) {
-      await cdp.viewport(1280, 900);
-      await cdp.open_('#/governance');
-      const toc = await cdp.evaluate(`(() => {
-        const details = document.querySelector('.reading-toc-list');
-        return { open: details?.open, summary: getComputedStyle(details.querySelector('summary')).display, links: details.querySelectorAll('a[data-anchor]').length };
-      })()`);
-      assertEqual(toc.open, true, '桌面目录应保持展开');
-      assertEqual(toc.summary, 'none', '桌面目录不应显示手机折叠入口');
-      assert(toc.links > 1, '制度概览目录应列出多个章节');
     },
   },
   {
@@ -1963,7 +1885,7 @@ const cases = [
         }
         return out;
       })()`);
-      assertEqual(hits.length, 7, `快捷链接应有 7 个入口（实际 ${hits.length}）`);
+      assertEqual(hits.length, 6, `快捷链接应有 6 个入口（实际 ${hits.length}）`);
       assert(!hits.some(row => row.text === '战舰档案'), '首页快捷链接不应包含战舰档案');
       for (const row of hits) assert(row.mid && row.top && row.bottom, `快捷链接「${row.text}」的可点区域不足 44px（${JSON.stringify(row)}）`);
     },
@@ -2487,13 +2409,9 @@ const cases = [
         }
         assert(detail.overflow <= 1, `${label} 名录横向溢出 ${detail.overflow}px`);
 
-        await cdp.open_('#/governance');
-        await waitFor(() => cdp.evaluate(`!!document.querySelector('.reading-toc-list')`), { label: `${label} 阅读页` });
-        const toc = await cdp.evaluate(`(() => {
-          const list = document.querySelector('.reading-toc-list');
-          return { open: list.open === true, compact: matchMedia('(max-width:720px)').matches };
-        })()`);
-        assertEqual(toc.open, !toc.compact, `${label} 的目录折叠状态与所属断点不符：${JSON.stringify(toc)}`);
+        await cdp.open_('#/database/standards');
+        await waitFor(() => cdp.evaluate(`!!document.querySelector('.std-article .std-clause')`), { label: `${label} 阅读页` });
+        assert(await cdp.evaluate(`!!document.querySelector('.std-toc')`), `${label} 标准阅读页应保留目录`);
         const readOverflow = await cdp.evaluate(`document.documentElement.scrollWidth - innerWidth`);
         assert(readOverflow <= 1, `${label} 阅读页横向溢出 ${readOverflow}px`);
       }
@@ -2901,7 +2819,7 @@ const cases = [
       assertEqual(g5Again.action, G5.action, '切回鲜蓝后 --action 不应残留前四主题值');
 
       // 5. 跨路由生效，无加载残留与横向溢出
-      const routes = ['#/', '#/institutions', '#/governance', '#/leader', '#/standards', '#/topics', '#/favorites'];
+      const routes = ['#/', '#/institutions', '#/database', '#/database/codex', '#/database/leaders', '#/database/standards', '#/topics', '#/favorites'];
       for (const route of routes) {
         await cdp.open_(route);
         const state = await cdp.evaluate(`(() => ({
@@ -3414,25 +3332,15 @@ const cases = [
       await cdp.viewport(1440, 900);
       await cdp.open_('#/topics');
       const cards = await cdp.evaluate(`(() => ({
-        count: document.querySelectorAll('.topic-card').length,
-        questions: [...document.querySelectorAll('.topic-question p')].filter(el => el.textContent.trim()).length,
-        related: document.querySelectorAll('.topic-related a').length,
-        nested: document.querySelectorAll('.topic-card a a').length,
+        count: document.querySelectorAll('.topic-row').length,
+        questions: [...document.querySelectorAll('.topic-row-q')].filter(el => el.textContent.trim()).length,
+        nested: document.querySelectorAll('.topic-row a a').length,
       }))()`);
       assertEqual(cards.count, 13, '专题目录应保留十三篇');
       assertEqual(cards.questions, 13, '每篇专题均应显示核心问题');
-      assert(cards.related >= 39, '专题卡片应显示关联机构');
-      assertEqual(cards.nested, 0, '专题卡片不得嵌套链接');
+      assertEqual(cards.nested, 0, '专题条目不得嵌套链接');
       await cdp.open_('#/topics/three-bodies');
       assertEqual(await cdp.evaluate(`document.querySelectorAll('.reading-toc-list, .reading-progress').length`), 0, '单章专题不应显示冗余目录与进度条');
-      await cdp.open_('#/governance');
-      assertEqual(await cdp.evaluate(`document.querySelectorAll('.reading-toc-list li').length`), 7, '国家制度应保留七章目录');
-      assertEqual(await cdp.evaluate(`document.querySelectorAll('.reading-progress').length`), 1, '长文应显示阅读进度');
-      await cdp.scrollTo(await cdp.evaluate(`document.querySelector('#ch-party').offsetTop + 20`));
-      await waitFor(() => cdp.evaluate(`document.querySelector('.reading-progress-label')?.textContent.includes('帝国党')`), { label: '章节进度更新' });
-      assertEqual(await cdp.evaluate(`document.querySelector('.reading-toc a[aria-current="location"]')?.dataset.anchor`), 'ch-party', '目录应标记当前章节');
-      await tap(cdp, '.chapter-return [data-reading-toc]');
-      assertEqual(await cdp.evaluate(`document.activeElement.id`), 'reading-toc', '返回目录后应聚焦目录区域');
     },
   },
   {
@@ -3493,8 +3401,8 @@ const cases = [
       await cdp.open_('#/search?q=%E8%B4%A2%E6%94%BF');
       await waitFor(() => cdp.evaluate(`!document.querySelector('#search-results')?.textContent.includes('载入中')`), { label: '搜索分类完成' });
       const groups = await cdp.evaluate(`[...document.querySelectorAll('.search-group')].map(group => ({ key: group.dataset.searchGroup, title: group.querySelector('h2').textContent, count: group.querySelector('.search-group-head > span').textContent, empty: !!group.querySelector('.search-group-state') }))`);
-      assertEqual(groups.length, 6, '全部搜索应始终显示六类分组');
-      assertEqual(JSON.stringify(groups.map(group => group.key)), JSON.stringify(['local','doc','org','standard','leader','ship']), '全站搜索应覆盖六类真实数据');
+      assertEqual(groups.length, 7, '全部搜索应始终显示七类分组');
+      assertEqual(JSON.stringify(groups.map(group => group.key)), JSON.stringify(['local','doc','org','standard','code','leader','ship']), '全站搜索应覆盖七类真实数据');
       assert(groups.every(group => group.count && /\d/.test(group.count)), '每个分组应显示本类总数');
       await cdp.click('[data-search-type="doc"]');
       const docs = await cdp.evaluate(`[...document.querySelectorAll('.search-group')].map(group => group.querySelector('h2').textContent)`);
@@ -3509,17 +3417,17 @@ const cases = [
       await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-search-group="standard"] .search-hit')`), { label: '标准条款真实检索' });
       const standard = await cdp.evaluate(`(() => { const hit = document.querySelector('[data-search-group="standard"] .search-hit'); return { title: hit.querySelector('h3').textContent, href: hit.getAttribute('href') }; })()`);
       assertIncludes(standard.title, '用纸与版面', 'A4 应命中真实标准条款');
-      assertEqual(standard.href, '#/standards/clause-2', '标准结果应直达对应条款');
+      assertEqual(standard.href, '#/database/standards/clause-2', '标准结果应直达对应条款');
       await cdp.click('[data-search-group="standard"] .search-hit');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/standards/clause-2' && document.querySelector('.std-clause.is-on h2')?.textContent === '用纸与版面'`), { label: '标准条款深链接' });
+      await waitFor(() => cdp.evaluate(`location.hash === '#/database/standards/clause-2' && document.querySelector('.std-clause.is-on h2')?.textContent === '用纸与版面'`), { label: '标准条款深链接' });
 
       await cdp.open_('#/search?q=%E9%83%91%E5%A4%A9%E8%8C%89&type=leader');
       await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-search-group="leader"] .search-hit')`), { label: '干部资料库真实检索' });
       const leader = await cdp.evaluate(`(() => { const hit = document.querySelector('[data-search-group="leader"] .search-hit'); return { title: hit.querySelector('h3').textContent, href: hit.getAttribute('href') }; })()`);
       assertEqual(leader.title, '郑天茉', '干部资料库应按真实姓名命中并归并兼任职务');
-      assertEqual(leader.href, '#/leader/sovereign', '干部资料库结果应直达人物简历');
+      assertEqual(leader.href, '#/database/leaders/sovereign', '干部资料库结果应直达人物简历');
       await cdp.click('[data-search-group="leader"] .search-hit');
-      await waitFor(() => cdp.evaluate(`location.hash === '#/leader/sovereign' && document.querySelector('.lp-pname')?.textContent.trim() === '郑天茉'`), { label: '人物简历深链接' });
+      await waitFor(() => cdp.evaluate(`location.hash === '#/database/leaders/sovereign' && document.querySelector('.lp-pname')?.textContent.trim() === '郑天茉'`), { label: '人物简历深链接' });
 
       await cdp.open_('#/search?q=%E9%80%B8%E4%BB%99&type=ship');
       await waitFor(() => cdp.evaluate(`!!document.querySelector('[data-search-group="ship"] .search-hit')`), { label: '战舰真实检索' });
@@ -3895,10 +3803,10 @@ const cases = [
           const box = document.querySelector('.footer-links');
           const links = [...box.querySelectorAll('a')];
           const right = Math.max(...links.map(a => a.getBoundingClientRect().right));
-          return { count: links.length, wrap: getComputedStyle(box).flexWrap, right: Math.round(right), width: innerWidth, overflow: document.documentElement.scrollWidth - innerWidth, copy: document.querySelector('.footer-bottom').textContent };
+          return { count: links.length, wrap: getComputedStyle(box).flexWrap, right: Math.round(right), width: innerWidth, overflow: document.documentElement.scrollWidth - innerWidth, copy: document.querySelector('.footer .brand').textContent };
         })()`);
         assertEqual(info.count, 8, '页脚应有八个入口');
-      assertIncludes(info.copy, '天华帝国国家综合门户', '页脚应使用面向访客的门户说明');
+      assertIncludes(info.copy, '天华帝国 · 国家综合门户', '页脚应使用面向访客的门户说明');
       assertExcludes(info.copy, '界面配色为站点设计', '页脚不应展示内部维护说明');
       assertExcludes(info.copy, '官网设定字段', '页脚不应展示技术字段说明');
         // 断言换行机制而非实际行数：CI 与本机字体度量不同，八个链接在 360px 下可能刚好排在一行，
