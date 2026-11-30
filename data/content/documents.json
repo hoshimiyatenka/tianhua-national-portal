@@ -44,8 +44,9 @@
       "slug": "three-bodies",
       "kind": "专题公开",
       "title": "三个平级最高机关",
-      "subtitle": "党、政、议各成体系，互不统属。",
-      "lead": "三处均为最高机关，彼此平级。",
+      "subtitle": "党中央、中央政府、最高人民议会为平级最高机关。",
+      "lead": "三处最高机关平级，互不统属。",
+      "question": "三处最高机关的职权与组织关系如何？",
       "chapters": [
         {
           "chapter": "three-bodies",
@@ -63,8 +64,9 @@
       "slug": "leader",
       "kind": "专题公开",
       "title": "最高领袖与任职",
-      "subtitle": "一身兼数名分，议长另属他人。",
-      "lead": "领袖之名分来自其所任职务。",
+      "subtitle": "最高领袖兼任党、政、军队职务，并任议会副议长。",
+      "lead": "最高领袖的职务、任期与任免事项。",
+      "question": "最高领袖兼任哪些职务？议长如何产生？",
       "chapters": [
         {
           "chapter": "leader-office",
@@ -81,8 +83,9 @@
       "slug": "party-system",
       "kind": "专题公开",
       "title": "帝国党与党务机关",
-      "subtitle": "一个常务委员会，六个委员会。",
-      "lead": "国家用人、定策，多自党中先议。",
+      "subtitle": "党中央委员会统筹党务，下设常务委员会及六个委员会。",
+      "lead": "党中央委员会的组织体系与党务分工。",
+      "question": "党中央委员会与常务委员会的职责如何分工？",
       "chapters": [
         {
           "chapter": "party-system",
@@ -99,8 +102,9 @@
       "slug": "parliament-system",
       "kind": "专题公开",
       "title": "议会与十七个专门委员会",
-      "subtitle": "议国政、任要员、定律令。",
-      "lead": "闭会期间由常务委员会行使职权。",
+      "subtitle": "最高人民议会行使立法、议事、任免职权。",
+      "lead": "最高人民议会的职权与组织体系。",
+      "question": "议会及专门委员会的职责如何分工？",
       "chapters": [
         {
           "chapter": "parliament-system",
@@ -117,8 +121,9 @@
       "slug": "administration",
       "kind": "专题公开",
       "title": "中央政府委员会与国务院",
-      "subtitle": "六组部委，九个直属机构。",
-      "lead": "中央政府委员会 → 帝国国务院 → 各部各委员会。",
+      "subtitle": "中央政府委员会为最高行政机关，下设国务院。",
+      "lead": "中央政府委员会、国务院及直属机构的组织关系。",
+      "question": "中央政府委员会与国务院的组织关系如何？",
       "chapters": [
         {
           "chapter": "administration-system",
@@ -135,8 +140,9 @@
       "slug": "agencies",
       "kind": "专题公开",
       "title": "国务院直属机构",
-      "subtitle": "专司一职，不列部委序列。",
-      "lead": "税、关、金融、知识产权、林草、医保、广电、通讯、气象。",
+      "subtitle": "九个直属机构在国务院领导下行使专项管理职权。",
+      "lead": "国务院直属机构的设置与职责。",
+      "question": "国务院直属机构的职责与序列如何？",
       "chapters": [
         {
           "chapter": "agencies",
@@ -153,8 +159,9 @@
       "slug": "military",
       "kind": "专题公开",
       "title": "党政军事机关与国防部",
-      "subtitle": "两处军委各归其本，国防部另为一事。",
-      "lead": "党掌军、政掌军，互不统属。",
+      "subtitle": "两处军事委员会分别隶属党和政府，国防部负责军事行政。",
+      "lead": "两处军事委员会与国防部的职权和隶属关系。",
+      "question": "两处军事委员会与国防部的职责如何区分？",
       "chapters": [
         {
           "chapter": "military-system",
@@ -171,8 +178,9 @@
       "slug": "judiciary",
       "kind": "专题公开",
       "title": "审判、检察与司法行政",
-      "subtitle": "法律监督、党纪与审计各为一事。",
-      "lead": "法院掌审判，检察院掌法律监督。",
+      "subtitle": "审判、检察、司法行政等职权由相应机关分别行使。",
+      "lead": "审判、检察、司法行政与相关监督职权。",
+      "question": "审判、检察与司法行政如何分工？",
       "chapters": [
         {
           "chapter": "judiciary",
@@ -189,8 +197,9 @@
       "slug": "fiscal",
       "kind": "专题公开",
       "title": "财政、税务与审计",
-      "subtitle": "税制在财政部，征收在税务总局。",
-      "lead": "预算、征收、审计各成一道。",
+      "subtitle": "财政、税务与审计分别由相关机关履行职责。",
+      "lead": "财政预算、税收征管与审计监督。",
+      "question": "财政、税务与审计的职责如何划分？",
       "chapters": [
         {
           "chapter": "fiscal",
@@ -208,8 +217,9 @@
       "slug": "finance-trade",
       "kind": "专题公开",
       "title": "货币、金融与商贸",
-      "subtitle": "发行归央行，监管归金监委。",
-      "lead": "口岸归对外经贸部，关税归海关总署。",
+      "subtitle": "中央银行、金融监管与商贸管理部门分别履行职责。",
+      "lead": "货币发行、金融监管与商贸管理。",
+      "question": "货币发行、金融监管与商贸管理如何分工？",
       "chapters": [
         {
           "chapter": "finance",
@@ -226,8 +236,9 @@
       "slug": "rites",
       "kind": "专题公开",
       "title": "天礼与历史文化",
-      "subtitle": "党侧统筹，政侧执行。",
-      "lead": "定历法、正服色、掌祀典、序册封。",
+      "subtitle": "天礼事务实行统筹与执行分工，历史文化事务另设主管机关。",
+      "lead": "天礼事务与历史文化事务的管理分工。",
+      "question": "天礼与历史文化事务如何分工？",
       "chapters": [
         {
           "chapter": "rites",
@@ -244,8 +255,9 @@
       "slug": "statistics",
       "kind": "专题公开",
       "title": "统计与数据",
-      "subtitle": "调查、核算、发布与执法。",
-      "lead": "统计标准与数据资源同属统计局。",
+      "subtitle": "国家统计局主管全国统计工作。",
+      "lead": "统计调查、核算、发布与执法。",
+      "question": "统计调查、核算、发布与执法如何分工？",
       "chapters": [
         {
           "chapter": "statistics",
@@ -262,8 +274,9 @@
       "slug": "livelihood",
       "kind": "专题公开",
       "title": "民生与公共服务",
-      "subtitle": "教育、卫生、劳动、住房与交通。",
-      "lead": "相邻职掌以职掌文本划界。",
+      "subtitle": "教育、卫生、劳动、住房和交通事务由相关部委主管。",
+      "lead": "民生与公共服务的主管机关及职责。",
+      "question": "民生与公共服务职责如何划分？",
       "chapters": [
         {
           "chapter": "livelihood",

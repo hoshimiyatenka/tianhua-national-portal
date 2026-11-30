@@ -5,7 +5,6 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[char]));
   const arrow = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg>';
   const searchIcon = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
-  const shipIcon = '<svg class="naval-ship-mark" viewBox="0 0 240 120" aria-hidden="true"><path d="M18 83h204l-24 25H42L18 83Z"/><path d="M55 82V55h92v27M75 55V35h49v20M91 35V18h25v17M147 82V48h43v34M171 48V30h12v18M32 73h176M62 47h75M157 63h28"/><path d="M8 108h224M54 96h132"/></svg>';
   const STATUS = { done:'已落地', wip:'设定中', concept:'概念' };
   const SORTS = [['official','设定集顺序'],['name','舰名'],['type','舰种']];
   let DATA = null;
@@ -15,7 +14,9 @@
   let typeCounts = new Map();
   let unitCounts = new Map();
   const runtime = new Map();
+  let returnShip = '';
   let onChange = () => {};
+  let renderContext = { command:false, org:null };
 
   function load() {
     if (DATA) return Promise.resolve(DATA);
@@ -161,13 +162,44 @@
     return all + types.map(([type, count]) => `<button type="button" class="naval-chip${state.type === type ? ' is-active' : ''}" data-naval-type="${esc(type)}" aria-pressed="${state.type === type}">${esc(type)} <span>${count.toLocaleString('zh-CN')}</span></button>`).join('');
   }
 
+  function isMissing(value) {
+    return value == null || !String(value).trim() || /^(待填|待定|暂无|未设定)$/.test(String(value).trim());
+  }
+
+  function completenessOf(ship) {
+    const checks = [
+      !isMissing(ship.summary),
+      !isMissing(ship.status),
+      Array.isArray(ship.tags) && ship.tags.some(tag => !isMissing(tag)),
+      (ship.spec || []).some(group => (group.rows || []).some(([, value]) => !isMissing(value))),
+      (ship.sections || []).some(section => !isMissing(section.body) || (section.table?.rows || []).some(row => row.some(value => !isMissing(value)))),
+      (ship.timeline || []).some(item => !isMissing(item.date) && !isMissing(item.event)),
+    ];
+    return { score: checks.filter(Boolean).length * 100 / checks.length, filled: checks.filter(Boolean).length, total: checks.length };
+  }
+
+  function specParts(ship) {
+    const pending = [];
+    const groups = [];
+    for (const group of ship.spec || []) {
+      const rows = [];
+      for (const [name, value] of group.rows || []) {
+        if (isMissing(value)) pending.push({ group: group.group || '参数', name });
+        else rows.push([name, value]);
+      }
+      if (rows.length) groups.push({ name: group.group || '参数', rows });
+    }
+    return { groups, pending };
+  }
+
   function shipRow(ship, selected) {
     const hull = specValue(ship, '舷号');
     const shipClass = specValue(ship, '舰级');
     const meta = runtime.get(ship.id);
+    const complete = completenessOf(ship);
     return `<button type="button" class="naval-ship-row${selected ? ' is-active' : ''}" data-naval-ship="${esc(ship.id)}" aria-pressed="${selected}">
-      <span class="naval-ship-type">${esc(meta.type || '未分类')}</span>
-      <span class="naval-ship-main"><strong>${esc(ship.name)}</strong><small>${esc(meta.unitName)}${shipClass ? ' · ' + esc(shipClass) : ''}</small></span>
+      <span class="naval-ship-type">${esc(meta.type || '未分类')}<small class="naval-ship-state">${esc(STATUS[ship.status] || ship.status || '设定中')}</small></span>
+      <span class="naval-ship-main"><strong>${esc(ship.name)}</strong><small>${esc(meta.unitName)}${shipClass ? ' · ' + esc(shipClass) : ''}</small><span class="naval-ship-meta"><span>完整度 ${Math.round(complete.score)}%</span><span>${complete.filled}/${complete.total} 类</span></span></span>
       <span class="naval-ship-hull">${esc(hull || ship.id)}</span>${arrow}
     </button>`;
   }
@@ -190,7 +222,6 @@
       const unit = state.unit !== 'all' ? unitById.get(state.unit) : null;
       const scopeCount = unit ? unitCounts.get(unit.id) || 0 : DATA.ships.length;
       return `<div class="naval-detail-empty">
-        <div class="naval-detail-emblem">${shipIcon}</div>
         <div class="eyebrow">NAVAL ARCHIVE / 无损档案</div>
         <h2>${unit ? esc(unit.name) : '海军总府'}</h2>
         <p>${unit ? `当前编制收录 <strong>${scopeCount.toLocaleString('zh-CN')}</strong> 艘战舰。` : `全库收录 <strong>${DATA.ships.length.toLocaleString('zh-CN')}</strong> 艘战舰，分属 8 个海军编制。`}选择左侧舰船即可在门户内查看完整档案。</p>
@@ -198,12 +229,15 @@
       </div>`;
     }
     const unit = unitById.get(ship.parent);
-    const facts = factRows(ship);
+    const facts = factRows(ship).filter(([, value]) => !isMissing(value));
+    const complete = completenessOf(ship);
+    const parts = specParts(ship);
     const sections = (ship.sections || []).map(section => `<section class="naval-detail-section"><h3>${esc(section.title || '正文')}</h3>${bodyHtml(section.body)}${section.table ? tableHtml(section.table) : ''}</section>`).join('');
-    const specs = (ship.spec || []).map(group => `<section class="naval-spec-group"><h3>${esc(group.group || '参数')}</h3>${tableHtml({ head:['项目','设定值'], rows:group.rows || [] })}</section>`).join('');
+    const specs = parts.groups.map(group => `<section class="naval-spec-group"><h3>${esc(group.name)}</h3>${tableHtml({ head:['项目','设定值'], rows:group.rows })}</section>`).join('');
     const timeline = (ship.timeline || []).map(item => `<li><time>${esc(item.date || '待填')}</time><span>${esc(item.event || '')}</span></li>`).join('');
     const raw = JSON.stringify(ship, null, 2);
     return `<div class="naval-detail-head">
+      <div class="naval-detail-return"><span>完整度 <strong>${Math.round(complete.score)}%</strong> · ${complete.filled}/${complete.total} 类</span><button type="button" class="naval-list-return" data-naval-list-return>返回列表</button></div>
       <div class="eyebrow">WARSHIP RECORD / ${esc(ship.id)}</div>
       <div class="naval-detail-title"><h2 tabindex="-1">${esc(ship.name)}</h2><span class="naval-status">${esc(STATUS[ship.status] || ship.status || '设定中')}</span></div>
       <div class="naval-tags">${(ship.tags || []).map(tag => `<span>${esc(tag)}</span>`).join('')}</div>
@@ -213,6 +247,7 @@
     ${facts.length ? `<section class="naval-detail-section"><h3>基础档案</h3><dl class="naval-facts">${facts.map(([key, value]) => `<div><dt>${esc(key)}</dt><dd>${esc(value || '待填')}</dd></div>`).join('')}</dl></section>` : ''}
     ${sections}
     ${specs ? `<section class="naval-detail-section"><h3>完整参数</h3><div class="naval-specs">${specs}</div></section>` : ''}
+    ${parts.pending.length ? `<details class="naval-pending"><summary>待补字段 <span>${parts.pending.length}</span></summary><div class="naval-table-wrap"><table class="naval-table"><thead><tr><th>参数组</th><th>项目</th><th>状态</th></tr></thead><tbody>${parts.pending.map(row => `<tr><td>${esc(row.group)}</td><td>${esc(row.name)}</td><td>待补</td></tr>`).join('')}</tbody></table></div><p>仅标记门户内未填写的展示值，不修改舰船原始记录。</p></details>` : ''}
     ${timeline ? `<section class="naval-detail-section"><h3>建造与服役</h3><ol class="naval-timeline">${timeline}</ol></section>` : ''}
     <section class="naval-detail-section"><h3>记录元数据</h3><dl class="naval-facts"><div><dt>稳定 ID</dt><dd>${esc(ship.id)}</dd></div><div><dt>上级 ID</dt><dd>${esc(ship.parent)}</dd></div><div><dt>国家</dt><dd>${esc(ship.nation || '')}</dd></div><div><dt>类别</dt><dd>${esc(ship.category || '')}</dd></div><div><dt>子类</dt><dd>${esc(ship.sub || '')}</dd></div></dl></section>
     <details class="naval-raw"><summary>查看原始记录 JSON</summary><pre>${esc(raw)}</pre><button type="button" class="naval-copy" data-naval-copy="${esc(ship.id)}">复制完整记录</button><span class="naval-copy-status" role="status" aria-live="polite"></span></details>`;
@@ -227,8 +262,9 @@
   function render(state, options = {}) {
     if (!DATA) return;
     normalize(state);
-    const command = Boolean(options.command);
-    const commandOrg = options.org || null;
+    const command = 'command' in options ? Boolean(options.command) : renderContext.command;
+    const commandOrg = 'command' in options ? options.org || null : renderContext.org;
+    renderContext = { command, org:commandOrg };
     const commandDuty = commandOrg?.duty || DATA.navy?.summary || '负责海军的建设、训练与作战指挥；统辖各海军编制。';
     const active = document.activeElement;
     const preserveQuery = options.preserveQuery && active?.matches('[data-naval-query]');
@@ -250,13 +286,12 @@
       <div class="naval-command-duty"><div class="eyebrow">INSTITUTION PROFILE</div><h2>机构概况</h2><p>${esc(commandDuty)}</p><a class="text-link" href="#/institutions">返回机构名录 ${arrow}</a></div>
       <dl class="naval-command-facts"><div><dt>所属体系</dt><dd>政府体系 · 国防</dd></div><div><dt>直接上级</dt><dd>${esc(commandOrg?.parentName || '中央军事委员会')}</dd></div><div><dt>直属编制</dt><dd>${DATA.units.length} 个</dd></div><div><dt>档案收录</dt><dd>${DATA.ships.length.toLocaleString('zh-CN')} 艘</dd></div></dl>
     </section>` : '';
-    $('#view').innerHTML = `<div class="wrap naval-page${command ? ' naval-command-page' : ''}" id="main">
+    $('#view').innerHTML = `<div class="${command ? 'naval-page naval-command-page' : 'wrap naval-page'}" id="main">
       ${breadcrumb}
       <header class="naval-hero">
         <div class="naval-hero-copy"><div class="eyebrow">${command ? 'IMPERIAL NAVY COMMAND' : 'IMPERIAL NAVAL ARCHIVE'}</div><h1>${command ? '海军总府' : '战舰档案'}</h1><p>${command ? esc(commandDuty) : '官网设定原录入户，沿海军总府与编制关系查阅每一艘战舰。名称、参数、舰种、舷号与原始字段均在门户内完整呈现。'}</p>
           <div class="naval-stats"><div><strong>${DATA.ships.length.toLocaleString('zh-CN')}</strong><span>收录战舰</span></div><div><strong>${DATA.units.length}</strong><span>海军编制</span></div><div><strong>${typeCounts.size}</strong><span>舰种</span></div><div><strong>0</strong><span>外部跳转</span></div></div>
         </div>
-        <div class="naval-hero-art">${shipIcon}<span>天华帝国 · 海军总府</span></div>
       </header>
       ${commandBrief}
       <section class="naval-workspace${selected ? ' has-selection' : ''}" aria-label="战舰档案工作区">
@@ -281,11 +316,11 @@
   }
 
   function loadingHtml(command = false) {
-    return `<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">${command ? 'IMPERIAL NAVY COMMAND' : 'IMPERIAL NAVAL ARCHIVE'}</div><h1>${command ? '海军总府' : '战舰档案'}</h1><p>正在载入${command ? '海军总府与舰船档案' : '2,486 艘战舰的完整设定档案'}……</p></div>`;
+    return `<div class="${command ? 'naval-command-page view-loading' : 'wrap view-loading'}" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">${command ? 'IMPERIAL NAVY COMMAND' : 'IMPERIAL NAVAL ARCHIVE'}</div><h1>${command ? '海军总府' : '战舰档案'}</h1><p>正在载入${command ? '海军总府与舰船档案' : '2,486 艘战舰的完整设定档案'}……</p></div>`;
   }
 
   function errorHtml(command = false) {
-    return `<div class="wrap view-loading" id="main"><div class="eyebrow">${command ? 'IMPERIAL NAVY COMMAND' : 'IMPERIAL NAVAL ARCHIVE'}</div><h1>${command ? '海军总府' : '战舰档案'}暂时无法加载</h1><p>请重试。</p><button type="button" class="primary" data-retry-warships>重新加载</button></div>`;
+    return `<div class="${command ? 'naval-command-page view-loading' : 'wrap view-loading'}" id="main"><div class="eyebrow">${command ? 'IMPERIAL NAVY COMMAND' : 'IMPERIAL NAVAL ARCHIVE'}</div><h1>${command ? '海军总府' : '战舰档案'}暂时无法加载</h1><p>请重试。</p><button type="button" class="primary" data-retry-warships>重新加载</button></div>`;
   }
 
   function connect(syncUrl) {
@@ -293,13 +328,25 @@
     connect.ready = true;
     onChange = syncUrl;
     document.addEventListener('click', event => {
-      const button = event.target.closest('[data-naval-unit],[data-naval-type],[data-naval-ship],[data-naval-page],[data-naval-reset],[data-naval-copy]');
+      const button = event.target.closest('[data-naval-unit],[data-naval-type],[data-naval-ship],[data-naval-page],[data-naval-reset],[data-naval-copy],[data-naval-list-return]');
       if (!button) return;
+      const chosenShip = button.dataset.navalShip || '';
+      if (button.hasAttribute('data-naval-list-return')) {
+        const returnId = returnShip || state.ship;
+        state.ship = '';
+        render(state);
+        onChange(true);
+        const row = document.querySelector(`[data-naval-ship="${CSS.escape(returnId)}"]`);
+        row?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center' });
+        row?.focus({ preventScroll:true });
+        return;
+      }
       if (button.dataset.navalUnit) {
         state.unit = button.dataset.navalUnit; state.page = 1; state.ship = '';
       } else if (button.dataset.navalType) {
         state.type = button.dataset.navalType; state.page = 1; state.ship = '';
       } else if (button.dataset.navalShip) {
+        returnShip = button.dataset.navalShip;
         state.ship = button.dataset.navalShip;
       } else if (button.dataset.navalPage && !button.disabled) {
         state.page = Number(button.dataset.navalPage);
@@ -312,7 +359,10 @@
       render(state);
       onChange(true);
       if (button.dataset.navalPage) $('#naval-results')?.scrollIntoView({ behavior:'smooth', block:'start' });
-      if (button.dataset.navalShip && innerWidth <= 1000) $('#naval-detail')?.scrollIntoView({ behavior:'smooth', block:'start' });
+      if (chosenShip) {
+        if (innerWidth <= 1199) $('#naval-detail')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
+        $('#naval-detail h2')?.focus({ preventScroll:true });
+      }
     });
     document.addEventListener('submit', event => {
       const form = event.target.closest('[data-naval-search]');

@@ -57,8 +57,8 @@ for (const file of ['assets/themes.js', 'assets/content.js']) {
   vm.runInContext(read(file), context, { filename: file, timeout: 1000 });
 }
 const themes = context.window.PORTAL_THEMES;
-assert.equal(themes.length, 5, 'Keep the five approved themes');
-assert.deepEqual(Array.from(themes, t => t.id), ['01-navy', '02-plum', '03-burgundy', '04-modern', '05-graphite']);
+assert.equal(themes.length, 4, 'Keep the four approved themes');
+assert.deepEqual(Array.from(themes, t => t.id), ['01-navy', '02-plum', '03-burgundy', '05-graphite']);
 function green(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
   const hi = Math.max(r, g, b), lo = Math.min(r, g, b), delta = hi - lo;
@@ -144,4 +144,34 @@ assert(referenced.size >= 79, `Distinct referenced institutions dropped below th
 for (const org of directory.filter(item => item.depth === 1)) {
   assert(referenced.has(org.id), `Direct-level institution lost its reading entry: ${org.name} (${org.id})`);
 }
-console.log(`Themes/content: passed (5 themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries)`);
+
+const colorConfig = JSON.parse(fs.readFileSync(path.join(root, 'data/colors.json'), 'utf8'));
+const colorRegistry = jsonAssignment('assets/colors-data.js', 'PORTAL_COLORS_DATA');
+assert.deepEqual(colorRegistry, colorConfig, 'Color registry must match data/colors.json');
+const familyIds = new Set(colorConfig.families.map(item => item.id));
+const colorIds = new Set();
+for (const color of colorConfig.colors) {
+  assert(color.id && !colorIds.has(color.id), `Missing or duplicate color ID: ${color.id}`);
+  assert(color.name && color.pinyin, `Incomplete color record: ${color.id}`);
+  assert(/^#[0-9a-f]{6}$/i.test(color.hex), `Invalid color HEX: ${color.id}`);
+  assert(familyIds.has(color.family), `Unknown color family: ${color.id}`);
+  colorIds.add(color.id);
+}
+const colorBundle = read('assets/colors-react.js');
+assert.match(colorBundle, /window\.PORTAL_COLORS\s*=/, 'React color bundle must expose the portal bridge');
+assert(!colorBundle.includes('process.env.NODE_ENV'), 'React color bundle must not leak unresolved process.env reads');
+assert(!colorBundle.includes('WebGLRenderer'), 'Color lab must remain a 2D experience without a WebGL renderer');
+assert.match(read('index.html'), /assets\/colors-react\.css\?v=/, 'Color lab stylesheet must be loaded by the portal shell');
+assert(!read('index.html').includes('assets/colors.js'), 'Retired native color implementation must stay unlinked');
+
+const accountBundle = read('assets/account-react.js');
+const accountStyles = read('assets/account-react.css');
+const portalApp = read('assets/app.js');
+assert.match(accountBundle, /window\.PORTAL_ACCOUNT_REACT\s*=/, 'React account bundle must expose the portal bridge');
+assert(!accountBundle.includes('process.env.NODE_ENV'), 'React account bundle must not leak unresolved process.env reads');
+assert(!accountStyles.includes('@tailwind'), 'Account Tailwind directives must be compiled into the formal stylesheet');
+assert.match(accountStyles, /\.grid\{display:grid\}/, 'Account stylesheet must include compiled Tailwind layout utilities');
+assert.match(portalApp, /assets\/account-react\.js\?v=/, 'Account module must be lazy-loaded by the portal router');
+assert.match(portalApp, /assets\/account-react\.css\?v=/, 'Account stylesheet must be lazy-loaded by the portal router');
+assert(!read('index.html').includes('assets/account-react.js'), 'React account bundle must not load on unrelated routes');
+console.log(`Themes/content/colors/account: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries, ${colorConfig.colors.length} colors, React account island ${(accountBundle.length / 1024).toFixed(1)} KiB)`);

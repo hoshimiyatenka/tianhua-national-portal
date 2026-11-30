@@ -22,7 +22,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED = {".git", "node_modules", ".venv", "venv", "__pycache__", ".cache", "tmp", "temp", "dist", "build", "coverage"}
-TEXT_SUFFIXES = {".md", ".py", ".mjs", ".js", ".css", ".html", ".json", ".yml", ".yaml", ".bat"}
+TEXT_SUFFIXES = {".md", ".py", ".mjs", ".js", ".ts", ".tsx", ".css", ".html", ".json", ".yml", ".yaml", ".bat"}
 KEY_PATTERNS = [
     re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{40,}\b"),
@@ -409,6 +409,9 @@ def reproduce():
         "tools/build_content.py",
         "tools/build_local_government.py",
         "tools/build_warships.mjs",
+        "tools/build_downloads.py",
+        "tools/build_colors.py",
+        "data/colors.json",
         "data/presentation.json",
         "data/import-profiles.json",
         "data/curated.json",
@@ -425,6 +428,9 @@ def reproduce():
     relative_sources.extend(
         sorted(str(path.relative_to(ROOT)) for path in (ROOT / "data" / "content" / "chapters").glob("*.json"))
     )
+    relative_sources.extend(
+        sorted(str(path.relative_to(ROOT)) for path in (ROOT / "downloads").rglob("*") if path.is_file())
+    )
     with tempfile.TemporaryDirectory(prefix="tianhua-repository-check-") as name:
         temporary = Path(name)
         for relative in relative_sources:
@@ -437,7 +443,9 @@ def reproduce():
         run([sys.executable, str(temporary / "tools/build_content.py")], cwd=temporary)
         run([sys.executable, str(temporary / "tools/build_local_government.py")], cwd=temporary)
         run(["node", str(temporary / "tools/build_warships.mjs")], cwd=temporary)
-        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js", "assets/local-government.js", "assets/warships.js"):
+        run([sys.executable, str(temporary / "tools/build_downloads.py")], cwd=temporary)
+        run([sys.executable, str(temporary / "tools/build_colors.py")], cwd=temporary)
+        for relative in ("assets/data.js", "assets/directory.js", "assets/overview.js", "assets/presentation.js", "assets/content.js", "assets/local-government.js", "assets/warships.js", "assets/downloads-data.js", "assets/colors-data.js"):
             # Compare normalized text so a platform's newline convention does not change the result.
             expected = (temporary / relative).read_text(encoding="utf-8")
             actual = (ROOT / relative).read_text(encoding="utf-8-sig")

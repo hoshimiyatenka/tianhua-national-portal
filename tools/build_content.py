@@ -40,7 +40,7 @@ DIRECTORY_JS = ROOT / "assets" / "directory.js"
 CONTENT_JS = ROOT / "assets" / "content.js"
 
 CHAPTER_FIELDS = {"anchor", "title", "kind", "paras", "bullets", "groups", "tail", "orgs"}
-DOCUMENT_FIELDS = {"no", "slug", "kind", "title", "subtitle", "lead", "kicker", "chapters", "related"}
+DOCUMENT_FIELDS = {"no", "slug", "kind", "title", "subtitle", "lead", "kicker", "question", "chapters", "related"}
 RELATED_MIN = 2
 RELATED_MAX = 3
 ITEM_FIELDS = {"org", "name", "duty", "clauses", "children"}
@@ -235,6 +235,8 @@ def load_documents(chapters: dict[str, tuple], resolver: Resolver) -> dict:
                 fail(f"{where}：缺少 {key}")
         if index and not str(document.get("no") or "").strip():
             fail(f"{where}：专题缺少编号 no")
+        if index and not str(document.get("question") or "").strip():
+            fail(f"{where}：专题缺少核心问题 question")
         entries = document.get("chapters") or []
         if not entries:
             fail(f"{where}：没有章节")
@@ -263,6 +265,8 @@ def load_documents(chapters: dict[str, tuple], resolver: Resolver) -> dict:
         }
         if document.get("kicker"):
             item["kicker"] = document["kicker"]
+        if document.get("question"):
+            item["question"] = literal(str(document["question"]), f"{where}.question")
         item["chapters"] = resolved
         item["source"] = config["source"]
         documents.append(item)
@@ -413,7 +417,7 @@ def render_chapter(chapter: dict, indent: int) -> str:
 def render_document(document: dict, indent: int, trailing: bool = False) -> str:
     pad = "  " * indent
     parts = [quote(key) + ": " + quote(document[key])
-             for key in ("no", "slug", "kind", "title", "subtitle", "lead", "kicker") if document.get(key)]
+             for key in ("no", "slug", "kind", "title", "subtitle", "lead", "kicker", "question") if document.get(key)]
     chapters = document["chapters"]
     parts.append('"chapters": [\n' + ",\n".join(render_chapter(chapter, indent + 2) for chapter in chapters) + "\n" + pad + "  ]")
     if document.get("related"):

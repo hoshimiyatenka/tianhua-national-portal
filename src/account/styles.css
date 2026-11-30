@@ -1,0 +1,319 @@
+@tailwind base;
+@tailwind components;
+
+@layer base {
+  .th-root,
+  .th-root * {
+    box-sizing: border-box;
+  }
+
+  .th-root h1,
+  .th-root h2,
+  .th-root h3,
+  .th-root h4,
+  .th-root p,
+  .th-root dl,
+  .th-root dd {
+    margin: 0;
+  }
+
+  :where(.th-root) button,
+  .th-root input,
+  .th-root select,
+  .th-root textarea {
+    font: inherit;
+  }
+
+  :where(.th-root) button {
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    border-width: 0;
+    border-style: solid;
+    border-color: transparent;
+    border-radius: 0;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  :where(.th-root) button:focus-visible {
+    outline: 2px solid var(--p-action);
+    outline-offset: 2px;
+  }
+}
+
+@tailwind utilities;
+
+.th-root {
+  min-height: calc(100vh - 220px);
+  background: var(--p-paper);
+  color: var(--p-ink);
+}
+
+.th-account-root button[data-todo-item] {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.th-account-root [data-todo-list] > button + button {
+  border-top: 1px solid var(--p-line);
+}
+
+.th-account-root button[data-todo-item]:hover {
+  background-color: color-mix(in srgb, var(--p-ink) 2.5%, transparent);
+}
+
+.th-account-root button[data-todo-item]:active {
+  background-color: color-mix(in srgb, var(--p-ink) 4%, transparent);
+}
+
+.th-account-root button[data-todo-item]:focus-visible {
+  outline: 2px solid var(--p-action);
+  outline-offset: -2px;
+}
+
+/* 2FA switch motion adapted from RiccardoRapelli / Uiverse (MIT). */
+.th-2fa-switch {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 60px;
+  height: 34px;
+  vertical-align: middle;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.th-2fa-input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.th-2fa-slider {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 34px;
+  background-color: var(--p-action);
+  transition: background-color 0.4s, box-shadow 0.2s;
+}
+
+.th-2fa-input:focus-visible + .th-2fa-slider {
+  box-shadow: 0 0 0 3px var(--p-paper), 0 0 0 5px var(--p-action);
+}
+
+.th-2fa-sun-moon {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: #f4c95d;
+  transition: transform 0.4s, background-color 0.4s;
+}
+
+.th-2fa-input:checked + .th-2fa-slider {
+  background-color: var(--p-brand);
+}
+
+.th-2fa-input:checked + .th-2fa-slider .th-2fa-sun-moon {
+  transform: translateX(26px);
+  background-color: #fff;
+  animation: th2faRotateCenter 0.6s ease-in-out both;
+}
+
+.th-2fa-moon-dot {
+  position: absolute;
+  opacity: 0;
+  fill: var(--p-muted);
+  transition: opacity 0.4s;
+}
+
+.th-2fa-input:checked + .th-2fa-slider .th-2fa-moon-dot {
+  opacity: 1;
+}
+
+.th-2fa-moon-dot:nth-child(1) {
+  left: 10px;
+  top: 3px;
+  z-index: 4;
+  width: 6px;
+  height: 6px;
+}
+
+.th-2fa-moon-dot:nth-child(2) {
+  left: 2px;
+  top: 10px;
+  z-index: 4;
+  width: 10px;
+  height: 10px;
+}
+
+.th-2fa-moon-dot:nth-child(3) {
+  left: 16px;
+  top: 18px;
+  z-index: 4;
+  width: 3px;
+  height: 3px;
+}
+
+.th-2fa-light-ray {
+  position: absolute;
+  z-index: -1;
+  fill: #fff;
+  opacity: 0.1;
+}
+
+.th-2fa-light-ray:nth-child(4) {
+  left: -8px;
+  top: -8px;
+  width: 43px;
+  height: 43px;
+}
+
+.th-2fa-light-ray:nth-child(5) {
+  left: -50%;
+  top: -50%;
+  width: 55px;
+  height: 55px;
+}
+
+.th-2fa-light-ray:nth-child(6) {
+  left: -18px;
+  top: -18px;
+  width: 60px;
+  height: 60px;
+}
+
+.th-2fa-cloud {
+  position: absolute;
+  animation: th2faCloudMove 6s infinite;
+}
+
+.th-2fa-cloud-dark {
+  fill: #ccc;
+  animation-delay: 1s;
+}
+
+.th-2fa-cloud-light {
+  fill: #eee;
+}
+
+.th-2fa-cloud:nth-child(7) {
+  left: 30px;
+  top: 15px;
+  width: 40px;
+}
+
+.th-2fa-cloud:nth-child(8) {
+  left: 44px;
+  top: 10px;
+  width: 20px;
+}
+
+.th-2fa-cloud:nth-child(9) {
+  left: 18px;
+  top: 24px;
+  width: 30px;
+}
+
+.th-2fa-cloud:nth-child(10) {
+  left: 36px;
+  top: 18px;
+  width: 40px;
+}
+
+.th-2fa-cloud:nth-child(11) {
+  left: 48px;
+  top: 14px;
+  width: 20px;
+}
+
+.th-2fa-cloud:nth-child(12) {
+  left: 22px;
+  top: 26px;
+  width: 30px;
+}
+
+.th-2fa-stars {
+  position: absolute;
+  inset: 0;
+  transform: translateY(-32px);
+  opacity: 0;
+  transition: transform 0.4s, opacity 0.4s;
+}
+
+.th-2fa-input:checked + .th-2fa-slider .th-2fa-stars {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.th-2fa-star {
+  position: absolute;
+  fill: #fff;
+  animation: th2faStarTwinkle 2s infinite;
+}
+
+.th-2fa-star:nth-child(1) {
+  left: 3px;
+  top: 2px;
+  width: 20px;
+  animation-delay: 0.3s;
+}
+
+.th-2fa-star:nth-child(2) {
+  left: 3px;
+  top: 16px;
+  width: 6px;
+}
+
+.th-2fa-star:nth-child(3) {
+  left: 10px;
+  top: 20px;
+  width: 12px;
+  animation-delay: 0.6s;
+}
+
+.th-2fa-star:nth-child(4) {
+  left: 18px;
+  top: 0;
+  width: 18px;
+  animation-delay: 1.3s;
+}
+
+@keyframes th2faRotateCenter {
+  from { transform: translateX(26px) rotate(0); }
+  to { transform: translateX(26px) rotate(360deg); }
+}
+
+@keyframes th2faCloudMove {
+  0%, 100% { transform: translateX(0); }
+  40% { transform: translateX(4px); }
+  80% { transform: translateX(-4px); }
+}
+
+@keyframes th2faStarTwinkle {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.2); }
+  80% { transform: scale(0.8); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .th-root *,
+  .th-root *::before,
+  .th-root *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

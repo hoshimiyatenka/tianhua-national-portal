@@ -4,29 +4,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>天华帝国 · 国家综合门户</title>
-<meta name="description" content="国家信息与公共服务的统一入口：查阅国家机构职责、组织层级、国家制度与专题公开。">
+<meta name="description" content="国家信息与公共服务的统一入口：查阅国家机构职责、组织层级、专题公开、国家法典、干部资料、文书计量标准与机关代号。">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="assets/layouts.css">
-<link rel="stylesheet" href="assets/site.css">
-<link rel="stylesheet" href="assets/standards.css">
+<link rel="stylesheet" href="assets/site.css?v=20261130c">
+<link rel="stylesheet" href="assets/standards.css?v=20261129r">
 <link rel="stylesheet" href="assets/leader.css">
-<link rel="stylesheet" href="assets/modern.css">
-<link rel="stylesheet" href="assets/graphite.css?v=20261127b">
+<link rel="stylesheet" href="assets/graphite.css?v=20261130b">
 <link rel="stylesheet" href="assets/naval.css">
+<link rel="stylesheet" href="assets/account.css?v=20261130b">
+<link rel="stylesheet" href="assets/codex.css">
+<link rel="stylesheet" href="assets/database.css?v=20261129m">
+<link rel="stylesheet" href="assets/codes.css?v=20261129b">
+<link rel="stylesheet" href="assets/topics.css?v=20261129b">
+<link rel="stylesheet" href="assets/downloads.css?v=20261129a">
+<link rel="stylesheet" href="assets/colors-react.css?v=20261130d">
 <script src="assets/data.js" defer></script>
 <script src="assets/presentation.js" defer></script>
 <script src="assets/themes.js" defer></script>
 <script src="assets/content.js" defer></script>
-<script src="assets/leader.js" defer></script>
-<script src="assets/standards.js" defer></script>
+<script src="assets/leader.js?v=20261128g" defer></script>
+<script src="assets/standards.js?v=20261129r" defer></script>
 <script src="assets/naval.js" defer></script>
-<script src="assets/app.js?v=20261127f" defer></script>
+<script src="assets/account.js?v=20261130e" defer></script>
+<script src="assets/laws-data.js" defer></script>
+<script src="assets/codex.js?v=20261129a" defer></script>
+<script src="assets/standards-codes.js?v=20261129a" defer></script>
+<script src="assets/database.js?v=20261129n" defer></script>
+<script src="assets/codes.js?v=20261129b" defer></script>
+<script src="assets/downloads-data.js?v=20261129a" defer></script>
+<script src="assets/downloads.js?v=20261129a" defer></script>
+<script src="assets/colors-data.js?v=20261129a" defer></script>
+<script src="assets/app.js?v=20261130j" defer></script>
 </head>
 <body class="layout-a">
-<a class="skip" href="#view">跳到正文</a>
+<a class="skip" href="#main" data-skip-content>跳到正文</a>
 <div class="utility site-utility">
   <div class="wrap">
     <span>天华帝国 · 国家综合门户</span>
-    <span class="util-links"><span>机构信息 / 职责查阅 / 公共事务</span></span>
+    <span class="util-links"><span>机构信息 / 职责查阅 / 公共事务</span><a class="util-account" href="#/account" data-account-entry>登录 / 注册</a></span>
   </div>
 </div>
 <header class="masthead">
@@ -49,17 +65,18 @@
       <nav class="main-nav" aria-label="主导航">
         <a href="#/" data-nav="home"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.7 7.4 8 3.1l5.3 4.3"/><path d="M4.2 6.7v6.4h7.6V6.7"/><path d="M6.6 13.1v-3h2.8v3"/></svg><span class="nav-label">首页</span></a>
         <a href="#/institutions" data-nav="institutions"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="6.1" y="1.9" width="3.8" height="3.4" rx="1"/><rect x="1.7" y="10.7" width="3.8" height="3.4" rx="1"/><rect x="10.5" y="10.7" width="3.8" height="3.4" rx="1"/><path d="M8 5.3v2.6"/><path d="M3.6 10.7V7.9h8.8v2.8"/></svg><span class="nav-label">机构名录</span></a>
-        <a href="#/governance" data-nav="governance"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 3.3c2.2 0 3.6.4 4.6 1.3 1-.9 2.4-1.3 4.6-1.3v8.9c-2.2 0-3.6.4-4.6 1.3-1-.9-2.4-1.3-4.6-1.3Z"/><path d="M8 4.6v8.9"/></svg><span class="nav-label">国家制度</span></a>
-        <a href="#/standards" data-nav="standards"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="m5.5 8.1 1.8 1.8 3.2-3.6"/></svg><span class="nav-label">国家标准</span></a>
-        <a href="#/leader" data-nav="leader"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.3" cy="5.7" r="2.4"/><path d="M1.9 13.4c.2-2.3 2-3.7 4.4-3.7s4.2 1.4 4.4 3.7"/><path d="M10.5 3.7a2.3 2.3 0 0 1 0 4.1"/><path d="M11.7 9.8c1.5.4 2.4 1.5 2.5 3.2"/></svg><span class="nav-label">国家领导层</span></a>
+        <a href="#/database" data-nav="database"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><ellipse cx="8" cy="3.6" rx="5" ry="2"/><path d="M3 3.6v4.3c0 1.1 2.2 2 5 2s5-.9 5-2V3.6"/><path d="M3 7.9v4.3c0 1.1 2.2 2 5 2s5-.9 5-2V7.9"/></svg><span class="nav-label">国家数据库</span></a>
+        <a href="#/resources" data-nav="resources"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5"/><rect x="9" y="2.5" width="4.5" height="4.5"/><rect x="2.5" y="9" width="4.5" height="4.5"/><rect x="9" y="9" width="4.5" height="4.5"/></svg><span class="nav-label">资源库</span></a>
         <a href="#/topics" data-nav="topics"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 6.6h2.1L10.6 3v10L4.9 9.4H2.8Z"/><path d="M5.2 9.7v3.1"/><path d="M12.6 6.2a3.1 3.1 0 0 1 0 3.6"/></svg><span class="nav-label">专题公开</span></a>
+        <a href="#/downloads" data-nav="downloads"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8m-3-3 3 3 3-3M3 11v3h10v-3"/></svg><span class="nav-label">下载中心</span></a>
         <a href="#/settings" data-nav="settings"><svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.7 5.2h10.6"/><circle cx="6.2" cy="5.2" r="1.7"/><path d="M2.7 10.8h10.6"/><circle cx="10.1" cy="10.8" r="1.7"/></svg><span class="nav-label">设置</span></a>
+        <span class="nav-active-pill" aria-hidden="true"></span>
       </nav>
       <button class="pill-entry" type="button" data-pill-search aria-label="搜索机构、职责或专题">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.9" cy="6.9" r="4.4"/><path d="M10.3 10.3 14 14"/></svg>
         <span class="nav-label">搜索</span>
       </button>
-      <a class="pill-user" href="#/settings" aria-label="账户与设置">
+      <a class="pill-user" href="#/account" data-pill-user aria-label="登录或注册">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.5"/><path d="M5 20c.5-3.5 3.5-5.5 7-5.5s6.5 2 7 5.5"/></svg>
       </a>
     </div>
@@ -75,15 +92,11 @@
         <a href="#/institutions">机构名录</a>
         <a href="#/overview">机构概览</a>
         <a href="#/favorites">收藏与最近</a>
-        <a href="#/governance">国家制度</a>
-        <a href="#/leader">国家领导层</a>
+        <a href="#/account">个人中心</a>
+        <a href="#/database">国家数据库</a>
         <a href="#/topics">专题公开</a>
         <a href="#/settings">设置</a>
       </div>
-    </div>
-    <div class="footer-bottom">
-      机构名称、职掌与组织关系依据《天华帝国党政议机构职责名录》《天华帝国党政议机构名录》；界面配色为站点设计，不改写国家设定。
-      <div class="foot-source">全目录收录党政议三系机构，可逐级查阅地方政府；战舰档案完整保留官网设定字段与编制归属，不设外部跳转。</div>
     </div>
   </div>
 </footer>
