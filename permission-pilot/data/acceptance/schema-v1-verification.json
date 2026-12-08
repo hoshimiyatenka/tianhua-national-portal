@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "V1",
+  "generatedBy": "permission-pilot/tools/verify_schema_v1.py",
+  "generatedAt": "2026-12-08T22:48:39.956077+00:00",
+  "status": "passed",
+  "target": {
+    "engine": "MySQL 8.0",
+    "version": "mysqld Ver 8.0.46 for Win64 on x86_64 (MySQL Community Server - GPL)",
+    "database": "permission_schema_v1",
+    "collation": "utf8mb4_0900_ai_ci",
+    "isolation": "临时 datadir + 随机端口，验证后关闭并删除"
+  },
+  "artifacts": {
+    "schema": "permission-pilot/src/main/resources/db/migration/V1__schema.sql",
+    "schemaSha256": "b5838c1d301e08b17ba5dc9c039462b7889a98de3ceae33458a32eaa84678cbd"
+  },
+  "durationSeconds": 11.54,
+  "summary": {
+    "totalChecks": 26,
+    "passed": 26,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "schema_load",
+      "description": "V1__schema.sql 一次性建库成功，表数量与清单一致，且不含历史冗余会话表",
+      "passed": true,
+      "expected_table_count": 22,
+      "actual_table_count": 22,
+      "missing": [],
+      "unexpected": [],
+      "forbidden_absent": true,
+      "forbidden_present": []
+    },
+    {
+      "id": "uniform_collation",
+      "description": "全库所有表（含 SPRING_SESSION*）均为 InnoDB + utf8mb4_0900_ai_ci，Spring Session 保持 ROW_FORMAT=DYNAMIC",
+      "passed": true,
+      "tables_checked": 22,
+      "expected_collation": "utf8mb4_0900_ai_ci",
+      "offenders": [],
+      "non_innodb": [],
+      "spring_session_not_dynamic": []
+    },
+    {
+      "id": "fk_account_person_mismatch",
+      "description": "access_context 写入 account_id='A-001' 但 person_id='P-002'（跨账号错配）被组合外键拒绝",
+      "passed": true,
+      "expected_error_code": 1452,
+      "actual_error_code": 1452,
+      "error_message": "ERROR 1452 (23000) at line 2: Cannot add or update a child row: a foreign key constraint fails (`permission_schema_v1`.`access_context`, CONSTRAINT `fk_context_account_person` FOREIGN KEY (`account_id`, `person_id`) REFERENCES `account` (`account_id`, `person_id`))"
+    },
+    {
+      "id": "fk_grant_account_person_mismatch",
+      "description": "access_grant 写入 account_id='A-001' 但 person_id='P-002' 被组合外键拒绝",
+      "passed": true,
+      "expected_error_code": 1452,
+      "actual_error_code": 1452,
+      "error_message": "ERROR 1452 (23000) at line 2: Cannot add or update a child row: a foreign key constraint fails (`permission_schema_v1`.`access_grant`, CONSTRAINT `fk_grant_account_person` FOREIGN KEY (`account_id`, `person_id`) REFERENCES `account` (`account_id`, `person_id`))"
+    },
+    {
+      "id": "fk_grant_cross_account_context",
+      "description": "access_grant 使用账号 A-002 绑定账号 A-001 的 access_context('C-001') 被三列组合外键拒绝",
+      "passed": true,
+      "expected_error_code": 1452,
+      "actual_error_code": 1452,
+      "error_message": "ERROR 1452 (23000) at line 2: Cannot add or update a child row: a foreign key constraint fails (`permission_schema_v1`.`access_grant`, CONSTRAINT `fk_grant_context` FOREIGN KEY (`context_id`, `account_id`, `person_id`) REFERENCES `access_context` (`context_id`, `account_id`, `person_id`))"
+    },
+    {
+      "id": "fk_workflow_assignment_account_person_mismatch",
+      "description": "workflow_assignment 写入 account_id='A-001' 但 person_id='P-002' 被组合外键拒绝",
+      "passed": true,
+      "expected_error_code": 1452,
+      "actual_error_code": 1452,
+      "error_message": "ERROR 1452 (23000) at line 2: Cannot add or update a child row: a foreign key constraint fails (`permission_schema_v1`.`workflow_assignment`, CONSTRAINT `fk_workflow_assignment_account_person` FOREIGN KEY (`account_id`, `person_id`) REFERENCES `account` (`account_id`, `person_id`))"
+    },
+    {
+      "id": "fk_workflow_decision_account_person_mismatch",
+      "description": "workflow_decision 写入 account_id='A-001' 但 person_id='P-002' 被组合外键拒绝",
+      "passed": true,
+      "expected_error_code": 1452,
+      "actual_error_code": 1452,
+      "error_message": "ERROR 1452 (23000) at line 2: Cannot add or update a child row: a foreign key constraint fails (`permission_schema_v1`.`workflow_decision`, CONSTRAINT `fk_workflow_decision_account_person` FOREIGN KEY (`account_id`, `person_id`) REFERENCES `account` (`account_id`, `person_id`))"
+    },
+    {
+      "id": "check_retention_hold_released_without_timestamp",
+      "description": "retention_hold 写入 status='RELEASED' 且 released_at IS NULL 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_retention_hold_release' is violated."
+    },
+    {
+      "id": "check_retention_hold_released_without_reason",
+      "description": "retention_hold 写入 status='RELEASED' 但 release_reason 为空被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_retention_hold_release' is violated."
+    },
+    {
+      "id": "check_retention_hold_active_with_release_fields",
+      "description": "retention_hold 写入 status='ACTIVE' 但带 released_at 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_retention_hold_release' is violated."
+    },
+    {
+      "id": "trigger_retention_hold_no_delete",
+      "description": "retention_hold 执行物理 DELETE 被 BEFORE DELETE 触发器拒绝",
+      "passed": true,
+      "expected_error_code": 1644,
+      "actual_error_code": 1644,
+      "error_message": "ERROR 1644 (45000) at line 1: retention_hold cannot be deleted: transition status to RELEASED instead"
+    },
+    {
+      "id": "check_release_projection_withdrawn_without_timestamp",
+      "description": "release_projection 写入 release_status='WITHDRAWN' 但 withdrawn_at IS NULL 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_release_projection_withdrawal' is violated."
+    },
+    {
+      "id": "check_policy_version_withdrawn_without_timestamp",
+      "description": "policy_version 写入 status='WITHDRAWN' 但 withdrawn_at IS NULL 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_policy_version_withdrawal' is violated."
+    },
+    {
+      "id": "check_control_event_sequence_singleton",
+      "description": "control_event_sequence 写入 singleton_id = 2 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 1: Check constraint 'ck_control_event_sequence_singleton' is violated."
+    },
+    {
+      "id": "check_audit_chain_tail_singleton",
+      "description": "audit_chain_tail 写入 singleton_id = 2 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_audit_chain_tail_singleton' is violated."
+    },
+    {
+      "id": "check_control_action_type_enum",
+      "description": "control_action_outbox 写入非法 action_type 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 1: Check constraint 'ck_control_action_type' is violated."
+    },
+    {
+      "id": "check_control_replay_outcome_enum",
+      "description": "control_replay_receipt 写入非法 outcome 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 1: Check constraint 'ck_control_replay_outcome' is violated."
+    },
+    {
+      "id": "check_audit_event_prev_hash_len",
+      "description": "audit_event 写入长度非 64 的 prev_hash 被 CHECK 拒绝",
+      "passed": true,
+      "expected_error_code": 3819,
+      "actual_error_code": 3819,
+      "error_message": "ERROR 3819 (HY000) at line 2: Check constraint 'ck_audit_event_prev_hash_len' is violated."
+    },
+    {
+      "id": "uq_audit_event_hash_duplicate",
+      "description": "audit_event 写入重复 event_hash 被唯一键拒绝",
+      "passed": true,
+      "expected_error_code": 1062,
+      "actual_error_code": 1062,
+      "error_message": "ERROR 1062 (23000) at line 2: Duplicate entry '1111111111111111111111111111111111111111111111111111111111111111' for key 'audit_event.uq_audit_event_hash'"
+    },
+    {
+      "id": "trigger_audit_event_no_update",
+      "description": "audit_event 执行 UPDATE 被 BEFORE UPDATE 触发器拒绝",
+      "passed": true,
+      "expected_error_code": 1644,
+      "actual_error_code": 1644,
+      "error_message": "ERROR 1644 (45000) at line 1: audit_event is append-only: UPDATE is forbidden"
+    },
+    {
+      "id": "trigger_audit_event_no_delete",
+      "description": "audit_event 执行 DELETE 被 BEFORE DELETE 触发器拒绝",
+      "passed": true,
+      "expected_error_code": 1644,
+      "actual_error_code": 1644,
+      "error_message": "ERROR 1644 (45000) at line 1: audit_event is append-only: DELETE is forbidden"
+    },
+    {
+      "id": "trigger_audit_chain_tail_no_delete",
+      "description": "audit_chain_tail 执行 DELETE 被 BEFORE DELETE 触发器拒绝",
+      "passed": true,
+      "expected_error_code": 1644,
+      "actual_error_code": 1644,
+      "error_message": "ERROR 1644 (45000) at line 1: audit_chain_tail is protected: DELETE is forbidden"
+    },
+    {
+      "id": "trigger_account_auth_epoch",
+      "description": "account 状态 ACTIVE→SUSPENDED 后，trg_account_auth_epoch 使 auth_epoch 从 0 递增为 1",
+      "passed": true,
+      "before": {
+        "auth_epoch": "0",
+        "status": "ACTIVE"
+      },
+      "after": {
+        "auth_epoch": "1",
+        "status": "SUSPENDED"
+      }
+    },
+    {
+      "id": "composite_indexes",
+      "description": "任务要求的全部热路径与运维复合索引均真实存在，列顺序与唯一性一致",
+      "passed": true,
+      "checked": 13,
+      "missing": [],
+      "mismatched": []
+    },
+    {
+      "id": "triggers_registered",
+      "description": "5 个防篡改与水位触发器均按设计注册",
+      "passed": true,
+      "checked": 5,
+      "offenders": []
+    },
+    {
+      "id": "column_naming_convention",
+      "description": "无旧式 *_by 混用列；全部 *_account_id 均有指向 account(account_id) 的外键；全部 *_by_name 无外键且为 VARCHAR(120)",
+      "passed": true,
+      "ambiguous_columns": [],
+      "missing_account_fks": [],
+      "unexpected_name_fks": [],
+      "wrong_name_types": [],
+      "account_fk_columns": [
+        "access_context.approved_by_account_id",
+        "access_context.requested_by_account_id",
+        "access_grant.created_by_account_id",
+        "audit_event.actor_account_id",
+        "grant_version.created_by_account_id",
+        "policy_version.created_by_account_id",
+        "policy_version.published_by_account_id",
+        "policy_version.withdrawn_by_account_id",
+        "release_projection.withdrawn_by_account_id",
+        "retention_hold.created_by_account_id",
+        "retention_hold.released_by_account_id",
+        "workflow_assignment.created_by_account_id"
+      ],
+      "external_name_columns": [
+        "grant_version.approved_by_name",
+        "grant_version.reviewed_by_name",
+        "policy_version.approved_by_name"
+      ]
+    }
+  ],
+  "error": null
+}
