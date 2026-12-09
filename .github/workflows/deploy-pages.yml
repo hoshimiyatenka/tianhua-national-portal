@@ -1,0 +1,125 @@
+name: Deploy Pages
+
+# 静态托管发布流水线：只在 main 上手动触发，先跑完 CI 同等的校验，
+# 再把「线上必需文件」打成产物。docs/、设计稿/、参考Demo/、tests/、src/ 等开发目录不进包。
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: '输入 deploy 确认把当前 main 的校验结果发到静态托管'
+        required: true
+        type: string
+
+# 只读源码 + 仅此工作流可写 Pages 产物
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - name: Refuse to deploy without explicit confirmation
+        if: ${{ inputs.confirm != 'deploy' }}
+        run: |
+          echo "::error::confirm 必须填 deploy 才会发布；当前值：${{ inputs.confirm }}"
+          exit 1
+      - name: Check out main only
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::只允许从 main 分支发布，当前 ref：${{ github.ref }}"
+          exit 1
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install locked frontend build dependencies
+        run: npm ci
+      # 与 ci.yml 对齐：生成物可复现、样式与数据契约、语法与引用全部通过才继续
+      - name: Validate repository, sources and generated data
+        run: python tools/check_repository.py
+      - name: Build lazy-loaded React islands and verify they are current
+        run: |
+          npm run build:colors
+          npm run build:account
+          git diff --exit-code -- assets/colors-react.js assets/colors-react.css assets/account-react.js assets/account-react.css
+      - name: Browser regression
+        run: node tests/browser/run.mjs
+
+  package:
+    name: package
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 白名单打包：只拷线上真正会请求的入口与目录，其余一律不带
+      - name: Assemble static release bundle
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp index.html release/
+          cp -R assets release/assets
+          cp -R downloads release/downloads
+          # 开发目录若被误拷进来，直接失败而不是悄悄发布
+          for forbidden in docs src tests tools data 设计稿 参考Demo .github .githooks node_modules permission-pilot; do
+            if [ -e "release/$forbidden" ]; then
+              echo "::error::发布产物里出现了不该发布的目录：$forbidden"
+              exit 1
+            fi
+          done
+          # 仓库文档不该进运行包；downloads/ 下的 docx、pdf、zip 是正式下载件，保留
+          stray=$(find release -name '*.md' -not -path 'release/downloads/*' -print)
+          if [ -n "$stray" ]; then
+            echo "::error::发布产物里出现开发文档："
+            echo "$stray"
+            exit 1
+          fi
+          echo "---- release 顶层 ----"
+          ls -la release
+          echo "---- 体积 ----"
+          du -sh release
+          du -sh release/assets
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547107274317c66c14c4b28c4e88bd6a3 # v4.0.0
+        with:
+          path: release
+          retention-days: 7
+          # 明确不使用默认的整仓打包行为
+          include-hidden-files: false
+
+  deploy:
+    name: deploy
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v4.0.5

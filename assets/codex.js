@@ -114,6 +114,41 @@
     var findCnt = container.querySelector('.codex-find-count');
     var artNodes = Array.prototype.slice.call(container.querySelectorAll('.codex-article'));
     var origHtmls = artNodes.map(function (n) { return n.innerHTML; });
+    // 高亮走 DOM 节点，不再往回写 innerHTML：文本里若有 &lt; 或 &amp;，
+    // 先读 textContent 再拼 innerHTML 会把这些字符重新解释成标签。
+    function clearMarks(node) {
+      node.querySelectorAll('mark.codex-hl').forEach(function (m) {
+        m.replaceWith(document.createTextNode(m.textContent));
+      });
+      node.normalize();
+    }
+    function markIn(node, re) {
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+      var targets = [];
+      var cur;
+      while ((cur = walker.nextNode())) {
+        if (re.test(cur.nodeValue)) targets.push(cur);
+        re.lastIndex = 0;
+      }
+      targets.forEach(function (textNode) {
+        var value = textNode.nodeValue;
+        var frag = document.createDocumentFragment();
+        var at = 0;
+        var hit;
+        re.lastIndex = 0;
+        while ((hit = re.exec(value))) {
+          if (hit.index > at) frag.appendChild(document.createTextNode(value.slice(at, hit.index)));
+          var mark = document.createElement('mark');
+          mark.className = 'codex-hl';
+          mark.textContent = hit[0];
+          frag.appendChild(mark);
+          at = hit.index + hit[0].length;
+          if (hit[0].length === 0) re.lastIndex++;
+        }
+        if (at < value.length) frag.appendChild(document.createTextNode(value.slice(at)));
+        textNode.replaceWith(frag);
+      });
+    }
     if (findInp) {
       findInp.value = '';
       if (findCnt) findCnt.textContent = '';
@@ -128,7 +163,8 @@
             node.classList.remove('is-hidden');
             var re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
             node.querySelectorAll('p, .codex-art-title').forEach(function (el) {
-              el.innerHTML = el.textContent.replace(re, '<mark class="codex-hl">$1</mark>');
+              clearMarks(el);
+              markIn(el, re);
             });
           } else node.classList.add('is-hidden');
         });
@@ -294,7 +330,7 @@
       });
       if (countEl) countEl.textContent = '共 ' + filtered.length + ' 部';
       if (!filtered.length) {
-        listEl.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);font-size:13px">无匹配法典</div>';
+        listEl.innerHTML = '<div class="wb-empty">无匹配法典</div>';
         return;
       }
       listEl.innerHTML = filtered.map(function (x) {

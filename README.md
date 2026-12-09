@@ -116,7 +116,7 @@ python tools/install_hooks.py
 │   ├── account.js / account.css      # 账号登录/注册/设置外壳逻辑与样式
 │   ├── account-react.js / account-react.css       # [生成物] 个人中心 React 懒加载产物
 │   ├── portraits/                    # 国家领导层人像图片资源
-│   └── preview/                      # 站内样例、QA 预览图与缩略图（thumb/）
+│   └── specimens/                    # 文书计量样张 01–12 与缩略图（thumb/），运行时按需读取
 │
 ├── src/                              # 局部 React 模块源码（需构建至 assets/）
 │   ├── colors/                       # 色彩库工作台与 Motion/GSAP 动效源码
@@ -160,6 +160,7 @@ python tools/install_hooks.py
 │   └── browser/                      # 零第三方依赖浏览器回归（run.mjs、devices.mjs）
 │
 ├── docs/                             # 工程规范、迭代方案、审计与适配记录
+│   └── preview/                      # 28 张 QA 验收截图（仅存档，不进部署产物）
 ├── 设计稿/                            # 国家设定依据、历史设计方案与正式源文档
 │   └── 源文件/                       # 3 份正式源 DOCX（机构名录、职责名录、行政区划名录）
 ├── 参考Demo/                          # 早期布局与配色历史参考（非正式站点入口）

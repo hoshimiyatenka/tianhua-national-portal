@@ -23,6 +23,7 @@ tests/browser/artifacts/
 # Build, reports and local preview output
 dist/
 build/
+release/
 coverage/
 test-results/
 playwright-report/

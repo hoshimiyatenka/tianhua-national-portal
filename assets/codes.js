@@ -1,10 +1,12 @@
 /* 天华帝国 · 代号数据库（DB-04）
    数据源：assets/standards-codes.js（TH/GB 004—2026 补全版）
-   页面：地区代码 229 条 / 全部机关 4,137 条 / 核心机关 175 条 */
+   页面：地区代码 229 条 / 全部机关 4,137 条 / 核心机关 175 条
+   该数据文件由 app.js 按需加载：本模块在页面加载时只记下引用，挂载时现读一次，
+   免得数据晚到导致读到 null。 */
 (function () {
   'use strict';
 
-  var DATA = window.PORTAL_CODE_DATA || null;
+  var DATA = null;
   var SYSTEMS = { P: '党务系统', L: '议会系统', G: '政务系统', J: '司法系统', M: '军务系统', S: '独立监督与特设机构' };
   var SYSTEM_SHORT = { P: '党务', L: '议会', G: '政务', J: '司法', M: '军务', S: '监督' };
   var TABS = ['regions', 'orgs', 'core'];
@@ -20,6 +22,7 @@
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
   function fmt(n) { return Number(n || 0).toLocaleString('zh-CN'); }
+  function bindData() { DATA = window.PORTAL_CODE_DATA || null; return hasData(); }
   function hasData() {
     return !!(DATA && Array.isArray(DATA.regions) && Array.isArray(DATA.orgs) && Array.isArray(DATA.coreOrgs));
   }
@@ -38,8 +41,11 @@
     return code.length === 9 ? code.slice(0, 3) + '-' + code.slice(3, 5) + '-' + code.slice(5, 7) + '-' + code.slice(7, 9) : code;
   }
   function systemBadge(o) {
-    var s = o.system || 'G';
-    return '<span class="codes-sys is-' + s.toLowerCase() + '"><i>' + s + '</i>' + esc(SYSTEM_SHORT[s] || o.systemName || '') + '</span>';
+    // system 来自数据文件，直接拼进 class 属性会把引号带出属性边界；
+    // 先收敛成 P/L/G/J/M/S 之外的已知值，再参与拼接。
+    var s = String(o.system || 'G').toUpperCase();
+    if (!/^[PLGJMS]$/.test(s)) s = 'G';
+    return '<span class="codes-sys is-' + s.toLowerCase() + '"><i>' + esc(s) + '</i>' + esc(SYSTEM_SHORT[s] || o.systemName || '') + '</span>';
   }
   function rowsFor(tab) {
     if (cache[tab]) return cache[tab];
@@ -179,8 +185,7 @@
 
   function pagerHtml(totalPages) {
     if (totalPages <= 1) return '';
-    var cur = state.page;
-    var nums = [];
+    var cur = state.page;    var nums = [];
     var push = function (n) { if (nums.indexOf(n) < 0) nums.push(n); };
     push(1);
     for (var i = Math.max(2, cur - 2); i <= Math.min(totalPages - 1, cur + 2); i++) push(i);
@@ -312,6 +317,7 @@
 
   function html(tab, id) {
     tab = TABS.indexOf(tab) >= 0 ? tab : 'regions';
+    bindData();
     var regionCount = hasData() ? DATA.regions.length : 0;
     var orgCount = hasData() ? DATA.orgs.length : 0;
     var coreCount = hasData() ? DATA.coreOrgs.length : 0;
@@ -359,6 +365,7 @@
 
   function mount(rootEl, initialTab, initialId) {
     root = rootEl;
+    bindData();
     els.q = root.querySelector('[data-code-q]');
     els.filter = root.querySelector('[data-code-filter]');
     els.filterLabel = root.querySelector('[data-code-filter-label]');
@@ -455,6 +462,7 @@
     html: html,
     mount: mount,
     stats: function () {
+      bindData();
       return hasData() ? { regions: DATA.regions.length, orgs: DATA.orgs.length, core: DATA.coreOrgs.length } : { regions: 0, orgs: 0, core: 0 };
     }
   };

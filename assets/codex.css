@@ -935,6 +935,12 @@ html[data-theme="05-graphite"] .gov-codex-eyebrow {
   font-size: 11.5px;
   color: var(--muted, #6B7280);
 }
+.wb-empty {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted, #6B7280);
+  font-size: 13px;
+}
 
 /* 右栏：法典实时阅览区 */
 .wb-reader-bar {

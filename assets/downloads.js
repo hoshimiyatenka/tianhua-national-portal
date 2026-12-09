@@ -182,8 +182,8 @@
       var hasFilters = category !== 'all' || Boolean(query) || format !== 'all';
       list.innerHTML = '<div class="dl-empty">' +
         '<span class="dl-empty-icon">' + icon(hasFilters ? 'search' : 'file') + '</span>' +
-        '<h3>' + (hasFilters ? '未找到匹配文件' : '文件正在整理中') + '</h3>' +
-        '<p>' + (hasFilters ? '请尝试其他关键词、文件格式或分类。' : '公文模板、法律法规和办事表格将在审核后统一发布。') + '</p>' +
+        '<h3>' + esc(hasFilters ? '未找到匹配文件' : '文件正在整理中') + '</h3>' +
+        '<p>' + esc(hasFilters ? '请尝试其他关键词、文件格式或分类。' : '公文模板、法律法规和办事表格将在审核后统一发布。') + '</p>' +
         (hasFilters ? '<button type="button" data-download-empty-reset>清除筛选</button>' : '') +
       '</div>';
     }

@@ -380,6 +380,46 @@ class Resources(HTMLParser):
             self.paths.extend(values[key] for key in ("src", "href") if key in values)
 
 
+def check_release_hygiene():
+    """发布卫生：assets/ 只留线上运行所需，QA 截图归到 docs/preview，且部署工作流存在。
+
+    这条检查的目的很具体：assets/preview 曾经混放 4.97 MB QA 截图，会被原样发到静态站；
+    现在有了白名单打包，仍要在源头挡住，避免有人把验收图又塞回 assets/。
+    """
+    assets = ROOT / "assets"
+    require(assets.is_dir(), "Missing assets/")
+    require(not (assets / "preview").exists(), "assets/preview must be retired; QA screenshots belong in docs/preview")
+    require((ROOT / "docs/preview").is_dir(), "QA screenshot archive is missing: docs/preview")
+    for runtime_dir in ("assets/specimens", "assets/specimens/thumb", "assets/portraits"):
+        require((ROOT / runtime_dir).is_dir(), f"Missing runtime asset directory: {runtime_dir}")
+    qa = [
+        path.relative_to(ROOT).as_posix()
+        for path in assets.rglob("*")
+        if path.is_file() and (re.match(r"(QA-|账号-)", path.name) or path.name == "overview.png")
+    ]
+    require(not qa, f"QA screenshots must not live under assets/: {', '.join(qa[:5])}")
+    # 样张三件套：原图、缩略图、页面引用必须同时对得上
+    for number in range(1, 13):
+        stem = f"{number:02d}.png"
+        require((assets / "specimens" / stem).is_file(), f"Missing specimen image: assets/specimens/{stem}")
+        require((assets / "specimens" / "thumb" / stem).is_file(), f"Missing specimen thumbnail: assets/specimens/thumb/{stem}")
+    standards = (assets / "standards.js").read_text(encoding="utf-8-sig")
+    require("assets/specimens/" in standards, "Specimen gallery must read from assets/specimens")
+    require("assets/preview" not in standards, "Specimen gallery still references the retired assets/preview")
+    workflows = ROOT / ".github" / "workflows"
+    require((workflows / "ci.yml").is_file(), "Missing CI workflow")
+    deploy = (workflows / "deploy-pages.yml")
+    require(deploy.is_file(), "Missing static deployment workflow: deploy-pages.yml")
+    deploy_text = deploy.read_text(encoding="utf-8-sig")
+    for needle in ("workflow_dispatch", "refs/heads/main", "check_repository.py", "release", "upload-pages-artifact", "deploy-pages"):
+        require(needle in deploy_text, f"Deployment workflow is missing: {needle}")
+    for forbidden in ("docs", "设计稿", "参考Demo", "tests", "src"):
+        require(f" {forbidden} " in deploy_text or f"release/{forbidden}" in deploy_text,
+                f"Deployment workflow must exclude the {forbidden}/ directory")
+    print(f"Release hygiene: passed (QA archive docs/preview {len(list((ROOT / 'docs/preview').glob('*.png')))} files, "
+          f"specimens {len(list((assets / 'specimens' / 'thumb').glob('*.png')))} thumbnails, deploy workflow present)")
+
+
 def check_links():
     parser = Resources()
     parser.feed((ROOT / "index.html").read_text(encoding="utf-8-sig"))
@@ -477,6 +517,7 @@ def main():
         elif path.suffix == ".json":
             json.loads(text)
     print(f"Text / credential-pattern / Python / JavaScript syntax: passed ({scripts} JavaScript files)")
+    check_release_hygiene()
     check_links()
     run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"])
     print("Import rules: passed (unittest discover)")

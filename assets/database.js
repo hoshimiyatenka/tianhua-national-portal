@@ -43,20 +43,22 @@
   }
 
   function rowHtml(o) {
-    return '<article class="db-row is-' + o.key + '">' +
-      '<div class="db-row-no"><b>' + o.idx + '</b><span>' + o.no + '</span></div>' +
-      '<div class="db-seal" aria-hidden="true">' + o.seal + '</div>' +
+    // 除 href 外，其余字段同样走 esc()：这层是公用拼装函数，
+    // 以后接进来源数据时不该再依赖「调用方保证是常量」这个假设。
+    return '<article class="db-row is-' + esc(o.key) + '">' +
+      '<div class="db-row-no"><b>' + esc(o.idx) + '</b><span>' + esc(o.no) + '</span></div>' +
+      '<div class="db-seal" aria-hidden="true">' + esc(o.seal) + '</div>' +
       '<div class="db-row-main">' +
-        '<h3><a href="' + esc(o.href) + '">' + o.name + '</a></h3>' +
-        '<p>' + o.desc + '</p>' +
+        '<h3><a href="' + esc(o.href) + '">' + esc(o.name) + '</a></h3>' +
+        '<p>' + esc(o.desc) + '</p>' +
         '<div class="db-row-quick"><span>快捷跳转</span>' + o.quick.map(function (q) {
           return '<a href="' + esc(q[1]) + '">' + esc(q[0]) + '</a>';
         }).join('') + '</div>' +
       '</div>' +
       '<dl class="db-row-stats">' + o.stats.map(function (s) {
-        return '<div><dt>' + s[0] + '</dt><dd>' + s[1] + '<small>' + s[2] + '</small></dd></div>';
+        return '<div><dt>' + esc(s[0]) + '</dt><dd>' + esc(s[1]) + '<small>' + esc(s[2]) + '</small></dd></div>';
       }).join('') + '</dl>' +
-      '<div class="db-row-go"><a class="db-enter" href="' + esc(o.href) + '">' + o.enter + '<span aria-hidden="true">→</span></a><small>' + o.note + '</small></div>' +
+      '<div class="db-row-go"><a class="db-enter" href="' + esc(o.href) + '">' + esc(o.enter) + '<span aria-hidden="true">→</span></a><small>' + esc(o.note) + '</small></div>' +
     '</article>';
   }
 
@@ -273,7 +275,7 @@
       box.innerHTML = '<div class="db-sug-head"><span>检索结果</span><span>' + num(r.hits.length) + ' 条' + (r.hits.length > shown.length ? ' · 显示前 8' : '') + '</span></div>' +
         shown.map(function (h) {
           return '<a class="db-sug-item" href="' + esc(h.href) + '">' +
-            '<span class="db-sug-kind">' + h.kind + '</span>' +
+            '<span class="db-sug-kind">' + esc(h.kind) + '</span>' +
             '<span class="db-sug-body"><b>' + esc(h.title) + '</b><small>' + esc(h.meta) + '</small></span>' +
             '<span class="db-sug-go" aria-hidden="true">→</span>' +
           '</a>';

@@ -475,60 +475,60 @@
               <span class="no" id="gal-no">01</span>
               <b id="gal-name">官署横线纸</b>
               <small id="gal-desc">22 行横线，供手书与逐行录入</small>
-              <a id="gal-open" href="assets/preview/01.png" target="_blank" rel="noopener">看原尺寸 ›</a>
+              <a id="gal-open" href="assets/specimens/01.png" target="_blank" rel="noopener">看原尺寸 ›</a>
             </div>
             <div class="gal-thumbs">
               <button type="button" data-i="0" aria-current="true" aria-label="官署横线纸">
-                <img src="assets/preview/thumb/01.png" alt="">
+                <img src="assets/specimens/thumb/01.png" alt="">
                 <span>01</span>
               </button>
               <button type="button" data-i="1" aria-label="官署空白信笺">
-                <img src="assets/preview/thumb/02.png" alt="">
+                <img src="assets/specimens/thumb/02.png" alt="">
                 <span>02</span>
               </button>
               <button type="button" data-i="2" aria-label="通告">
-                <img src="assets/preview/thumb/03.png" alt="">
+                <img src="assets/specimens/thumb/03.png" alt="">
                 <span>03</span>
               </button>
               <button type="button" data-i="3" aria-label="政府机关红头文件">
-                <img src="assets/preview/thumb/04.png" alt="">
+                <img src="assets/specimens/thumb/04.png" alt="">
                 <span>04</span>
               </button>
               <button type="button" data-i="4" aria-label="党务机关红头文件">
-                <img src="assets/preview/thumb/05.png" alt="">
+                <img src="assets/specimens/thumb/05.png" alt="">
                 <span>05</span>
               </button>
               <button type="button" data-i="5" aria-label="议会机关红头文件">
-                <img src="assets/preview/thumb/06.png" alt="">
+                <img src="assets/specimens/thumb/06.png" alt="">
                 <span>06</span>
               </button>
               <button type="button" data-i="6" aria-label="机关公函">
-                <img src="assets/preview/thumb/07.png" alt="">
+                <img src="assets/specimens/thumb/07.png" alt="">
                 <span>07</span>
               </button>
               <button type="button" data-i="7" aria-label="会议纪要">
-                <img src="assets/preview/thumb/08.png" alt="">
+                <img src="assets/specimens/thumb/08.png" alt="">
                 <span>08</span>
               </button>
               <button type="button" data-i="8" aria-label="请示签报">
-                <img src="assets/preview/thumb/09.png" alt="">
+                <img src="assets/specimens/thumb/09.png" alt="">
                 <span>09</span>
               </button>
               <button type="button" data-i="9" aria-label="公文续页纸">
-                <img src="assets/preview/thumb/10.png" alt="">
+                <img src="assets/specimens/thumb/10.png" alt="">
                 <span>10</span>
               </button>
               <button type="button" data-i="10" aria-label="纯空白纸">
-                <img src="assets/preview/thumb/11.png" alt="">
+                <img src="assets/specimens/thumb/11.png" alt="">
                 <span>11</span>
               </button>
               <button type="button" data-i="11" aria-label="附件正文页">
-                <img src="assets/preview/thumb/12.png" alt="">
+                <img src="assets/specimens/thumb/12.png" alt="">
                 <span>12</span>
               </button>
             </div>
             <figure class="gal-stage">
-              <img id="gal-img" src="assets/preview/01.png" alt="官署横线纸样张" width="1072" height="1516">
+              <img id="gal-img" src="assets/specimens/01.png" alt="官署横线纸样张" width="1072" height="1516">
             </figure>
           </div>
         </div>
@@ -842,12 +842,12 @@ ${CALENDAR_HTML}
       function show(k) {
         var d = DOCS[k];
         if (!d) return;
-        img.src = 'assets/preview/' + d[0] + '.png';
+        img.src = 'assets/specimens/' + d[0] + '.png';
         img.alt = d[1] + '样张';
         noEl.textContent = d[0];
         nameEl.textContent = d[1];
         descEl.textContent = d[2];
-        openEl.href = 'assets/preview/' + d[0] + '.png';
+        openEl.href = 'assets/specimens/' + d[0] + '.png';
         thumbs.forEach(function (b, j) { b.setAttribute('aria-current', String(j === k)); });
       }
       thumbs.forEach(function (b, k) {

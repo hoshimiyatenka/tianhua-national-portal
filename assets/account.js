@@ -1065,12 +1065,13 @@
       el.setAttribute('aria-label', s ? (s.person + ' · 个人中心') : '登录或注册');
       el.classList.toggle('is-user', Boolean(s));
       if (s) {
-        if (!el.dataset.original) el.dataset.original = el.innerHTML;
+        // 记下原始图标节点本身，不序列化成字符串：避免把静态外壳 HTML 再解析一遍
+        if (!el._originNodes) el._originNodes = [...el.childNodes].map(node => node.cloneNode(true));
         el.textContent = (s.person || '?').slice(0, 1);
         el.style.fontFamily = 'var(--acct-serif, serif)';
         el.style.fontSize = '13px';
-      } else if (el.dataset.original) {
-        el.innerHTML = el.dataset.original;
+      } else if (el._originNodes) {
+        el.replaceChildren(...el._originNodes.map(node => node.cloneNode(true)));
         el.style.fontFamily = '';
         el.style.fontSize = '';
       }

@@ -46,6 +46,14 @@
   let colorsPromise = null;
   let accountReactPromise = null;
   let accountReactStylePromise = null;
+  // 法典与代号两份大表不进首屏：首屏只剩约 0.56 MB，进对应库时才按需拉取。
+  // 版本号与 index.html 曾用的查询串保持一致，改数据时只改这里的常量。
+  const LAWS_SRC = 'assets/laws-data.js?v=20261129a';
+  const CODES_SRC = 'assets/standards-codes.js?v=20261129a';
+  let lawsPromise = null;
+  let lawsError = '';
+  let codesPromise = null;
+  let codesError = '';
   const dirById = new Map();
   const dirKids = new Map();
   const treeOpen = new Set(SUPREME);
@@ -173,6 +181,48 @@
     });
     return dirPromise;
   }
+
+  /* ---------------- 按需加载：法典与代号 ---------------- */
+  // 与 loadDirectory / loadLocalGovernment 同一套单例写法：成功后缓存 Promise，
+  // 失败清空 Promise 以便重试，数据缺失时给出可读的失败原因。
+  function loadScriptOnce(src, check, failMessage){
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = src;
+      script.async = true;
+      script.onload = () => {
+        const value = check();
+        if (!value) { reject(new Error(failMessage)); return; }
+        resolve(value);
+      };
+      script.onerror = () => reject(new Error(failMessage));
+      document.head.appendChild(script);
+    });
+  }
+  function ensureLawsData(){
+    if (window.PORTAL_LAWS) return Promise.resolve(window.PORTAL_LAWS);
+    if (lawsPromise) return lawsPromise;
+    lawsError = '';
+    lawsPromise = loadScriptOnce(LAWS_SRC, () => Array.isArray(window.PORTAL_LAWS) && window.PORTAL_LAWS.length ? window.PORTAL_LAWS : null, '法典数据载入失败')
+      .catch(err => { lawsPromise = null; lawsError = err.message; throw err; });
+    return lawsPromise;
+  }
+  function ensureCodesData(){
+    const ready = () => {
+      const d = window.PORTAL_CODE_DATA;
+      return d && Array.isArray(d.regions) && Array.isArray(d.orgs) && Array.isArray(d.coreOrgs) ? d : null;
+    };
+    if (ready()) return Promise.resolve(window.PORTAL_CODE_DATA);
+    if (codesPromise) return codesPromise;
+    codesError = '';
+    codesPromise = loadScriptOnce(CODES_SRC, ready, '代号数据载入失败')
+      .catch(err => { codesPromise = null; codesError = err.message; throw err; });
+    return codesPromise;
+  }
+  // 视图切换到别的路由后，迟到的回调不该再改当前页面
+  const stillIn = views => views.includes(state.view);
+  // 数据迟到后重渲染时不再走一次滚动复位，避免把读者甩回页首
+  let pendingPosition = false;
 
   const state = {
     view:'home', doc:'', org:'', q:'', branch:'all', sector:'全部领域', level:'all',
@@ -770,6 +820,8 @@
   };
   function standardClauses(){
     if (standardSearchIndex) return standardSearchIndex;
+    // standardsHtml() 是静态模板串，这里只做一次解析取索引，不涉及外来数据；
+    // 关键是取出来的是纯文本（textContent），落到页面时仍要经过 mark()/esc()。
     const template = document.createElement('template');
     template.innerHTML = window.standardsHtml();
     standardSearchIndex = [...template.content.querySelectorAll('.std-clause')].map((section, index) => {
@@ -1797,6 +1849,13 @@ ${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
     return { rows: out.slice(0, 40), total: out.length };
   }
   function ensureSearchData(){    if (!tokensOf(state.q).length) return;
+    // 代号不在首屏：检索「全部/代号」时才拉起，避免进检索页就多拉 987 KB。
+    // 全站检索目前不收录法典（法典检索在 #/database/codex 工作台内），因此这里不拉 laws-data.js。
+    if ((state.searchType === 'all' || state.searchType === 'code') && !window.PORTAL_CODE_DATA && !codesError) {
+      ensureCodesData()
+        .then(() => { if (state.view === 'search') updateSearchResults(); })
+        .catch(() => { if (state.view === 'search') updateSearchResults(); });
+    }
     if ((state.searchType === 'all' || state.searchType === 'local') && !LOCAL && !localError) {
       loadLocalGovernment()
         .then(() => { if (state.view === 'search') updateSearchResults(); })
@@ -1920,8 +1979,8 @@ ${doc.chapters.map(ch => chapterHtml(ch, multi)).join('')}
       ? `<p class="search-more"><a class="text-link" href="#/institutions?q=${encodeURIComponent(state.q)}">在机构名录中查看其余 ${orgs.total - orgs.shown.length} 条 ${arrow}</a></p>` : '';
     const shipMore = ships.total > ships.shown.length
       ? `<p class="search-more"><a class="text-link" href="#/warships?q=${encodeURIComponent(state.q)}">在战舰档案中查看其余 ${ships.total - ships.shown.length} 艘 ${arrow}</a></p>` : '';
-    const loadingState = text => `<div class="search-group-state" role="status">${text}</div>`;
-    const errorState = (text, retry) => `<div class="search-group-state is-error">${text}<button type="button" ${retry}>重新加载</button></div>`;
+    const loadingState = text => `<div class="search-group-state" role="status">${esc(text)}</div>`;
+    const errorState = (text, retry) => `<div class="search-group-state is-error">${esc(text)}<button type="button" ${esc(retry)}>重新加载</button></div>`;
     const localState = !localReady
       ? (localError ? errorState('地方名录暂时无法加载。', 'data-retry-local') : loadingState('正在载入地方名录……'))
       : (localHits || organNote || localMore ? `${organNote}${localHits}${localMore}` : '<p class="search-group-state">本类没有命中。</p>');
@@ -2296,6 +2355,52 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
   }
 
   /* ---------------- 渲染入口 ---------------- */
+  // 三处按需数据的就绪闸门：未就绪先渲染加载态并触发下载，就绪后回到 render()。
+  // 返回 false 表示本次没有渲染正文，调用方必须立刻 return。
+  function loadingShell(view, eyebrow, title, copy){
+    view.innerHTML = `<div class="wrap view-loading" id="main" aria-busy="true"><div class="loading-mark" aria-hidden="true"></div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${copy}</p></div>`;
+  }
+  function errorShell(view, title, message, retryAttr){
+    view.innerHTML = `<div class="wrap" id="main"><h1>${esc(title)}</h1><p>${esc(message)}</p><button type="button" class="primary" ${retryAttr}>重新加载</button></div>`;
+  }
+  function lawsReadyHtml(view, eyebrow, title){
+    if (window.PORTAL_LAWS) return true;
+    const views = ['codex'];
+    loadingShell(view, eyebrow, title, '正在载入国家法典数据……');
+    ensureLawsData()
+      .then(() => {
+        if (!stillIn(views)) return;
+        // 数据到达后整页重渲染，章节锚点与滚动位置沿用上一次的地址
+        pendingPosition = true;
+        render();
+      })
+      .catch(err => { if (stillIn(views)) errorShell(view, '国家法典库暂时无法加载', `${err.message}；请检查网络后重试。`, 'data-retry-laws'); });
+    return false;
+  }
+  function codesReadyHtml(view){
+    const ready = () => {
+      const d = window.PORTAL_CODE_DATA;
+      return d && Array.isArray(d.regions) && Array.isArray(d.orgs) && Array.isArray(d.coreOrgs);
+    };
+    if (ready()) return true;
+    loadingShell(view, 'DB-04 · NATIONAL CODE REGISTRY', '代号数据库', '正在载入地区代码与机关代号……');
+    ensureCodesData()
+      .then(() => { if (stillIn(['codes'])) { pendingPosition = true; render(); } })
+      .catch(err => { if (stillIn(['codes'])) errorShell(view, '代号数据库暂时无法加载', `${err.message}；请检查网络后重试。`, 'data-retry-codes'); });
+    return false;
+  }
+  function databaseReadyHtml(view){
+    // 中转页要算法典部数/条数与代号条数：两份并行触发，任一份失败只降级那一行统计
+    const needLaws = !window.PORTAL_LAWS;
+    const needCodes = !window.PORTAL_CODE_DATA;
+    if (!needLaws && !needCodes) return true;
+    loadingShell(view, 'NATIONAL DATA REGISTRY', '国家数据库中转中心', '正在载入法典与代号统计……');
+    const jobs = [];
+    if (needLaws) jobs.push(ensureLawsData().catch(err => { lawsError = err.message; }));
+    if (needCodes) jobs.push(ensureCodesData().catch(err => { codesError = err.message; }));
+    Promise.all(jobs).then(() => { if (stillIn(['database'])) { pendingPosition = true; render(); } });
+    return false;
+  }
   function renderLoading(){
     const view = $('#view');
     document.body.className = 'layout-b';
@@ -2370,6 +2475,7 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       if (state.org) noteVisit(state.org);
     } else if (state.view === 'database') {
       if (!window.PORTAL_DATABASE) { view.innerHTML = `<div class="wrap" id="main"><h1>数据库模块未载入</h1><p>请确认 assets/database.js 已随页面加载。</p></div>`; return; }
+      if (!databaseReadyHtml(view)) return;
       view.innerHTML = window.PORTAL_DATABASE.html();
       document.title = '国家数据库中转中心 — 天华帝国 · 国家综合门户';
       window.PORTAL_DATABASE.mount(view);
@@ -2396,6 +2502,7 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       });
     } else if (state.view === 'codes') {
       if (!window.PORTAL_CODES) { view.innerHTML = `<div class="wrap" id="main"><h1>代号数据库模块未载入</h1><p>请确认 assets/codes.js 已随页面加载。</p></div>`; return; }
+      if (!codesReadyHtml(view)) return;
       view.innerHTML = window.PORTAL_CODES.html(state.codeTab, state.codeId);
       document.title = '代号数据库 — 国家数据库 — 天华帝国 · 国家综合门户';
       window.PORTAL_CODES.mount(view, state.codeTab, state.codeId);
@@ -2408,6 +2515,7 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       if (toc instanceof HTMLDetailsElement) toc.open = !matchMedia('(max-width:720px)').matches;
       setupReadingProgress(doc);
     } else if (state.view === 'codex') {
+      if (!lawsReadyHtml(view, 'CODE OF LAWS', '国家法典库')) return;
       if (!state.law) {
         view.innerHTML = window.codexWorkbenchHtml ? window.codexWorkbenchHtml() : '';
         document.title = '国家法典库 — 国家数据库中转中心 — 天华帝国 · 国家综合门户';
@@ -2693,6 +2801,11 @@ ${wantShips ? group('ship', '战舰档案', shipCount, !shipReady ? (navalSearch
       if (state.view === 'search') { updateSearchResults(); ensureSearchData(); } else render();
       return;
     }
+    const retryLaws = e.target.closest('[data-retry-laws]');
+    if (retryLaws) { lawsPromise = null; lawsError = ''; render(); return; }
+    const retryCodes = e.target.closest('[data-retry-codes]');
+    if (retryCodes) { codesPromise = null; codesError = ''; render(); return; }
+
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.dataset.settingsTarget) {

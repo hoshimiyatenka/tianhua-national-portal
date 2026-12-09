@@ -174,4 +174,57 @@ assert.match(accountStyles, /\.grid\{display:grid\}/, 'Account stylesheet must i
 assert.match(portalApp, /assets\/account-react\.js\?v=/, 'Account module must be lazy-loaded by the portal router');
 assert.match(portalApp, /assets\/account-react\.css\?v=/, 'Account stylesheet must be lazy-loaded by the portal router');
 assert(!read('index.html').includes('assets/account-react.js'), 'React account bundle must not load on unrelated routes');
+
+/* ---------------- 首屏体积：两份大表必须按需加载 ---------------- */
+// 首屏同步脚本清单以 index.html 为准，法典与代号不得出现在其中，
+// 否则首屏会重新背上 1.56 MB；它们的加载入口只能由 app.js 的 ensure*() 提供。
+const shell = read('index.html');
+assert(!/assets\/laws-data\.js/.test(shell), 'laws-data.js must not be loaded by the first-screen shell');
+assert(!/assets\/standards-codes\.js/.test(shell), 'standards-codes.js must not be loaded by the first-screen shell');
+assert.match(portalApp, /function ensureLawsData\(/, 'app.js must expose ensureLawsData() for lazy loading');
+assert.match(portalApp, /function ensureCodesData\(/, 'app.js must expose ensureCodesData() for lazy loading');
+assert.match(portalApp, /assets\/laws-data\.js\?v=/, 'ensureLawsData() must keep the laws-data version query');
+assert.match(portalApp, /assets\/standards-codes\.js\?v=/, 'ensureCodesData() must keep the standards-codes version query');
+const firstScreenBytes = (() => {
+  let sum = 0;
+  for (const [, src] of shell.matchAll(/<script[^>]+src="([^"]+)"/g)) {
+    const rel = src.split('?')[0];
+    const file = path.join(root, rel);
+    assert(fs.existsSync(file), `First-screen script is missing: ${src}`);
+    sum += fs.statSync(file).size;
+  }
+  return sum;
+})();
+assert(firstScreenBytes < 700 * 1024, `First-screen JS must stay under 700 KB, got ${(firstScreenBytes / 1024).toFixed(0)} KB`);
+
+/* ---------------- 安全基线：CSP 与发布卫生 ---------------- */
+const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(shell);
+assert(csp, 'index.html must declare a Content-Security-Policy meta tag');
+const policy = csp[1];
+for (const directive of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "img-src 'self' data: blob:", "font-src 'self' data:"]) {
+  assert(policy.includes(directive), `CSP is missing ${directive}`);
+}
+assert(!policy.includes('unsafe-eval'), 'CSP must not allow unsafe-eval');
+assert(/script-src 'self';/.test(policy), 'script-src must be exactly self, without extra sources');
+assert(!/<script[^>]*>\s*[^<\s]/.test(shell.replace(/<script[^>]*src=[^>]*><\/script>/g, '')), 'index.html must not carry inline script bodies');
+assert(!/\son[a-z]+\s*=\s*"/i.test(shell), 'index.html must not use inline event handlers');
+
+// 发布卫生：QA 截图归档进 docs/preview，assets/ 只留线上运行所需
+assert(fs.existsSync(path.join(root, 'docs/preview')), 'QA screenshots must be archived under docs/preview');
+assert(!fs.existsSync(path.join(root, 'assets/preview')), 'assets/preview must no longer exist');
+for (const dir of ['assets', 'assets/portraits', 'assets/specimens', 'assets/specimens/thumb']) {
+  assert(fs.existsSync(path.join(root, dir)), `Missing runtime asset directory: ${dir}`);
+}
+const qaInAssets = [];
+(function walk(dir) {
+  for (const item of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, item.name);
+    if (item.isDirectory()) walk(full);
+    else if (/^QA-|^账号-/.test(item.name) || item.name === 'overview.png') qaInAssets.push(path.relative(root, full));
+  }
+})(path.join(root, 'assets'));
+assert.equal(qaInAssets.length, 0, `QA screenshots must not live under assets/: ${qaInAssets.join(', ')}`);
+assert.match(read('assets/standards.js'), /assets\/specimens\/thumb\/01\.png/, 'Specimen gallery must read from assets/specimens');
+assert(!read('assets/standards.js').includes('assets/preview'), 'Specimen gallery must not reference the retired assets/preview');
+assert(fs.existsSync(path.join(root, '.github/workflows/deploy-pages.yml')), 'A static deployment workflow must exist');
 console.log(`Themes/content/colors/account: passed (${themes.length} themes, ${docs.topics.length} topics, ${references} institution references over ${referenced.size} institutions, overview ${overview.total} records, ${presented.length} summaries, ${colorConfig.colors.length} colors, React account island ${(accountBundle.length / 1024).toFixed(1)} KiB)`);
