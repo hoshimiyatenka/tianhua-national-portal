@@ -32,6 +32,9 @@ temp/
 *.log
 *.pid
 
+# Maven build output for the permission backend skeleton
+permission-pilot/target/
+
 # Editor and OS state
 .idea/
 .vscode/

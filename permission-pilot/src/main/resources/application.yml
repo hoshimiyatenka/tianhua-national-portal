@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: permission-pilot
+  datasource:
+    # 全部来自环境变量；默认值只用于本地开发，不含任何真实凭据
+    url: ${PILOT_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/permission_pilot?useSSL=true&requireSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf8&connectionCollation=utf8mb4_0900_ai_ci}
+    username: ${PILOT_DATASOURCE_USERNAME:pilot_app}
+    password: ${PILOT_DATASOURCE_PASSWORD:}
+    hikari:
+      pool-name: pilot-pool
+      maximum-pool-size: ${PILOT_DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 10000
+
+  flyway:
+    enabled: true
+    # 迁移脚本就是验收过的 V1 基线，校验和不符时宁可启动失败也不改库
+    validate-on-migrate: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    clean-disabled: true
+
+  session:
+    store-type: jdbc
+    jdbc:
+      # 直接复用 V1__schema.sql 中的 SPRING_SESSION / SPRING_SESSION_ATTRIBUTES，
+      # 不让 Spring Session 自己建表或改写既有结构
+      initialize-schema: never
+      table-name: SPRING_SESSION
+      flush-mode: on_save
+    timeout: ${PILOT_SESSION_TIMEOUT:30m}
+
+  security:
+    oauth2:
+      client:
+        # 客户端注册由 PilotClientRegistrationFactory 按 pilot.* 装配，
+        # 这里不写 registration，避免出现两套互相矛盾的配置源
+        registration: {}
+        provider: {}
+
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: ${PILOT_SERVER_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        name: SESSION
+        path: /
+        http-only: true
+        same-site: lax
+        secure: ${PILOT_COOKIE_SECURE:true}
+      timeout: ${PILOT_SESSION_TIMEOUT:30m}
+  error:
+    # 错误信封由 ApiExceptionHandler 统一产出，禁止把内部信息带出去
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    whitelabel:
+      enabled: false
+  forward-headers-strategy: none
+
+pilot:
+  enforcement-mode: ${PILOT_ENFORCEMENT_MODE:formal}
+  public-base-url: ${PILOT_PUBLIC_BASE_URL:}
+  cookie-secure: ${PILOT_COOKIE_SECURE:true}
+  oidc-issuer: ${PILOT_OIDC_ISSUER:}
+  oidc-audience: ${PILOT_OIDC_AUDIENCE:}
+  oidc-secret: ${PILOT_OIDC_SECRET:}
+  oidc-use-discovery: ${PILOT_OIDC_USE_DISCOVERY:false}
+  oidc-authorization-uri: ${PILOT_OIDC_AUTHORIZATION_URI:}
+  oidc-token-uri: ${PILOT_OIDC_TOKEN_URI:}
+  oidc-jwks-uri: ${PILOT_OIDC_JWKS_URI:}
+  oidc-userinfo-uri: ${PILOT_OIDC_USERINFO_URI:}
+  oidc-clock-skew-seconds: ${PILOT_OIDC_CLOCK_SKEW_SECONDS:30}
+  reauth-max-minutes: ${PILOT_REAUTH_MAX_MINUTES:5}
+
+logging:
+  level:
+    root: INFO
+    cn.tianhua.portal.permission: INFO
+    # 不打印绑定参数与 SQL 明文，避免把凭据写进日志
+    org.springframework.jdbc.core: WARN
+    org.springframework.security: WARN

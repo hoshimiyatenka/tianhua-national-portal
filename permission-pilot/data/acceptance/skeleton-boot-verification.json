@@ -1,0 +1,160 @@
+{
+  "schemaVersion": "V1",
+  "phase": "Phase 1 · 工程骨架与认证/会话底座",
+  "generatedBy": "permission-pilot/tools/verify_skeleton_boot.py",
+  "generatedAt": "2026-12-09T08:39:10.891403+00:00",
+  "status": "passed",
+  "target": {
+    "engine": "MySQL 8.0",
+    "version": "mysqld Ver 8.0.46 for Win64 on x86_64 (MySQL Community Server - GPL)",
+    "database": "permission_pilot_boot",
+    "collation": "utf8mb4_0900_ai_ci",
+    "isolation": "临时 datadir + 随机端口，验证后关闭并删除；不连接本机既有实例",
+    "flyway": "由应用启动时真实执行 classpath:db/migration/V1__schema.sql"
+  },
+  "artifacts": {
+    "jar": "permission-pilot.jar",
+    "jarSha256": "e54123d7e06da818ecbb060435176a9568be44079922f45ed7473dcd960c132f",
+    "schema": "permission-pilot/src/main/resources/db/migration/V1__schema.sql",
+    "schemaSha256": "b5838c1d301e08b17ba5dc9c039462b7889a98de3ceae33458a32eaa84678cbd"
+  },
+  "durationSeconds": 25.2,
+  "summary": {
+    "totalChecks": 13,
+    "passed": 13,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "flyway_runs_on_empty_database",
+      "description": "空库上启动即由 Flyway 执行 V1（启动前表数为 0）",
+      "passed": true,
+      "tables_before_flyway": "0",
+      "app_ready": true,
+      "note": "HTTP 200"
+    },
+    {
+      "id": "flyway_history_v1",
+      "description": "flyway_schema_history 记录 version=1 且 success=1",
+      "passed": true,
+      "history_table_present": true,
+      "applied_versions": [
+        "1"
+      ],
+      "v1_row": [
+        "1",
+        "schema",
+        "SQL",
+        "1"
+      ]
+    },
+    {
+      "id": "flyway_tables",
+      "description": "V1 建出的 22 张领域表全部存在（不含 Flyway 簿记表）",
+      "passed": true,
+      "expected_table_count": 22,
+      "actual_table_count": 22,
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "id": "flyway_triggers",
+      "description": "5 个触发器在 Flyway 加载后真实存在（含 DELIMITER $$ 的存储程序）",
+      "passed": true,
+      "expected": [
+        "trg_account_auth_epoch",
+        "trg_audit_chain_tail_no_delete",
+        "trg_audit_event_no_delete",
+        "trg_audit_event_no_update",
+        "trg_retention_hold_no_delete"
+      ],
+      "actual": [
+        "trg_account_auth_epoch",
+        "trg_audit_chain_tail_no_delete",
+        "trg_audit_event_no_delete",
+        "trg_audit_event_no_update",
+        "trg_retention_hold_no_delete"
+      ]
+    },
+    {
+      "id": "session_tables_from_v1",
+      "description": "SPRING_SESSION / SPRING_SESSION_ATTRIBUTES 由 V1 提供",
+      "passed": true,
+      "present": [
+        "spring_session",
+        "spring_session_attributes"
+      ]
+    },
+    {
+      "id": "health_endpoint",
+      "description": "GET /api/v1/health 返回 200 且含 status=UP",
+      "passed": true,
+      "http_status": 200,
+      "body_keys": [
+        "status"
+      ],
+      "body": "{\"status\":\"UP\"}",
+      "correlation_header": "7e6ccc0f-51aa-4839-9700-1efaa9db4b09"
+    },
+    {
+      "id": "health_no_internal_leak",
+      "description": "健康检查响应不泄露路径/配置/版本号",
+      "passed": true,
+      "unexpected_keys": [],
+      "body_keys": [
+        "status"
+      ]
+    },
+    {
+      "id": "session_me_requires_auth",
+      "description": "未登录访问 /api/v1/session/me 返回 401 JSON（code=AUTHENTICATION_REQUIRED）",
+      "passed": true,
+      "http_status": 401,
+      "code": "AUTHENTICATION_REQUIRED",
+      "body": "{\"code\":\"AUTHENTICATION_REQUIRED\",\"message\":\"Authentication is required for this endpoint.\",\"details\":[],\"correlationId\":\"04a64ee2-cd57-4f6a-abcd-92ffc34e553f\"}"
+    },
+    {
+      "id": "csrf_cookie_eager",
+      "description": "首次请求即下发 pilot_csrf（HttpOnly=false，双提交模式可读）",
+      "passed": true,
+      "http_status": 200,
+      "set_cookie": "pilot_csrf=a7e0e529-8742-4f4f-a126-22adcce7d6ce; Path=/; SameSite=Lax"
+    },
+    {
+      "id": "fail_fast_http_secure_cookie",
+      "description": "formal 模式 cookie-secure=true 搭配 http 基址时拒绝启动",
+      "passed": true,
+      "exit_code": 1,
+      "rejected": true,
+      "leaked_secret": false,
+      "stderr_excerpt": "java:19)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)\n\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:569)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:102)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64)\n\tat org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40)"
+    },
+    {
+      "id": "fail_fast_missing_secret",
+      "description": "formal 模式缺 PILOT_OIDC_SECRET 时拒绝启动",
+      "passed": true,
+      "exit_code": 1,
+      "rejected": true,
+      "leaked_secret": false,
+      "stderr_excerpt": "java:19)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)\n\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:569)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:102)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64)\n\tat org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40)"
+    },
+    {
+      "id": "fail_fast_missing_issuer",
+      "description": "formal 模式缺 PILOT_OIDC_ISSUER 时拒绝启动",
+      "passed": true,
+      "exit_code": 1,
+      "rejected": true,
+      "leaked_secret": false,
+      "stderr_excerpt": "java:19)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)\n\tat java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)\n\tat java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:569)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:102)\n\tat org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64)\n\tat org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40)"
+    },
+    {
+      "id": "dev_mode_starts",
+      "description": "dev 模式缺 OIDC 配置仍可启动并响应健康检查",
+      "passed": true,
+      "ready": true,
+      "note": "HTTP 200",
+      "http_status": 200
+    }
+  ],
+  "error": null
+}
